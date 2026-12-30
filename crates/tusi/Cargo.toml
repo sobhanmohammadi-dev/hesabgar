@@ -1,0 +1,49 @@
+[package]
+name = "tusi"
+version = "0.4.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Tusi Mathematical Infrastructure: a mathematically rigorous Rust library for exact and symbolic computation."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sobhanmohammadi-dev/tusi"
+documentation = "https://docs.rs/tusi"
+readme = "README.md"
+keywords = ["math", "numerics", "scientific-computing", "symbolic", "linear-algebra"]
+categories = ["science", "mathematics"]
+include = [
+    "src/**",
+    "examples/**",
+    "tests/**",
+    "benches/**",
+    "Cargo.toml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "rust-toolchain.toml",
+]
+
+[package.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
+
+[[bench]]
+name = "baseline"
+harness = false
+
+[[bench]]
+name = "comparison"
+harness = false
+
+[[bench]]
+name = "symbolic"
+harness = false
+
+[dependencies]
+
+[dev-dependencies]
+# Pinned to the 1.6 series for the Rust 1.85 MSRV; newer 1.x needs Rust 1.88.
+proptest = "=1.6.0"
+# Benchmark-only comparison libraries. They are not runtime dependencies.
+num-rational = { version = "=0.4.2", default-features = false, features = ["std"] }
+nalgebra = { version = "=0.33.2", default-features = false, features = ["std"] }
