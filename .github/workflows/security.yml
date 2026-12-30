@@ -2,9 +2,9 @@ name: Security
 
 on:
   push:
-    branches: ["master", "v0.*"]
+    branches: ["main", "v0.*"]
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
   schedule:
     - cron: "0 6 * * 1"
 
@@ -21,7 +21,7 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-audit
-      - name: Audit dependencies
+      - name: Audit workspace dependencies
         run: cargo audit
 
   unsafe-code:
@@ -31,13 +31,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Forbid unsafe code
         run: |
-          if grep -rnE "\bunsafe\b" src/ --include="*.rs" | grep -v "forbid(unsafe_code)" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//'; then
-            echo "error: unsafe code found in src/"; exit 1;
+          if grep -rnE "\bunsafe\b" crates/tusi/src/ --include="*.rs" | grep -v "forbid(unsafe_code)" | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//'; then
+            echo "error: unsafe code found in crate sources"; exit 1
           fi
           echo "no unsafe code found"
       - name: Scan for unfinished markers
         run: |
-          if grep -rniE "\b(TODO|FIXME|unimplemented!|todo!)\b" src/ tests/ examples/; then
-            echo "error: unfinished marker found"; exit 1;
+          if grep -rniE "\b(TODO|FIXME|unimplemented!|todo!)\b" crates/tusi/src/ crates/tusi/tests/ crates/tusi/examples/; then
+            echo "error: unfinished marker found"; exit 1
           fi
           echo "no unfinished markers found"

@@ -4,18 +4,25 @@
 # Rules:
 #   1. The Cargo.toml version must be 0.MINOR.PATCH.
 #   2. No version at or above 1.0.0 is allowed.
-#   3. Cargo.lock must contain the same version for the tusi package.
+#   3. The workspace Cargo.lock must contain the same version for the tusi package.
 #   4. If a release ref is given (branch name or tag), it must be v0.x.y and
 #      must match the Cargo.toml version.
 #
-# Usage: bash scripts/check-version.sh [release-ref]
+# The script can be run from the repository root or from crates/tusi.
+# Usage: bash crates/tusi/scripts/check-version.sh [release-ref]
 
 set -euo pipefail
 
-version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)
+script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+crate_dir=$(cd "${script_dir}/.." && pwd)
+repo_root=$(cd "${crate_dir}/../.." && pwd)
+manifest="${crate_dir}/Cargo.toml"
+lockfile="${repo_root}/Cargo.lock"
+
+version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' "${manifest}" | head -n 1)
 
 if [[ -z "${version}" ]]; then
-    echo "error: cannot read version from Cargo.toml" >&2
+    echo "error: cannot read version from ${manifest}" >&2
     exit 1
 fi
 
@@ -30,7 +37,7 @@ if (( major >= 1 )); then
     exit 1
 fi
 
-if [[ -f Cargo.lock ]]; then
+if [[ -f "${lockfile}" ]]; then
     lock_version=$(awk '
         /^name = "tusi"$/ { found = 1; next }
         found && /^version = "/ {
@@ -39,9 +46,9 @@ if [[ -f Cargo.lock ]]; then
             print
             exit
         }
-    ' Cargo.lock)
+    ' "${lockfile}")
     if [[ "${lock_version}" != "${version}" ]]; then
-        echo "error: Cargo.lock has tusi ${lock_version:-<missing>}, Cargo.toml has ${version}" >&2
+        echo "error: Cargo.lock has tusi ${lock_version:-<missing>}, ${manifest} has ${version}" >&2
         exit 1
     fi
 fi

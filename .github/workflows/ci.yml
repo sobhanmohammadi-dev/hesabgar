@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["master", "v0.*"]
+    branches: ["main", "v0.*"]
   pull_request:
-    branches: ["master"]
+    branches: ["main"]
 
 permissions:
   contents: read
@@ -19,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check version is below 1.0.0 and matches the lockfile
-        run: bash scripts/check-version.sh
+      - name: Check Tusi version is below 1.0.0 and matches the workspace lockfile
+        run: bash crates/tusi/scripts/check-version.sh
 
   test:
     name: Format, lint, test, docs (Rust ${{ matrix.rust }})
@@ -38,18 +38,16 @@ jobs:
       - name: Format check
         run: cargo fmt --all --check
       - name: Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: Tests
-        run: cargo test --all-targets
-      - name: Doc tests
-        run: cargo test --doc
+        run: cargo test --workspace
+      - name: Build examples and benchmarks
+        run: cargo build --workspace --examples --benches
       - name: Build documentation
         env:
           RUSTDOCFLAGS: -D warnings
           RUSTFLAGS: ""
-        run: cargo doc --no-deps --all-features
-      - name: Build examples
-        run: cargo build --examples --all-features
+        run: cargo doc --workspace --no-deps --all-features
 
   package:
     name: Package check
@@ -58,4 +56,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Verify package contents
-        run: cargo package --allow-dirty --no-verify
+        run: cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify
