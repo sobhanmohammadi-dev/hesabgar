@@ -6,7 +6,8 @@ and approximate arithmetic and symbolic computation.
 
 ## Current status
 
-- Project milestone: **v0.0.1** — repository audit and Tusi packaging.
+- Project milestone: **v0.0.2 in progress** — mathematical foundations
+  (v0.0.1 repository audit and packaging is completed and pushed).
 - Mathematical crate: **tusi 0.4.0**.
 - No desktop application exists yet. The workspace contains the
   mathematical library, its tests/benchmarks, and the engineering
@@ -75,9 +76,10 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 - step-by-step transformation API with AST node IDs;
 - application services and desktop workspace.
 
-One correctness defect is known and scheduled for v0.0.2:
-`Context::simplify` turns `(x^2)^(1/2)` into `x` without a sign condition.
-See [REPOSITORY_AUDIT.md](docs/engineering/REPOSITORY_AUDIT.md).
+The v0.0.1 audit defect `(x^2)^(1/2) -> x` is fixed on branch `v0.0.2`
+with regression tests. See
+[REPOSITORY_AUDIT.md](docs/engineering/REPOSITORY_AUDIT.md) and
+[MATHEMATICAL_SEMANTICS.md](docs/engineering/MATHEMATICAL_SEMANTICS.md).
 
 ## Documentation
 

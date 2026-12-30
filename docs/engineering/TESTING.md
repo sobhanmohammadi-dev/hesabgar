@@ -1,6 +1,6 @@
 # Testing strategy and current results
 
-- Status: local verification on hesabgar v0.0.1 / Tusi 0.4.0
+- Status: local verification on hesabgar v0.0.2 branch / Tusi 0.4.0
 - Date: 2026-12-30
 - Environment: Linux 4.19.0-gvisor x86_64, 2 vCPU, 4 GiB RAM,
   rustc 1.101.0, cargo 1.101.0
@@ -36,7 +36,7 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 96 integration + 125 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 97 integration + 125 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | all 5 examples | pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
@@ -63,7 +63,7 @@ Integration tests (`crates/tusi/tests/`):
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `properties.rs` | 12 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative) |
-| `symbolic.rs` | 13 | parser, canonicalization, assumptions, eval, polynomial, calculus, limits, solving, linear systems |
+| `symbolic.rs` | 14 | parser, canonicalization, assumptions, eval, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 
 Other:
 
@@ -84,7 +84,7 @@ Other:
 | Property-based testing | 12 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative; no symbolic parser or solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | None for transformation steps (step API does not exist yet) |
-| Regression testing | Present for fixed bugs in earlier Tusi releases; no regression test yet for the `(x^2)^(1/2) -> x` defect found by this audit |
+| Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
 | Fuzz testing | Not implemented |
 
 ## 5. Properties currently checked
@@ -111,9 +111,10 @@ features are implemented.
 
 ## 6. Known untested or unverified areas
 
-- The exponent-law simplification defect `(x^2)^(1/2) -> x` is confirmed by
-  direct probe and is not covered by a test (the fix will add a regression
-  test in v0.0.2).
+- The v0.0.1 audit defect `(x^2)^(1/2) -> x` is fixed on branch v0.0.2
+  and covered by `nested_power_identity_is_domain_guarded`; other nested
+  power combinations with negative or unknown bases are intentionally left
+  unchanged until domain-aware rules are extended.
 - Factorization with non-unit leading coefficient is not tested for content
   preservation; the API only promises monic factors.
 - Repeated-root multiplicity in solving.

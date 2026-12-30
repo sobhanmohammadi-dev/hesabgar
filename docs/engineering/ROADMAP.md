@@ -1,7 +1,7 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.0.1 (Repository Audit and Tusi Packaging)
+- Current milestone: v0.0.2 (in progress; v0.0.1 completed and pushed)
 - Current crate baseline: `tusi` 0.4.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
@@ -44,12 +44,17 @@ Known non-packaging defect carried into v0.0.2:
 - `Context::simplify` rewrites `(x^2)^(1/2)` to `x` without a domain
   condition (confirmed; see `REPOSITORY_AUDIT.md`).
 
-## v0.0.2 — Mathematical foundations
+## v0.0.2 — Mathematical foundations (in progress)
+
+Status: branch `v0.0.2` is started. Landed: exponent-law simplification
+fix with domain guards and regression tests. Remaining: general radicals,
+rational-exponent evaluation, display precision/rounding, full numeric
+tests and benchmarks.
 
 Import existing Tusi numeric work; close the numeric foundation gaps:
 
 - Fix exponent-law simplification defect with domain guards and regression
-  tests.
+  tests. **Landed.**
 - Add general radical representation (root index and radicand), including
   domain rules for even/odd roots and negative radicands, and exact
   simplification where possible.

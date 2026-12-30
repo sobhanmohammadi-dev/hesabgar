@@ -22,6 +22,11 @@ version at or above `1.0.0` is permitted during development.
 - Root workspace manifest renamed from `cargo.toml` to `Cargo.toml` so Cargo
   can discover the workspace.
 - CI triggers now match the `main` branch and run workspace commands.
+- `Context::simplify` now guards nested-power combination:
+  `(a^b)^c -> a^(b*c)` applies only when both exponents are integers or
+  the inner base is known positive. `(x^2)^(1/2)` no longer becomes `x`
+  without a sign/positivity assumption. Regression test added in
+  `tests/symbolic.rs`.
 
 ## [0.4.0] - 2026-12-30
 

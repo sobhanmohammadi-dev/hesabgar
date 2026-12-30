@@ -116,11 +116,12 @@ Implemented:
 - `0^0` is `1` by the documented algebraic convention. `0` to a negative
   numeric exponent is rejected by the parser; evaluation returns
   `MathError::DivisionByZero` for a zero base with negative exponent.
-- **Known correctness defect:** `simplify_pow` combines nested numeric
-  exponents without domain checks. `Context::simplify` turns
-  `(x^2)^(1/2)` into `x` and `(x^2)^(3/2)` into `x^3`. For `x = -2` the
-  left side of the first expression is `2` (real square root) while `x` is
-  `-2`. This must be fixed in v0.0.2. Do not rely on this rewrite.
+- **Guarded nested powers (fixed in v0.0.2):** `simplify_pow` combines
+  nested numeric exponents `(a^b)^c -> a^(b*c)` only when both exponents
+  are integers or when the inner base is known positive. `(x^2)^(1/2)`
+  now stays unchanged for an unknown or merely real `x`; it becomes `x`
+  only when `x` is known positive. `sqrt(x^2)` still uses the separate
+  assumption-aware rule. Regression tests are in `tests/symbolic.rs`.
 
 ## 5. Variables, assumptions, and assignments
 
@@ -166,7 +167,8 @@ Implemented:
   `tan` zero values and odd symmetry; `exp(0)`, `log(1)`; `exp(log(x))` for
   positive argument; `log(exp(x))` for real argument; `log(x^n)` for
   positive base and numeric exponent; `log(x*y)` for positive factors;
-  exact `sqrt`; `sqrt(x^2)` by assumption; `abs` rules in section 3.
+  exact `sqrt`; `sqrt(x^2)` by assumption; guarded nested-power
+  combination (section 4); `abs` rules in section 3.
 - Rules requiring an unknown assumption are not applied.
 - There are no reusable identity objects and no identity recognition API.
   Expansion computes polynomials; it does not report that a specific named

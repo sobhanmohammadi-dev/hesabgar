@@ -97,8 +97,19 @@ fn strip_negative(expr: &Expr) -> Option<Expr> {
 fn simplify_pow(base: Expr, exponent: Expr, ctx: &Context) -> Expr {
     if let ExprKind::Pow(inner_base, inner_exponent) = &base.kind {
         if inner_exponent.is_number() && exponent.is_number() {
-            let combined = make_mul(vec![(**inner_exponent).clone(), exponent.clone()]);
-            return make_pow((**inner_base).clone(), combined);
+            let outer_integer = exponent.as_number().is_some_and(|value| value.is_integer());
+            let inner_integer = inner_exponent
+                .as_number()
+                .is_some_and(|value| value.is_integer());
+            let positive_base = known_positive(inner_base, ctx);
+            // (a^b)^c = a^(b*c) holds for all bases when b and c are
+            // integers, and for positive bases with numeric exponents.
+            // Without those conditions the rewrite is not valid: for
+            // example (x^2)^(1/2) is abs(x) for real x, not x.
+            if positive_base || (outer_integer && inner_integer) {
+                let combined = make_mul(vec![(**inner_exponent).clone(), exponent.clone()]);
+                return make_pow((**inner_base).clone(), combined);
+            }
         }
     }
     if let ExprKind::Function(Function::Sqrt, args) = &base.kind {

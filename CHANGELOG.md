@@ -10,7 +10,12 @@ at or above `1.0.0` are not permitted during this roadmap.
 
 ## [Unreleased]
 
-No unreleased changes.
+### Fixed
+
+- `Context::simplify` no longer combines nested powers to `a^(b*c)`
+  unless both exponents are integers or the inner base is known positive.
+  `(x^2)^(1/2)` now stays unchanged without a positivity assumption.
+  Regression tests added in `crates/tusi/tests/symbolic.rs`.
 
 ## [0.0.1] - 2026-12-30
 

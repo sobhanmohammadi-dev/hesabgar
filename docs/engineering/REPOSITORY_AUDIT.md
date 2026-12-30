@@ -166,7 +166,8 @@ not include `archives/` or `scripts/`.
   result. Verified probe: `simplify("(x^2)^(1/2)") == x`; at `x = -2` the
   left side is `2` (in real arithmetic) while `x` is `-2`. This violates
   the documented guarded-simplification contract. It is recorded here and
-  scheduled for v0.0.2 with a regression test.
+  scheduled for v0.0.2 with a regression test. **Status update (v0.0.2):**
+  fixed on branch `v0.0.2` with regression tests in `tests/symbolic.rs`.
 - `Context::simplify` does not simplify `(2*x)^2` (returns `(2*x)^2`);
   expansion is a separate call. It does not simplify `sqrt(8)` to
   `2*sqrt(2)`, `sqrt(x^2 + 2*x + 1)` to `abs(x + 1)` (no polynomial

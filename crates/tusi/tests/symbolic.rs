@@ -236,6 +236,53 @@ fn assumptions_guard_simplification_rules() {
 }
 
 #[test]
+fn nested_power_identity_is_domain_guarded() {
+    let unknown = Context::new();
+    let x = symbol("x");
+
+    let sqrt_square = parse(&unknown, "(x^2)^(1/2)");
+    assert_eq!(unknown.simplify(&sqrt_square).to_string(), "(x^2)^(1/2)");
+    assert_ne!(unknown.simplify(&sqrt_square), parse(&unknown, "x"));
+    assert_eq!(
+        unknown
+            .simplify(&parse(&unknown, "(x^2)^(3/2)"))
+            .to_string(),
+        "(x^2)^(3/2)"
+    );
+    assert_eq!(
+        unknown
+            .simplify(&parse(&unknown, "(x^(1/2))^2"))
+            .to_string(),
+        "(x^(1/2))^2"
+    );
+    assert_eq!(
+        unknown.simplify(&parse(&unknown, "(x^2)^3")).to_string(),
+        "x^6"
+    );
+
+    let positive =
+        Context::new().with_assumptions(x.clone(), SymbolAssumptions::new().with_positive());
+    assert_eq!(
+        positive
+            .simplify(&parse(&positive, "(x^2)^(1/2)"))
+            .to_string(),
+        "x"
+    );
+    assert_eq!(
+        positive
+            .simplify(&parse(&positive, "(x^(1/2))^2"))
+            .to_string(),
+        "x"
+    );
+
+    let real = Context::new().with_assumptions(x, SymbolAssumptions::new().with_real());
+    assert_eq!(
+        real.simplify(&parse(&real, "(x^2)^(1/2)")).to_string(),
+        "(x^2)^(1/2)"
+    );
+}
+
+#[test]
 fn exact_and_approximate_evaluation() {
     let ctx = Context::new();
     let x = symbol("x");
