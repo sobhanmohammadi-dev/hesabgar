@@ -1,5 +1,5 @@
 # Build output
-/target
+target/
 **/*.rs.bk
 
 # Development tools
@@ -13,4 +13,4 @@
 Thumbs.db
 
 # Local archives that are large and reproducible
-/archives/benchmarks/**/raw/*.tmp
+crates/tusi/archives/benchmarks/**/raw/*.tmp

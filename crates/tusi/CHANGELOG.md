@@ -7,7 +7,21 @@ version at or above `1.0.0` is permitted during development.
 
 ## [Unreleased]
 
-No unreleased changes.
+### Changed
+
+- The crate moved into the hesabgar workspace. `Cargo.lock` now lives at the
+  workspace root, CI workflows live at the repository root, and the package
+  metadata repository now points to `sobhanmohammadi-dev/hesabgar`.
+- `docs/**` is included in the crate package so README links resolve.
+- README installation text now states that the crate is not yet published.
+- `scripts/check-version.sh` resolves the crate manifest and workspace
+  lockfile from its own location.
+
+### Fixed
+
+- Root workspace manifest renamed from `cargo.toml` to `Cargo.toml` so Cargo
+  can discover the workspace.
+- CI triggers now match the `main` branch and run workspace commands.
 
 ## [0.4.0] - 2026-12-30
 

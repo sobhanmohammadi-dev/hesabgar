@@ -44,14 +44,16 @@ breadth, and careful reasoning.
 
 ## Installation
 
-Add the library to `Cargo.toml`:
+Tusi is not published to crates.io yet. Until publication is authorized,
+add it from this workspace with a path dependency:
 
 ```toml
 [dependencies]
-tusi = "0.4"
+tusi = { path = "../tusi" }
 ```
 
-For local development, clone the repository and build with Rust 1.85 or newer.
+For local development, clone this repository and build from the workspace
+root with Rust 1.85 or newer.
 The crate has no third-party runtime dependencies. `proptest` 1.6.0 is a
 dev-dependency for tests only. `num-rational` 0.4.2 and `nalgebra` 0.33.2 are
 dev-dependencies for the external benchmark comparison only. SymPy and

@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 description = "Tusi Mathematical Infrastructure: a mathematically rigorous Rust library for exact and symbolic computation."
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/sobhanmohammadi-dev/tusi"
+repository = "https://github.com/sobhanmohammadi-dev/hesabgar"
 documentation = "https://docs.rs/tusi"
 readme = "README.md"
 keywords = ["math", "numerics", "scientific-computing", "symbolic", "linear-algebra"]
@@ -15,6 +15,7 @@ include = [
     "examples/**",
     "tests/**",
     "benches/**",
+    "docs/**",
     "Cargo.toml",
     "README.md",
     "CHANGELOG.md",
@@ -40,6 +41,8 @@ name = "symbolic"
 harness = false
 
 [dependencies]
+# No runtime dependencies. There are no optional Cargo features yet; all
+# functionality is always compiled.
 
 [dev-dependencies]
 # Pinned to the 1.6 series for the Rust 1.85 MSRV; newer 1.x needs Rust 1.88.
