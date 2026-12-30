@@ -1,8 +1,10 @@
 # Input grammar and validation specification
 
-- Status: actual grammar implemented by Tusi 0.4.0 at hesabgar v0.0.2
+- Status: parser grammar implemented on hesabgar `v0.1.0` branch / Tusi 0.4.0
 - Date: 2026-12-30
-- Parser entry point: `Context::parse(&str) -> Result<Expr, ParseError>`
+- Expression entry point: `Context::parse(&str) -> Result<Expr, ParseError>`
+- Relation entry point: `Context::parse_relation(&str) -> Result<Relation, ParseError>`
+- Equation entry point: `Context::parse_equation(&str) -> Result<Equation, ParseError>`
 - Deserialization entry point: `Context::deserialize(&str)` requires prefix
   `tusi-expr-v1:`
 
@@ -13,49 +15,84 @@ for syntax listed under "Not supported".
 
 Implemented stages:
 
-1. input length check (`max_input_len`);
-2. byte-level tokenizer;
-3. token count check (`max_tokens`);
-4. recursive-descent parse with depth check (`max_depth`);
-5. canonical AST construction;
-6. node count check (`max_nodes`) after parsing.
+1. input length check (`max_input_len`) on the original input bytes;
+2. Unicode normalization to ASCII parser syntax with a byte-offset map back
+   to the original input;
+3. tokenizer;
+4. token count check (`max_tokens`);
+5. recursive-descent parse with depth check (`max_depth`);
+6. canonical AST construction;
+7. node count check (`max_nodes`) after parsing.
 
 There is no separate semantic-validation stage, no domain-validation stage
 before evaluation, no suggestion engine, and no stable numeric error code.
-Evaluation performs domain checks later (`MathError`).
+Evaluation performs domain checks later (`MathError`). `ParseError` positions
+still refer to byte offsets in the original input, even when normalization
+changes the byte length.
 
-## 2. Lexical rules
+## 2. Input normalization
 
-- Whitespace: ASCII whitespace (`' '`, `'\t'`, `'\n'`, `'\r'`, and other
-  `char::is_ascii_whitespace()` bytes) is skipped between tokens. It cannot
-  appear inside a number or identifier.
-- Integer literal: one or more ASCII digits `0-9`.
+Normalization runs before tokenization:
+
+- Persian digits `۰`–`۹` (U+06F0–U+06F9) and Arabic-Indic digits `٠`–`٩`
+  (U+0660–U+0669) become ASCII digits `0`–`9`.
+- The Arabic decimal separator `٫` (U+066B) becomes `.`.
+- Multiplication signs `×` (U+00D7), `·` (U+00B7), and `⋅` (U+22C5)
+  become `*`; division sign `÷` (U+00F7) becomes `/`; minus sign `−`
+  (U+2212) becomes `-`.
+- `≠` becomes `!=`, `≤` becomes `<=`, and `≥` becomes `>=`.
+- `π` (U+03C0) becomes the identifier `pi`. `pi` is an ordinary symbol; it
+  has no built-in numeric approximation yet.
+- Superscript digits `⁰`–`⁹` and superscript minus `⁻` become `^` followed
+  by ASCII digits or `-`. For example, `x²` becomes `x^2` and `x⁻¹` becomes
+  `x^-1`.
+- `√` (U+221A) becomes a radical prefix token. It applies to the next
+  primary: `√x` is `sqrt(x)`, `√(x + 1)` is `sqrt(x + 1)`, and `√x^2` is
+  `(sqrt(x))^2`. Use parentheses for a larger radicand: `√(2*x)`.
+- Unicode whitespace becomes ASCII space. A leading BOM (U+FEFF) is ignored.
+- Set characters `∈`, `∉`, `∪`, `∩`, `⊆`, `⊂`, `⊇`, and `⊃` are tokenized
+  so later set support can use them. The parser currently rejects set
+  notation with `set notation is not supported yet`.
+
+Other non-ASCII characters are rejected as unexpected characters. Unicode
+letters are not accepted in identifiers.
+
+## 3. Lexical rules
+
+- Whitespace: ASCII whitespace (and normalized Unicode whitespace) is
+  skipped between tokens. It cannot appear inside a number or identifier.
+- Integer literal: one or more ASCII digits `0-9` after normalization.
 - Decimal literal: ASCII digits, then `.`, then one or more ASCII digits.
   `1.` and `.5` are not accepted. Input is parsed as an exact rational
   `digits / 10^fraction_len` and reduced.
 - Identifier/symbol: starts with ASCII letter `a-z`/`A-Z` or `_`, followed
   by ASCII letters, ASCII digits, or `_`. Names are case-sensitive.
-- Function call: an identifier immediately followed (whitespace allowed)
-  by `(` starts a function call; otherwise the identifier is a symbol.
-  Built-in names are `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`.
-  `root` and `cbrt` have dedicated root syntax; other names are
-  user-defined `Function::Other` symbols.
-- Operators and punctuation: `+`, `-`, `*`, `/`, `^`, `(`, `)`, `,`.
+- Function call: an identifier followed (whitespace allowed) by `(` starts a
+  function call; otherwise the identifier is a symbol. Built-in names are
+  `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`. `root` and `cbrt` have
+  dedicated root syntax; other names are user-defined `Function::Other`
+  symbols.
+- Operators and punctuation: `+`, `-`, `*`, `/`, `^`, `(`, `)`, `,`,
+  `=`, `!=`, `<`, `<=`, `>`, `>=`.
+- Set tokens: `{`, `}`, `∈`, `∉`, `∪`, `∩`, `⊆`, `⊂`, `⊇`, `⊃` are
+  recognized by the tokenizer, but no set parser is implemented.
 - End of input is an explicit end token.
 
-Not recognized as tokens: `=`, `!=`, `<`, `>`, `<=`, `>=`, `{`, `}`, `[`,
-`]`, `|x|` bar notation, `√`, `π`, Unicode superscripts, Persian/Arabic
-digits, `%`, `!` (other than as part of invalid input), `1e3` scientific
-notation, `.5`, `1.`, `∞`, and any non-ASCII character.
+Not recognized as tokens: `[`, `]`, `|x|` bar notation, `%`, bare `!`
+(other than as part of `!=`), `1e3` scientific notation, `.5`, `1.`,
+`∞`, `±`, and any other non-ASCII character outside the normalization rules
+above.
 
-## 3. Grammar
+## 4. Grammar
 
 The implemented grammar in EBNF:
 
 ```ebnf
 input      ::= expression EOF ;
+relation   ::= expression REL_OP expression EOF ;
+equation   ::= expression "=" expression EOF ;
 expression ::= term { ("+" | "-") term } ;
-term       ::= unary { ("*" | "/") unary } ;
+term       ::= unary { ("*" | "/") unary | unary } ;
 unary      ::= "+" unary
              | "-" unary
              | power ;
@@ -63,31 +100,52 @@ power      ::= primary [ "^" unary ] ;
 primary    ::= NUMBER
              | root_call
              | cbrt_call
+             | radical
              | IDENT
              | IDENT "(" arguments ")"
              | "(" expression ")" ;
+radical    ::= "√" primary ;
 root_call  ::= "root" "(" expression "," INTEGER ")" ;
 cbrt_call  ::= "cbrt" "(" expression ")" ;
 arguments  ::= expression { "," expression } ;
+REL_OP     ::= "=" | "!=" | "<" | "<=" | ">" | ">=" ;
 ```
+
+The second `unary` alternative in `term` is implicit multiplication. It is
+accepted when the next token can start a primary (a number, identifier,
+`(`, or `√`) and is not a second adjacent number. Adjacent numbers such as
+`2 3` are a syntax error: `missing operator between numbers`.
 
 Precedence from lowest to highest:
 
 1. `+`, `-` (binary, left-associative);
-2. `*`, `/` (left-associative; `/` is represented as multiplication by the
-   reciprocal power);
+2. `*`, `/`, and implicit multiplication (all left-associative; `/` is
+   represented as multiplication by the reciprocal power);
 3. unary `+`, unary `-`;
 4. `^` (right-associative in the exponent position; the exponent is a
    `unary`, so `2^-1` is valid and `a^b^c` parses as `a^(b^c)`);
-5. function calls and parenthesized expressions.
+5. function calls, radicals, and parenthesized expressions.
 
-Examples of implemented precedence:
+Examples of implemented precedence and normalization:
 
 - `-x^2` parses as `-(x^2)`, not `(-x)^2`.
 - `2*x^2` parses as `2*(x^2)`.
 - `2^-1` parses as `2^(-1) = 1/2`.
 - `a^b^c` parses as `a^(b^c)`.
-- `2*(x+1)` is accepted; `2(x+1)` is rejected (no implicit multiplication).
+- `2x` parses as `2*x`; `2x^2` parses as `2*(x^2)`.
+- `2(x + 1)` parses as `2*(x + 1)`.
+- `(x + 1)(x - 1)` parses as `(x + 1)*(x - 1)`.
+- `1/2x` parses as `(1/2)*x` because implicit multiplication has the same
+  precedence as explicit `*` and `/`.
+- `2sin(x)` parses as `2*sin(x)` and `2root(8, 3)` as `2*root(8, 3)`.
+- `x(x + 1)` is still a user-defined function call because an identifier
+  followed by `(` is a call. Write `x*(x + 1)` for multiplication by a
+  parenthesized expression after a symbol.
+- `۲x + ۴` normalizes to `2x + 4`; `٣٫٥` normalizes to `3.5` (`7/2`).
+- `۲×x÷۴` normalizes to `2*x/4`; `x−1` normalizes to `x-1`.
+- `x² + 3x` normalizes to `x^2 + 3x`; `x⁻¹` normalizes to `x^-1`.
+- `√x + √(x + 1)` parses as `sqrt(x) + sqrt(x + 1)`.
+- `2π` normalizes to `2pi` and parses as `2*pi`.
 
 `root(radicand, index)` requires an integer literal index from 2 to 4096;
 index 2 canonicalizes to `sqrt(radicand)`. `cbrt(radicand)` canonicalizes to
@@ -95,10 +153,30 @@ index 2 canonicalizes to `sqrt(radicand)`. `cbrt(radicand)` canonicalizes to
 for index 3 and above.
 
 Canonical printing produced by `Expr::to_string()` always uses explicit `*`
-and accepted syntax, and `Context::parse(&expr.to_string())` round-trips for
-the covered canonical cases.
+and accepted ASCII syntax, and `Context::parse(&expr.to_string())`
+round-trips for the covered canonical cases.
 
-## 4. Function rules
+## 5. Relations and equations
+
+- `Context::parse_relation` parses one relation:
+  `expression REL_OP expression EOF`.
+  Supported operators are `=`, `!=`, `<`, `<=`, `>`, `>=` and their
+  normalized Unicode forms `≠`, `≤`, `≥`.
+- A parsed relation exposes `lhs()`, `operator()`, `rhs()`, `is_equation()`,
+  `into_equation()`, and `Display` in canonical ASCII form with spaces,
+  such as `1 + x = 5`.
+- `Context::parse_equation` requires `=` and returns an `Equation`. Using
+  another relation operator returns a syntax error at the operator position:
+  `expected '=' for equation`.
+- Chained relations such as `x < 1 < 2` are rejected:
+  `chained relations are not supported`.
+- `Context::parse` remains the expression-only API. If a relation operator
+  appears, it returns a syntax error whose reason names
+  `Context::parse_relation` and `Context::parse_equation`.
+- Set membership and set relations are not implemented. `x ∈ y` is rejected
+  with `set notation is not supported yet`.
+
+## 6. Function rules
 
 - Built-in functions (`sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`)
   take exactly one argument. Any other arity is a syntax error:
@@ -119,7 +197,7 @@ the covered canonical cases.
   parentheses is a symbol, while `sin(x)` is the built-in function; the
   same applies to `root` and `cbrt` without parentheses.
 
-## 5. Semantic checks performed during parsing
+## 7. Semantic checks performed during parsing
 
 - Division by a literal zero right operand is rejected: `1/0` and `0^-1`
   produce `ParseError::Syntax` (reason `division by zero`).
@@ -128,20 +206,24 @@ the covered canonical cases.
   or solving when the denominator is known.
 - Unmatched parentheses, missing operands (`x +`, `x^`), trailing tokens
   (`1/2, x`), empty function arguments (`f()`), built-in arity mismatch,
-  and unexpected characters are syntax errors with byte positions.
+  missing operator between adjacent numbers (`2 3`), non-relation input to a
+  relation API, chained relations, and unexpected characters are syntax
+  errors with original byte positions.
 - Unknown symbols are valid expressions. They are not rejected at parse
   time; evaluation returns `MathError::Domain` if no assignment is given,
   which is intentional so symbolic expressions can contain free variables.
+- There is no standalone semantic validator yet. Operand and domain checks
+  happen during evaluation, simplification, calculus, and solving.
 
-## 6. Resource limits
+## 8. Resource limits
 
 `Limits::default()`:
 
 | Field | Default | Meaning |
 | --- | ---: | --- |
-| `max_input_len` | 4096 | maximum input byte length |
+| `max_input_len` | 4096 | maximum original input byte length |
 | `max_tokens` | 2048 | maximum token count, including end token |
-| `max_depth` | 64 | maximum nesting depth for expressions, parentheses, power exponents, unary minus, function arguments |
+| `max_depth` | 64 | maximum nesting depth for expressions, parentheses, power exponents, unary minus, function arguments, radicals |
 | `max_nodes` | 4096 | maximum canonical AST node count after parsing |
 | `max_expansion_terms` | 4096 | maximum polynomial terms during `Context::expand` |
 | `max_simplify_passes` | 16 | simplification pass limit |
@@ -153,44 +235,49 @@ the limit name. Expansion term overflow returns
 Note: unary `+` recursion does not increment the depth counter (unary `-`
 does). Token count and input length still bound the input.
 
-## 7. Diagnostics
+## 9. Diagnostics
 
 `ParseError` variants:
 
-- `Syntax { position: usize, reason: String }`: byte offset and short
-  reason;
-- `Limit { position: usize, limit: &'static str }`: byte offset and limit
-  name.
+- `Syntax { position: usize, reason: String }`: original input byte offset
+  and short reason;
+- `Limit { position: usize, limit: &'static str }`: original input byte
+  offset and limit name.
 
 Methods: `position()`, `reason()`, `Display`, `std::error::Error`.
 `Context::deserialize` offsets positions by the prefix length and reports a
 syntax error at position 0 when the prefix is missing.
 
 No suggestion text, multi-span diagnostics, error code numbers, or
-source-range end positions are implemented yet.
+source-range end positions are implemented yet. The normalization offset map
+preserves original byte offsets for parse errors.
 
-## 8. Not supported (do not claim otherwise)
+## 10. Not supported (do not claim otherwise)
 
-- Implicit multiplication: `2x`, `3(x + 1)`, `(x + 1)(x - 1)` fail.
-- Equality/relations: `=`, `!=`, `<`, `>`, `<=`, `>=` fail. Equations must
-  be built with `Equation::new(lhs, rhs)` in Rust.
-- Set literals/notation: `{1, 2}` fails. No sets module exists.
+- Set literals, set relations, and set operations: `{1, 2}` and `x ∈ y`
+  fail; set tokens are lexer groundwork only. No sets module exists.
+- Chained relations such as `1 < x < 2`.
+- Multiplication by a parenthesized expression immediately after a symbol
+  without `*`: `x(x + 1)` is a function call, not multiplication.
+- Numeric constant evaluation for `π`/`pi`; `pi` is an ordinary symbol.
 - Partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
   general symbolic radical simplification beyond guarded power rules.
-- Unicode operators, `√`, `π`, superscripts, multiplication dot `·`/`×`,
-  division sign `÷`, and Persian/Arabic-Indic digits.
-- Scientific notation and leading/trailing decimal points.
-- Absolute-value bars `|x|` (use `abs(x)`).
+- Scientific notation, leading/trailing decimal points, and bar notation
+  `|x|` (use `abs(x)`).
 - Variable declarations or assignments in input text.
 - Comments, units, matrices, vectors, or multi-line expressions in parser
   input.
+- Unicode operators or characters outside the normalization rules in
+  section 2.
 
-## 9. Validation test coverage
+## 11. Validation test coverage
 
 Existing tests cover precedence, canonical round trips, parser errors,
 resource limits, serialization prefix checks, function arity, `root` and
-`cbrt` parsing, rational exponents, and domain errors in
-`crates/tusi/tests/symbolic.rs`. Display precision and rounding tests are
-in `crates/tusi/tests/display.rs`. Tests for the unsupported syntax above
-are intentionally absent because the features do not exist; later
-milestones will add them together with their tests.
+`cbrt` parsing, rational exponents, domain errors, implicit multiplication,
+Unicode and Persian/Arabic digit normalization, original-byte error
+positions, relations, equations, and set-token rejection in
+`crates/tusi/tests/symbolic.rs`. Display precision and rounding tests are in
+`crates/tusi/tests/display.rs`. Parser property tests, fuzz targets, a
+standalone semantic validator, and AST node identity are not implemented
+yet.

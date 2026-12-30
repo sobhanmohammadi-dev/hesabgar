@@ -1,8 +1,8 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.0.2 (implementation complete locally on branch
-  `v0.0.2`; v0.0.1 completed and pushed)
+- Current milestone: v0.1.0 (in progress on branch `v0.1.0`; v0.0.2 is
+  completed and pushed)
 - Current crate baseline: `tusi` 0.4.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
@@ -45,10 +45,10 @@ Known non-packaging defect carried into v0.0.2:
 - `Context::simplify` rewrites `(x^2)^(1/2)` to `x` without a domain
   condition (confirmed; see `REPOSITORY_AUDIT.md`).
 
-## v0.0.2 — Mathematical foundations (implementation complete locally)
+## v0.0.2 — Mathematical foundations (completed and pushed)
 
-Status: branch `v0.0.2` contains the complete milestone. The local
-completion gate passes. The branch is not pushed yet.
+Status: branch `v0.0.2` is complete and pushed to GitHub. The local
+completion gate passes.
 
 Import existing Tusi numeric work; close the numeric foundation gaps:
 
@@ -84,25 +84,42 @@ Exit criteria status:
 | Domain errors are handled | Even roots of negatives return `Domain`; non-perfect exact roots return `Unsupported`; display validation returns `Domain`; tests cover both |
 | Benchmarks cover fundamental operations | `cargo bench --workspace` passes; new nth-root, rational-power, and display-format cases archived |
 
-## v0.1.0 — Expression language and symbolic AST
+## v0.1.0 — Expression language and symbolic AST (in progress)
 
-- Parser: implicit multiplication (`2x`, `2(x+1)`, `(x+1)(x-1)`), equation
-  and relation parsing (`=` as required), set notation groundwork, Unicode
-  mathematical symbols, Persian/Arabic digit normalization, constants
-  where specified.
-- Semantic validator: operand/domain checks, function arity, division by
-  known zero, undefined-variable policy, equation structure validation.
-- Variable declarations/assignment/scope and known/unknown variable model,
-  with explicit assumptions and domains.
-- Structured diagnostics with codes, spans, and suggestions.
-- Parser property tests, fuzz targets, regression tests; documented grammar
-  updated.
-- Keep AST canonical and add whatever node identity support the step API
-  needs without exposing unstable internals.
+Status: branch `v0.1.0` started from pushed `v0.0.2`. Landed parser slice:
 
-Exit criteria: documented grammar implemented; parser has comprehensive
-positive/negative tests; AST represents all declared expression features;
-validator returns structured diagnostics.
+- Unicode input normalization with original-byte error positions:
+  Persian/Arabic-Indic digits, decimal separator, multiplication/division/
+  minus signs, relation signs, `π` -> `pi`, superscripts, and `√` radical
+  prefix.
+- Implicit multiplication: `2x`, `2(x + 1)`, `(x + 1)(x - 1)`, `2sin(x)`,
+  and `2root(8, 3)`. Adjacent numbers are rejected. `x(x + 1)` remains a
+  function call and is documented.
+- Relation and equation parsing: `Relation`, `RelationOperator`,
+  `Context::parse_relation`, and `Context::parse_equation`; ASCII and
+  Unicode forms; single relations only. `Context::parse` remains
+  expression-only.
+- Set lexer groundwork: `{`, `}`, membership, union, intersection, and
+  subset/superset tokens produce a clear unsupported error.
+- Parser tests and updated grammar documentation.
+
+Remaining for v0.1.0:
+
+- Decide and document a constants policy; `π` currently maps to the symbol
+  `pi` with no numeric approximation.
+- Add a standalone semantic validator: operand/domain checks, function
+  arity, division by known zero, undefined-variable policy, and equation
+  structure validation.
+- Add variable declarations/assignment/scope and a known/unknown variable
+  model with explicit assumptions and domains.
+- Add structured diagnostics with codes, spans, and suggestions.
+- Add parser property tests, fuzz targets, and further regression tests.
+- Add AST node identity support for the step API without exposing unstable
+  internals.
+
+Exit criteria remain: documented grammar implemented; parser has
+comprehensive positive/negative tests; AST represents all declared
+expression features; validator returns structured diagnostics.
 
 ## v0.2.0 — Algebra and symbolic manipulation
 
@@ -206,5 +223,6 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Review and merge branch `v0.0.2` into the main line, then create branch
-`v0.1.0` from it for the expression language and symbolic AST milestone.
+`v0.0.2` is pushed. Continue branch `v0.1.0` with the standalone semantic
+validator, variable scope/declarations, structured diagnostics, parser
+property/fuzz tests, and AST node identity.

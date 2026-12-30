@@ -3,7 +3,7 @@
 use tusi::numeric::Float;
 use tusi::symbolic::{
     Assignment, Context, Equation, Expr, LimitPoint, LimitResult, Limits, LinearSystemSolution,
-    ParseError, Polynomial, SolutionSet, Symbol, SymbolAssumptions, Value,
+    ParseError, Polynomial, RelationOperator, SolutionSet, Symbol, SymbolAssumptions, Value,
 };
 use tusi::{BigInt, BigRational, MathError};
 
@@ -52,6 +52,130 @@ fn parser_precedence_and_round_trip() {
         assert!(serialized.starts_with("tusi-expr-v1:"));
         assert_eq!(ctx.deserialize(&serialized).unwrap(), expr);
     }
+}
+
+#[test]
+fn implicit_multiplication_and_unicode_input() {
+    let ctx = Context::new();
+
+    assert_eq!(parse(&ctx, "2x"), parse(&ctx, "2*x"));
+    assert_eq!(parse(&ctx, "2(x + 1)"), parse(&ctx, "2*(x + 1)"));
+    assert_eq!(
+        parse(&ctx, "(x + 1)(x - 1)"),
+        parse(&ctx, "(x + 1)*(x - 1)")
+    );
+    assert_eq!(parse(&ctx, "2x^2"), parse(&ctx, "2*x^2"));
+    assert_eq!(parse(&ctx, "-2x"), parse(&ctx, "-2*x"));
+    assert_eq!(parse(&ctx, "2sin(x)"), parse(&ctx, "2*sin(x)"));
+    assert_eq!(parse(&ctx, "2root(8, 3)"), parse(&ctx, "2*root(8, 3)"));
+    assert_eq!(parse(&ctx, "1/2x"), parse(&ctx, "1/2*x"));
+    assert_eq!(parse(&ctx, "(x + 1)2"), parse(&ctx, "2*(x + 1)"));
+    assert_ne!(parse(&ctx, "x(x + 1)"), parse(&ctx, "x*(x + 1)"));
+    assert!(matches!(ctx.parse("2 3"), Err(ParseError::Syntax { .. })));
+    assert!(matches!(
+        ctx.parse("1 2 + x"),
+        Err(ParseError::Syntax { .. })
+    ));
+
+    assert_eq!(parse(&ctx, "۲x + ۴"), parse(&ctx, "4 + 2*x"));
+    assert_eq!(parse(&ctx, "٣٫٥"), Expr::from_big_rational(rational(7, 2)));
+    assert_eq!(parse(&ctx, "x−1"), parse(&ctx, "x - 1"));
+    assert_eq!(parse(&ctx, "۲×x÷۴"), parse(&ctx, "2*x/4"));
+    assert_eq!(parse(&ctx, "2·x + 3⋅x"), parse(&ctx, "5*x"));
+    assert_eq!(parse(&ctx, "x² + 3x"), parse(&ctx, "x^2 + 3*x"));
+    assert_eq!(parse(&ctx, "x⁻¹"), parse(&ctx, "x^-1"));
+    assert_eq!(parse(&ctx, "√x"), parse(&ctx, "sqrt(x)"));
+    assert_eq!(
+        parse(&ctx, "√x + √(x + 1)"),
+        parse(&ctx, "sqrt(x) + sqrt(x + 1)")
+    );
+    assert_eq!(parse(&ctx, "2π"), parse(&ctx, "2*pi"));
+    assert_eq!(parse(&ctx, "x\u{00a0}+\u{2009}1"), parse(&ctx, "1 + x"));
+    for input in ["۲x + ۴", "x² + 3x", "√x + √(x + 1)", "2π"] {
+        let expr = parse(&ctx, input);
+        let printed = expr.to_string();
+        assert_eq!(parse(&ctx, &printed), expr, "round trip failed for {input}");
+    }
+
+    assert!(matches!(
+        ctx.parse("۲ + @"),
+        Err(ParseError::Syntax { position: 5, .. })
+    ));
+}
+
+#[test]
+fn relations_and_equations_parse() {
+    let ctx = Context::new();
+    let x = symbol("x");
+    let relation = ctx.parse_relation("x + 1 = 5").unwrap();
+    assert_eq!(relation.operator(), RelationOperator::Equal);
+    assert!(relation.is_equation());
+    assert_eq!(relation.lhs().to_string(), "1 + x");
+    assert_eq!(relation.rhs().to_string(), "5");
+    assert_eq!(relation.to_string(), "1 + x = 5");
+
+    let equation = relation.into_equation().unwrap();
+    assert_eq!(
+        ctx.solve(&equation, &x).unwrap(),
+        SolutionSet::Finite(vec![Expr::integer(4)])
+    );
+    let parsed_equation = ctx.parse_equation("x = 5").unwrap();
+    assert_eq!(
+        ctx.solve(&parsed_equation, &x).unwrap(),
+        SolutionSet::Finite(vec![Expr::integer(5)])
+    );
+    assert_eq!(parsed_equation.lhs(), &Expr::symbol(x.clone()));
+    assert_eq!(parsed_equation.rhs(), &Expr::integer(5));
+
+    let cases = [
+        ("x != 1", RelationOperator::NotEqual),
+        ("x ≠ 1", RelationOperator::NotEqual),
+        ("x < 1", RelationOperator::Less),
+        ("x <= 1", RelationOperator::LessEqual),
+        ("x ≤ 1", RelationOperator::LessEqual),
+        ("x > 1", RelationOperator::Greater),
+        ("x >= 1", RelationOperator::GreaterEqual),
+        ("x ≥ 1", RelationOperator::GreaterEqual),
+    ];
+    for (text, operator) in cases {
+        let parsed = ctx.parse_relation(text).unwrap();
+        assert_eq!(parsed.operator(), operator, "wrong operator for {text}");
+        assert_eq!(parsed.operator().to_string(), operator.symbol());
+        assert!(!parsed.is_equation());
+        assert!(parsed.into_equation().is_none());
+    }
+    let inequality = ctx.parse_relation("2x < 6").unwrap();
+    assert_eq!(inequality.lhs(), &parse(&ctx, "2*x"));
+    assert_eq!(inequality.rhs(), &Expr::integer(6));
+
+    assert!(matches!(
+        ctx.parse_relation("x + 1"),
+        Err(ParseError::Syntax { .. })
+    ));
+    assert!(matches!(
+        ctx.parse_relation("x < 1 < 2"),
+        Err(ParseError::Syntax { .. })
+    ));
+    assert!(matches!(
+        ctx.parse_equation("x < 5"),
+        Err(ParseError::Syntax { position: 2, .. })
+    ));
+    assert!(matches!(
+        ctx.parse_equation("x + 1"),
+        Err(ParseError::Syntax { .. })
+    ));
+    assert!(matches!(
+        ctx.parse("x = 5"),
+        Err(ParseError::Syntax { reason, .. }) if reason.contains("parse_relation")
+    ));
+    assert!(matches!(
+        ctx.parse("{1, 2}"),
+        Err(ParseError::Syntax { reason, .. }) if reason.contains("set notation")
+    ));
+    assert!(matches!(
+        ctx.parse("x ∈ y"),
+        Err(ParseError::Syntax { reason, .. }) if reason.contains("set notation")
+    ));
 }
 
 #[test]

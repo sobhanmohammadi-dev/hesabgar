@@ -6,9 +6,9 @@ and approximate arithmetic and symbolic computation.
 
 ## Current status
 
-- Project milestone: **v0.0.2 implementation complete locally** —
-  mathematical foundations (v0.0.1 repository audit and packaging is
-  completed and pushed; branch `v0.0.2` is not pushed yet).
+- Project milestone: **v0.1.0 in progress** — expression language and
+  symbolic AST (v0.0.2 mathematical foundations is completed and pushed;
+  branch `v0.1.0` is not pushed yet).
 - Mathematical crate: **tusi 0.4.0**.
 - No desktop application exists yet. The workspace contains the
   mathematical library, its tests/benchmarks, and the engineering
@@ -68,14 +68,20 @@ Implemented and tested:
   differentiation, basic integration, finite/infinite rational limits,
   polynomial/rational equations over the reals, and exact linear systems;
 - general real nth roots (`root(radicand, index)` and `cbrt`) with domain
-  rules, and exact or bounded-approximate rational-exponent evaluation.
+  rules, and exact or bounded-approximate rational-exponent evaluation;
+- parser input normalization (Unicode symbols, Persian/Arabic digits,
+  superscripts, `√`, `π` as symbol `pi`), implicit multiplication, and
+  relation/equation parsing with `Context::parse_relation` and
+  `Context::parse_equation`.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
-- sets (membership, union, intersection, difference, subsets);
-- implicit multiplication, equation/set syntax in the parser, Unicode and
-  Persian/Arabic digit input;
-- variable declarations/scope;
+- sets (set syntax, membership, union, intersection, difference, subsets);
+- a standalone semantic validator and structured diagnostics with codes,
+  spans, and suggestions;
+- variable declarations/scope in input text;
+- parser property tests and fuzz targets, and AST node identity for the
+  step API;
 - partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
   symbolic radical simplification beyond guarded power rules;
 - step-by-step transformation API with AST node IDs;

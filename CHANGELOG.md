@@ -27,6 +27,15 @@ at or above `1.0.0` are not permitted during this roadmap.
   cases for nth-root evaluation, rational powers, and rational display
   formatting. Local benchmark output archived at
   `docs/engineering/benchmarks/v0.0.2-local.txt`.
+- Unicode input normalization with original-byte error positions:
+  Persian/Arabic-Indic digits, decimal separator, arithmetic and relation
+  symbols, superscripts, `π` -> `pi`, and `√` radical prefix.
+- Implicit multiplication (`2x`, `2(x + 1)`, `(x + 1)(x - 1)`, `2sin(x)`),
+  with adjacent-number errors and the documented function-call rule for
+  `x(x + 1)`.
+- Relation and equation parsing: `Relation`, `RelationOperator`,
+  `Context::parse_relation`, and `Context::parse_equation` for single
+  relations; set-token lexer groundwork with clear unsupported errors.
 
 ### Fixed
 

@@ -63,7 +63,7 @@ use crate::{BigRational, MathError};
 pub use calculus::{LimitPoint, LimitResult};
 pub use eval::{Assignment, Value};
 pub use expr::{Expr, Function, Symbol, SymbolAssumptions};
-pub use parse::ParseError;
+pub use parse::{ParseError, Relation, RelationOperator};
 pub use poly::Polynomial;
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
 
@@ -201,6 +201,30 @@ impl Context {
     /// Returns [`ParseError`] for syntax errors and exceeded limits.
     pub fn parse(&self, input: &str) -> Result<Expr, ParseError> {
         parse::parse(input, &self.limits)
+    }
+
+    /// Parses a relation such as `x + 1 = 5` or `x <= 2`.
+    ///
+    /// A relation has one left expression, one operator (`=`, `!=`, `<`,
+    /// `<=`, `>`, or `>=`), and one right expression. Chained relations are
+    /// not supported. Unicode operators are normalized before parsing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ParseError`] for syntax errors, missing relation
+    /// operators, chained relations, or exceeded limits.
+    pub fn parse_relation(&self, input: &str) -> Result<Relation, ParseError> {
+        parse::parse_relation(input, &self.limits)
+    }
+
+    /// Parses an equality such as `x + 1 = 5` into an [`Equation`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ParseError`] when the input is not an equality relation or
+    /// has invalid expression syntax.
+    pub fn parse_equation(&self, input: &str) -> Result<Equation, ParseError> {
+        parse::parse_equation(input, &self.limits)
     }
 
     /// Parses a versioned serialized expression.

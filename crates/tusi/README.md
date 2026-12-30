@@ -38,7 +38,7 @@ breadth, and careful reasoning.
 | `ErrorBound` | Implemented (v0.3.1) | Conservative absolute error bound for reporting |
 | `CpuBackend<T>`, `ScalarBackend` | Implemented (v0.3.1) | CPU backend trait layer and portable scalar reference |
 | `symbolic::Expr`, `Symbol`, assumptions | Implemented (v0.4.0) | Canonical expressions, guarded rules, declared symbol domains |
-| `symbolic::Context`, parser, serialization | Implemented (v0.4.0) | Bounded parser, `ParseError`, `tusi-expr-v1:` format, `Limits` |
+| `symbolic::Context`, parser, serialization | Implemented (v0.4.0, extended v0.1.0 branch) | Bounded parser, `ParseError`, `tusi-expr-v1:` format, `Limits`; Unicode/Persian-digit normalization, implicit multiplication, `Relation`/`parse_relation`/`parse_equation` |
 | Symbolic evaluation | Implemented (v0.4.0, extended v0.0.2) | Exact `BigRational`; approximate `Float` with `ErrorBound`; general real roots and rational exponents |
 | `symbolic::Polynomial` | Implemented (v0.4.0) | Sparse multivariate polynomial ring; univariate GCD, roots, partial factorization |
 | Calculus and solvers | Implemented (v0.4.0) | Derivatives, basic integrals, basic limits, real polynomial/rational equations, linear systems |

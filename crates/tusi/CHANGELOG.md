@@ -23,6 +23,13 @@ version at or above `1.0.0` is permitted during development.
   marking; `Value::format` uses the policy.
 - Root, rational-exponent, and display tests; benchmark cases for nth-root
   evaluation, rational powers, and rational display formatting.
+- Unicode input normalization with an original-byte offset map: Persian/
+  Arabic-Indic digits, `٫` decimal separator, `×`/`·`/`⋅`/`÷`/`−`,
+  `≠`/`≤`/`≥`, superscripts, `π` -> `pi`, and `√` radical prefix.
+- Implicit multiplication in the parser, with adjacent-number rejection.
+- `Relation` and `RelationOperator` with `Context::parse_relation` and
+  `Context::parse_equation` for single relations; set-token lexer
+  groundwork with unsupported errors until sets are implemented.
 
 ### Changed
 

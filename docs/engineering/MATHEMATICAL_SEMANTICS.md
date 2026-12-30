@@ -1,6 +1,6 @@
 # Mathematical semantics
 
-- Status: actual behavior in Tusi 0.4.0 at hesabgar v0.0.2
+- Status: actual behavior in Tusi 0.4.0 at hesabgar v0.1.0 branch
 - Date: 2026-12-30
 
 This document describes what the current engine does. Capabilities listed as
@@ -43,9 +43,11 @@ Behavior details:
   rational value before rounding. Both return
   `FormattedNumber { text, exact }`; `exact` is false after any rounding
   loss and always false for approximate inputs.
-- Decimal input in the symbolic parser is exact: the tokenizer converts
-  `digits.digits` to an integer numerator over `10^fraction_len` and
-  reduces it through `BigRational`.
+- Decimal input in the symbolic parser is exact: after Unicode
+  normalization (Persian/Arabic-Indic digits, `٫` decimal separator), the
+  tokenizer converts `digits.digits` to an integer numerator over
+  `10^fraction_len` and reduces it through `BigRational`. `π` normalizes
+  to the symbol `pi`; it is not a numeric constant.
 - There is no silent conversion of exact values to approximate values in
   symbolic evaluation: `Context::eval` uses exact mode when the assignment
   is empty or contains only exact values, and approximate mode only when an
@@ -181,8 +183,14 @@ Implemented:
 
 - `Expr` is a mathematical expression without an equality relation.
 - `Equation::new(lhs, rhs)` stores two expressions and exposes `lhs()`,
-  `rhs()`, and `difference()` (`lhs - rhs`). The parser cannot read `=`;
-  equations must be constructed with the Rust API.
+  `rhs()`, and `difference()` (`lhs - rhs`).
+- `Context::parse_relation` parses one relation into `Relation { lhs,
+  operator, rhs }` with operators `=`, `!=`, `<`, `<=`, `>`, `>=` and their
+  ASCII/Unicode forms. `Context::parse_equation` requires `=` and returns
+  an `Equation`. Chained relations are not supported. `Context::parse`
+  remains expression-only and rejects relation operators.
+- Set notation is not implemented. The lexer recognizes set characters and
+  returns `set notation is not supported yet` from the parser.
 - `SolutionSet` is `Empty`, `Finite(Vec<Expr>)`, `AllReals`, or
   `AllRealsExcept(Vec<Expr>)`. Solving is currently over the real numbers
   and returns exact rational roots or symbolic quadratic `sqrt` roots.

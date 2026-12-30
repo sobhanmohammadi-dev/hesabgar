@@ -1,6 +1,6 @@
 # Feature implementation matrix
 
-- Status: updated for hesabgar v0.0.2 / Tusi 0.4.0
+- Status: updated for hesabgar v0.1.0 branch / Tusi 0.4.0
 - Date: 2026-12-30
 
 Legend:
@@ -27,7 +27,7 @@ A capability is not marked complete merely because a function exists.
 | M06 | Positive and negative values | Implemented: unary +/-, negative representation, precedence; parser depth asymmetry for unary `+` noted | Precedence and sign tests | Yes | Yes via expressions | Yes | Implemented |
 | M07 | Variables and assignments | Partial: Symbol type and eval `Assignment`; no declaration vs assignment statements, scope, or conflicting-definition handling | Evaluation assignment tests | Basic assignment/eval tested | Yes via eval benchmark | Yes, limitations stated | Partial |
 | M08 | Known and unknown variables | Partial: symbol assumptions; solve takes target variable; unassigned symbols fail eval with Domain; no declaration API or domain-constrained solving | Assumption and solve tests | Assumption-guarded simplification tested | No dedicated benchmark | Yes | Partial |
-| M09 | Expressions and mathematical problems | Partial: canonical `Expr`, `Equation`, `SolutionSet`, `AllReals`/`AllRealsExcept`; parser cannot read `=`; no structured `Problem`; no multi-object/constraint/objective model | Parser/solver tests | Equation solving tested for supported cases | Solve benchmarked (quadratic) | Yes | Partial |
+| M09 | Expressions and mathematical problems | Partial: canonical `Expr`, `Relation`/`RelationOperator`, `Equation`, `SolutionSet`, `AllReals`/`AllRealsExcept`; `Context::parse_relation` and `parse_equation` read single relations; `parse` stays expression-only; no structured `Problem`; no multi-object/constraint/objective model | Parser/relation/solver tests | Relation parsing and equation solving tested for supported cases | Solve benchmarked (quadratic) | Yes | Partial |
 | M10 | Algebraic expressions and identities | Partial: like-term collection, canonical folding, distributive expansion via `expand`, substitution, basic simplify; no reusable identity rules or identity recognition API | Expansion, ring laws, derivative properties | Polynomial ring laws tested | Expand/poly benchmarked | Yes | Partial |
 | M11 | Multiple algebraic identities | Missing as identity rules; expansion can compute products/powers as polynomials, but no named rule recognition/application for square/cube identities or sum/difference of cubes | Only generic expansion tests | Not applicable to identity rules | No | Documented missing | Missing |
 | M12 | Factorization | Partial: univariate rational linear factors and x-powers, monic output, no content/leading coefficient returned, no multivariate, no API-level expansion verification | Monic factor tests | Test verifies product for monic examples only | Not benchmarked | Yes, limitations stated | Partial |
@@ -45,13 +45,13 @@ A capability is not marked complete merely because a function exists.
 | Exact vs approximate separation | Implemented | `ExactScalar`/`ApproximateScalar`, `Float` not `Field`, `Value` exact/approximate; tests |
 | Internal precision vs display precision | Implemented | `DisplayPolicy` formats exact rationals and approximate floats without changing exact internal values; `Value::format` and `FormattedNumber { text, exact }` separate exact results from rounded display results |
 | Numeric display defaults (6 places, HalfEven, trim zeros) | Implemented | `DisplayPolicy::DEFAULT` uses 6 decimal places, `HalfEven`, and trailing-zero trimming; tests in `tests/display.rs` |
-| Input normalization / Unicode / Persian-Arabic digits | Missing | ASCII tokenizer only; probe `123۴` fails |
-| Implicit multiplication | Missing | Probe `2x`, `2(x+1)` fail |
-| Equation syntax in parser | Missing | Probe `x = 5` fails |
-| Set syntax in parser | Missing | Probe `{1,2}` fails |
+| Input normalization / Unicode / Persian-Arabic digits | Implemented with documented rule set | Normalizes Persian/Arabic-Indic digits, `٫`, `×`/`·`/`⋅`, `÷`, `−`, `≠`/`≤`/`≥`, superscripts, `π` to `pi`, and `√`; errors keep original byte positions; tests in `tests/symbolic.rs` |
+| Implicit multiplication | Implemented with documented rule | `2x`, `2(x + 1)`, `(x + 1)(x - 1)`, `2sin(x)`, and `2root(8, 3)`; adjacent numbers rejected; `x(x + 1)` stays a function call |
+| Equation syntax in parser | Partial | `Context::parse_relation` and `parse_equation` parse single relations/equations; `Context::parse` remains expression-only; no chained relations |
+| Set syntax in parser | Missing (lexer groundwork only) | Set characters are tokenized but the parser returns `set notation is not supported yet`; no sets module |
 | Operator precedence | Implemented | `tests/symbolic.rs` precedence tests |
 | Function argument validation | Partial | Built-in arity enforced at parse; user functions accept any >=1 argument |
-| Semantic/domain validation stage | Partial | Domain checks during parse/eval/simplify; no separate validator or suggestions |
+| Semantic/domain validation stage | Partial | Domain checks during parse/eval/simplify; relations parsed separately; no standalone validator or suggestions |
 | Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes; tests |
 | Structured diagnostics | Partial | `ParseError` syntax/limit with byte position; no code taxonomy, end span, or suggestions |
 | Step-by-step solving API | Missing | See `STEP_API.md` |
@@ -74,8 +74,10 @@ A capability is not marked complete merely because a function exists.
 
 Tusi 0.4.0 with the v0.0.2 changes has a solid exact-arithmetic and basic
 symbolic foundation. Real nth roots, rational-exponent evaluation, and
-display precision/rounding are implemented and tested. The project is not
-yet a complete mathematical assistant: sets, step traces, equation/set
-input syntax, variable declarations, partial radical extraction, and the
-desktop workspace are still missing. The v0.0.1 exponent simplification
-defect is fixed and covered by regression tests on branch `v0.0.2`.
+display precision/rounding are implemented and tested. On branch `v0.1.0`,
+the parser adds Unicode/Persian-digit normalization, implicit
+multiplication, and relation/equation parsing. The project is not yet a
+complete mathematical assistant: sets, step traces, standalone semantic
+validation, structured diagnostics, variable declarations, partial radical
+extraction, and the desktop workspace are still missing. The v0.0.1
+exponent simplification defect is fixed and covered by regression tests.

@@ -82,5 +82,6 @@ pub use numeric::{
 };
 pub use symbolic::{
     Assignment, Context, Equation, Expr, Function, LimitPoint, LimitResult, LinearSystemSolution,
-    ParseError, Polynomial, SolutionSet, Symbol, SymbolAssumptions, Value,
+    ParseError, Polynomial, Relation, RelationOperator, SolutionSet, Symbol, SymbolAssumptions,
+    Value,
 };

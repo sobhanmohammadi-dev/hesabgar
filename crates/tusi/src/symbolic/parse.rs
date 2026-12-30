@@ -7,6 +7,7 @@ use crate::symbolic::Limits;
 use crate::symbolic::expr::{
     Expr, Function, MAX_ROOT_INDEX, Symbol, make_add, make_mul, make_pow, negate_expr,
 };
+use crate::symbolic::solve::Equation;
 use crate::{BigInt, BigRational};
 
 /// An error returned when parsing symbolic text fails.
@@ -79,6 +80,124 @@ impl fmt::Display for ParseError {
 
 impl std::error::Error for ParseError {}
 
+/// A comparison or equality operator in a parsed relation.
+///
+/// # Examples
+///
+/// ```
+/// use tusi::symbolic::RelationOperator;
+///
+/// assert_eq!(RelationOperator::Equal.to_string(), "=");
+/// assert_eq!(RelationOperator::LessEqual.to_string(), "<=");
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RelationOperator {
+    /// Equality: `=`.
+    Equal,
+    /// Inequality: `!=` or `≠`.
+    NotEqual,
+    /// Strictly less than: `<`.
+    Less,
+    /// Less than or equal: `<=` or `≤`.
+    LessEqual,
+    /// Strictly greater than: `>`.
+    Greater,
+    /// Greater than or equal: `>=` or `≥`.
+    GreaterEqual,
+}
+
+impl RelationOperator {
+    /// Returns the canonical ASCII symbol of the operator.
+    ///
+    /// Cost: `O(1)`.
+    pub const fn symbol(self) -> &'static str {
+        match self {
+            Self::Equal => "=",
+            Self::NotEqual => "!=",
+            Self::Less => "<",
+            Self::LessEqual => "<=",
+            Self::Greater => ">",
+            Self::GreaterEqual => ">=",
+        }
+    }
+}
+
+impl fmt::Display for RelationOperator {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.symbol())
+    }
+}
+
+/// A parsed relation between two expressions.
+///
+/// A relation stores a left expression, a comparison or equality operator,
+/// and a right expression. Equality relations can be converted to an
+/// [`Equation`] with [`Relation::into_equation`].
+///
+/// # Examples
+///
+/// ```
+/// use tusi::symbolic::{Context, RelationOperator};
+///
+/// let ctx = Context::new();
+/// let relation = ctx.parse_relation("x + 1 = 5").unwrap();
+/// assert_eq!(relation.operator(), RelationOperator::Equal);
+/// assert_eq!(relation.to_string(), "1 + x = 5");
+/// let equation = relation.into_equation().unwrap();
+/// assert_eq!(equation.rhs().to_string(), "5");
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Relation {
+    lhs: Expr,
+    operator: RelationOperator,
+    rhs: Expr,
+}
+
+impl Relation {
+    /// Creates a relation from a left expression, an operator, and a right
+    /// expression.
+    pub fn new(lhs: Expr, operator: RelationOperator, rhs: Expr) -> Self {
+        Self { lhs, operator, rhs }
+    }
+
+    /// Returns the left expression.
+    pub fn lhs(&self) -> &Expr {
+        &self.lhs
+    }
+
+    /// Returns the comparison or equality operator.
+    pub fn operator(&self) -> RelationOperator {
+        self.operator
+    }
+
+    /// Returns the right expression.
+    pub fn rhs(&self) -> &Expr {
+        &self.rhs
+    }
+
+    /// Returns `true` when the operator is equality (`=`).
+    pub fn is_equation(&self) -> bool {
+        self.operator == RelationOperator::Equal
+    }
+
+    /// Converts an equality relation to an [`Equation`].
+    ///
+    /// Returns `None` for any operator other than `=`.
+    pub fn into_equation(self) -> Option<Equation> {
+        if self.operator == RelationOperator::Equal {
+            Some(Equation::new(self.lhs, self.rhs))
+        } else {
+            None
+        }
+    }
+}
+
+impl fmt::Display for Relation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} {} {}", self.lhs, self.operator, self.rhs)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Token {
     Number(Expr),
@@ -91,6 +210,21 @@ enum Token {
     LParen,
     RParen,
     Comma,
+    Eq,
+    NotEq,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    Sqrt,
+    LBrace,
+    RBrace,
+    In,
+    NotIn,
+    Union,
+    Intersect,
+    Subset,
+    Superset,
     End,
 }
 
@@ -107,13 +241,122 @@ fn syntax(position: usize, reason: impl Into<String>) -> ParseError {
     }
 }
 
-fn tokenize(input: &str, limits: &Limits) -> Result<Vec<Spanned>, ParseError> {
-    if input.len() > limits.max_input_len {
-        return Err(ParseError::Limit {
-            position: 0,
-            limit: "input length",
-        });
+fn push_mapped(out: &mut String, positions: &mut Vec<usize>, text: &str, original: usize) {
+    out.push_str(text);
+    for _ in 0..text.len() {
+        positions.push(original);
     }
+}
+
+fn superscript_ascii(ch: char) -> Option<&'static str> {
+    match ch {
+        '⁰' => Some("0"),
+        '¹' => Some("1"),
+        '²' => Some("2"),
+        '³' => Some("3"),
+        '⁴' => Some("4"),
+        '⁵' => Some("5"),
+        '⁶' => Some("6"),
+        '⁷' => Some("7"),
+        '⁸' => Some("8"),
+        '⁹' => Some("9"),
+        '⁻' => Some("-"),
+        _ => None,
+    }
+}
+
+/// Normalizes Unicode input to ASCII parser syntax while mapping each
+/// normalized byte back to its original byte offset.
+fn normalize_input(input: &str) -> (String, Vec<usize>) {
+    let mut out = String::with_capacity(input.len());
+    let mut positions = Vec::with_capacity(input.len() + 1);
+    let mut chars = input.char_indices().peekable();
+    while let Some((start, ch)) = chars.next() {
+        if ch == '\u{feff}' {
+            continue;
+        }
+        if superscript_ascii(ch).is_some() {
+            push_mapped(&mut out, &mut positions, "^", start);
+            let mut current = ch;
+            let mut current_start = start;
+            loop {
+                if let Some(mapped) = superscript_ascii(current) {
+                    push_mapped(&mut out, &mut positions, mapped, current_start);
+                }
+                match chars.peek().copied() {
+                    Some((next_start, next_ch)) if superscript_ascii(next_ch).is_some() => {
+                        chars.next();
+                        current = next_ch;
+                        current_start = next_start;
+                    }
+                    _ => break,
+                }
+            }
+            continue;
+        }
+        match ch {
+            '۰'..='۹' => {
+                let digit = (b'0' + (ch as u32 - '۰' as u32) as u8) as char;
+                let mut buffer = [0_u8; 4];
+                let encoded = digit.encode_utf8(&mut buffer);
+                push_mapped(&mut out, &mut positions, encoded, start);
+            }
+            '٠'..='٩' => {
+                let digit = (b'0' + (ch as u32 - '٠' as u32) as u8) as char;
+                let mut buffer = [0_u8; 4];
+                let encoded = digit.encode_utf8(&mut buffer);
+                push_mapped(&mut out, &mut positions, encoded, start);
+            }
+            '\u{066b}' => push_mapped(&mut out, &mut positions, ".", start),
+            '\u{00d7}' | '\u{00b7}' | '\u{22c5}' => {
+                push_mapped(&mut out, &mut positions, "*", start)
+            }
+            '\u{00f7}' => push_mapped(&mut out, &mut positions, "/", start),
+            '\u{2212}' => push_mapped(&mut out, &mut positions, "-", start),
+            '\u{2260}' => push_mapped(&mut out, &mut positions, "!=", start),
+            '\u{2264}' => push_mapped(&mut out, &mut positions, "<=", start),
+            '\u{2265}' => push_mapped(&mut out, &mut positions, ">=", start),
+            '\u{03c0}' => push_mapped(&mut out, &mut positions, "pi", start),
+            _ if ch.is_whitespace() => push_mapped(&mut out, &mut positions, " ", start),
+            _ => {
+                let mut buffer = [0_u8; 4];
+                let encoded = ch.encode_utf8(&mut buffer);
+                push_mapped(&mut out, &mut positions, encoded, start);
+            }
+        }
+    }
+    positions.push(input.len());
+    (out, positions)
+}
+
+fn relation_operator(token: &Token) -> Option<RelationOperator> {
+    match token {
+        Token::Eq => Some(RelationOperator::Equal),
+        Token::NotEq => Some(RelationOperator::NotEqual),
+        Token::Lt => Some(RelationOperator::Less),
+        Token::Le => Some(RelationOperator::LessEqual),
+        Token::Gt => Some(RelationOperator::Greater),
+        Token::Ge => Some(RelationOperator::GreaterEqual),
+        _ => None,
+    }
+}
+
+fn set_token(token: &Token) -> bool {
+    matches!(
+        token,
+        Token::LBrace
+            | Token::RBrace
+            | Token::In
+            | Token::NotIn
+            | Token::Union
+            | Token::Intersect
+            | Token::Subset
+            | Token::Superset
+    )
+}
+
+fn tokenize(input: &str, positions: &[usize], limits: &Limits) -> Result<Vec<Spanned>, ParseError> {
+    let original = |index: usize| positions.get(index).copied().unwrap_or(index);
     let bytes = input.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
@@ -157,6 +400,44 @@ fn tokenize(input: &str, limits: &Limits) -> Result<Vec<Spanned>, ParseError> {
                 i += 1;
                 Token::Comma
             }
+            b'=' => {
+                i += 1;
+                Token::Eq
+            }
+            b'!' => {
+                if i + 1 < bytes.len() && bytes[i + 1] == b'=' {
+                    i += 2;
+                    Token::NotEq
+                } else {
+                    return Err(syntax(original(start), "unexpected character '!'"));
+                }
+            }
+            b'<' => {
+                i += 1;
+                if i < bytes.len() && bytes[i] == b'=' {
+                    i += 1;
+                    Token::Le
+                } else {
+                    Token::Lt
+                }
+            }
+            b'>' => {
+                i += 1;
+                if i < bytes.len() && bytes[i] == b'=' {
+                    i += 1;
+                    Token::Ge
+                } else {
+                    Token::Gt
+                }
+            }
+            b'{' => {
+                i += 1;
+                Token::LBrace
+            }
+            b'}' => {
+                i += 1;
+                Token::RBrace
+            }
             b'0'..=b'9' => {
                 while i < bytes.len() && bytes[i].is_ascii_digit() {
                     i += 1;
@@ -176,14 +457,14 @@ fn tokenize(input: &str, limits: &Limits) -> Result<Vec<Spanned>, ParseError> {
                 if decimal {
                     let digits: String = text.chars().filter(|ch| *ch != '.').collect();
                     let numerator = BigInt::from_str(&digits)
-                        .map_err(|_| syntax(start, "invalid decimal literal"))?;
+                        .map_err(|_| syntax(original(start), "invalid decimal literal"))?;
                     let denominator = BigInt::from_i128(10).pow(fraction_len as u32);
                     let value = BigRational::new(numerator, denominator)
-                        .map_err(|_| syntax(start, "invalid decimal literal"))?;
+                        .map_err(|_| syntax(original(start), "invalid decimal literal"))?;
                     Token::Number(Expr::from_big_rational(value))
                 } else {
                     let value = BigInt::from_str(text)
-                        .map_err(|_| syntax(start, "invalid integer literal"))?;
+                        .map_err(|_| syntax(original(start), "invalid integer literal"))?;
                     Token::Number(Expr::big_integer(value))
                 }
             }
@@ -195,23 +476,39 @@ fn tokenize(input: &str, limits: &Limits) -> Result<Vec<Spanned>, ParseError> {
             }
             _ => {
                 let ch = input[start..].chars().next().unwrap_or('?');
-                return Err(syntax(start, format!("unexpected character '{ch}'")));
+                let token = match ch {
+                    '√' => Token::Sqrt,
+                    '∈' => Token::In,
+                    '∉' => Token::NotIn,
+                    '∪' => Token::Union,
+                    '∩' => Token::Intersect,
+                    '⊆' | '⊂' => Token::Subset,
+                    '⊇' | '⊃' => Token::Superset,
+                    _ => {
+                        return Err(syntax(
+                            original(start),
+                            format!("unexpected character '{ch}'"),
+                        ));
+                    }
+                };
+                i += ch.len_utf8();
+                token
             }
         };
         out.push(Spanned {
             token,
-            position: start,
+            position: original(start),
         });
         if out.len() > limits.max_tokens {
             return Err(ParseError::Limit {
-                position: start,
+                position: original(start),
                 limit: "token count",
             });
         }
     }
     out.push(Spanned {
         token: Token::End,
-        position: input.len(),
+        position: positions.get(input.len()).copied().unwrap_or(input.len()),
     });
     Ok(out)
 }
@@ -265,12 +562,45 @@ impl<'a> Parser<'a> {
     fn parse(mut self) -> Result<Expr, ParseError> {
         let expr = self.parse_expression()?;
         if !matches!(self.peek().token, Token::End) {
-            return Err(syntax(
-                self.position(),
-                "unexpected trailing token after expression",
-            ));
+            let reason = if relation_operator(&self.peek().token).is_some() {
+                "relation operators require Context::parse_relation or Context::parse_equation"
+            } else if set_token(&self.peek().token) {
+                "set notation is not supported yet"
+            } else {
+                "unexpected trailing token after expression"
+            };
+            return Err(syntax(self.position(), reason));
         }
         Ok(expr)
+    }
+
+    fn parse_relation(mut self, require_equal: bool) -> Result<Relation, ParseError> {
+        let lhs = self.parse_expression()?;
+        let operator_span = self.peek().clone();
+        let Some(operator) = relation_operator(&operator_span.token) else {
+            let reason = if require_equal {
+                "expected '=' for equation"
+            } else {
+                "expected relation operator (=, !=, <, <=, >, >=)"
+            };
+            return Err(syntax(operator_span.position, reason));
+        };
+        if require_equal && operator != RelationOperator::Equal {
+            return Err(syntax(operator_span.position, "expected '=' for equation"));
+        }
+        self.advance();
+        let rhs = self.parse_expression()?;
+        if !matches!(self.peek().token, Token::End) {
+            let reason = if relation_operator(&self.peek().token).is_some() {
+                "chained relations are not supported"
+            } else if set_token(&self.peek().token) {
+                "set notation is not supported yet"
+            } else {
+                "unexpected trailing token after relation"
+            };
+            return Err(syntax(self.position(), reason));
+        }
+        Ok(Relation::new(lhs, operator, rhs))
     }
 
     fn parse_expression(&mut self) -> Result<Expr, ParseError> {
@@ -316,6 +646,15 @@ impl<'a> Parser<'a> {
                         return Err(syntax(position, "division by zero"));
                     }
                     factors.push(make_pow(rhs, Expr::integer(-1)));
+                }
+                Token::Number(_) | Token::Ident(_) | Token::LParen | Token::Sqrt => {
+                    if matches!(self.peek().token, Token::Number(_))
+                        && self.index > 0
+                        && matches!(self.tokens[self.index - 1].token, Token::Number(_))
+                    {
+                        return Err(syntax(self.position(), "missing operator between numbers"));
+                    }
+                    factors.push(self.parse_unary()?);
                 }
                 _ => break,
             }
@@ -438,9 +777,25 @@ impl<'a> Parser<'a> {
                 self.advance();
                 Ok(value)
             }
+            Token::Sqrt => {
+                self.advance();
+                self.enter(position)?;
+                let result = self.parse_primary();
+                self.leave();
+                let radicand = result?;
+                Ok(Expr::function(Function::Sqrt, vec![radicand]))
+            }
+            Token::LBrace
+            | Token::RBrace
+            | Token::In
+            | Token::NotIn
+            | Token::Union
+            | Token::Intersect
+            | Token::Subset
+            | Token::Superset => Err(syntax(position, "set notation is not supported yet")),
             _ => Err(syntax(
                 position,
-                "expected a number, symbol, function call, or '('",
+                "expected a number, symbol, function call, '√', or '('",
             )),
         }
     }
@@ -465,15 +820,42 @@ impl<'a> Parser<'a> {
     }
 }
 
+fn lex(input: &str, limits: &Limits) -> Result<(Vec<Spanned>, usize), ParseError> {
+    if input.len() > limits.max_input_len {
+        return Err(ParseError::Limit {
+            position: 0,
+            limit: "input length",
+        });
+    }
+    let (normalized, positions) = normalize_input(input);
+    let tokens = tokenize(&normalized, &positions, limits)?;
+    Ok((tokens, input.len()))
+}
+
 pub(crate) fn parse(input: &str, limits: &Limits) -> Result<Expr, ParseError> {
-    let tokens = tokenize(input, limits)?;
+    let (tokens, original_len) = lex(input, limits)?;
     let parser = Parser::new(&tokens, limits);
     let expr = parser.parse()?;
     if expr.node_count() > limits.max_nodes {
         return Err(ParseError::Limit {
-            position: input.len(),
+            position: original_len,
             limit: "expression nodes",
         });
     }
     Ok(expr)
+}
+
+pub(crate) fn parse_relation(input: &str, limits: &Limits) -> Result<Relation, ParseError> {
+    let (tokens, _) = lex(input, limits)?;
+    let parser = Parser::new(&tokens, limits);
+    parser.parse_relation(false)
+}
+
+pub(crate) fn parse_equation(input: &str, limits: &Limits) -> Result<Equation, ParseError> {
+    let (tokens, _) = lex(input, limits)?;
+    let parser = Parser::new(&tokens, limits);
+    let relation = parser.parse_relation(true)?;
+    relation
+        .into_equation()
+        .ok_or_else(|| syntax(0, "expected '=' for equation"))
 }

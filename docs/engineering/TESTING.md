@@ -36,7 +36,7 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 103 integration + 130 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 105 integration + 132 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | all 5 examples | pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
@@ -64,13 +64,13 @@ Integration tests (`crates/tusi/tests/`):
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `properties.rs` | 12 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative) |
-| `symbolic.rs` | 16 | parser, canonicalization, assumptions, eval, roots, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
+| `symbolic.rs` | 18 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 
-Total: 103 integration tests and 130 doc tests.
+Total: 105 integration tests and 132 doc tests.
 
 Other:
 
-- 130 doctests on public items, including all major types and APIs.
+- 132 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
@@ -83,7 +83,7 @@ Other:
 | Method | Current state |
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows in `tests/symbolic.rs`; display rounding in `tests/display.rs` |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs` |
 | Property-based testing | 12 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative; no symbolic parser or solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | None for transformation steps (step API does not exist yet) |
@@ -126,8 +126,11 @@ features are implemented.
   preservation; the API only promises monic factors.
 - Repeated-root multiplicity in solving.
 - Approximate symbolic error-bound soundness across compositions.
-- Parser handling of Unicode/Persian digits, implicit multiplication,
-  equations, and sets (features absent).
+- Chained relations, numeric constant evaluation for `pi`, and set syntax
+  (set tokens exist only as lexer groundwork) are not implemented.
+- Standalone semantic validation, variable declarations/scope, structured
+  diagnostic codes/spans/suggestions, AST node identity, parser property
+  tests, and fuzz targets are not implemented yet.
 - Sets (M14–M18) and step API: no tests because no implementation.
 - Cross-platform/CI execution: only local `x86_64-unknown-linux-gnu` with
   Rust 1.101.0 was run; MSRV 1.85 and other operating systems were not run

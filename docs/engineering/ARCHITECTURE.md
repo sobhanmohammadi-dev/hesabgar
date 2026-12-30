@@ -1,6 +1,6 @@
 # Architecture
 
-- Status: current state for v0.0.2, with planned boundaries marked
+- Status: current state for v0.1.0 branch, with planned boundaries marked
 - Date: 2026-12-30
 - Scope: hesabgar workspace and the Tusi mathematical crate
 
@@ -42,7 +42,8 @@ tusi (lib.rs public façade)
 ├── backend                CpuBackend<T>, ScalarBackend
 └── symbolic
     ├── expr               Expr (including Root), Symbol, SymbolAssumptions, Function
-    ├── parse              tokenizer and bounded recursive-descent parser
+    ├── parse              Unicode normalization, tokenizer, bounded parser,
+    │                      Relation/RelationOperator parsing
     ├── eval               Value, Assignment, exact/approximate evaluation
     ├── simplify           guarded canonical rewriting
     ├── poly               sparse multivariate Polynomial over BigRational
@@ -171,7 +172,9 @@ See `FEATURE_MATRIX.md` and `REPOSITORY_AUDIT.md` for details. The main
 architectural gaps are:
 
 - no step/trace model or stable node identifiers;
-- no semantic validation layer or equation/set grammar;
+- no standalone semantic validation layer or structured diagnostic codes;
+- relations/equations parse through dedicated APIs, but set grammar is
+  missing and `Context::parse` remains expression-only;
 - no variable declaration/assignment/scope model;
 - no sets module;
 - no application-service crate or desktop workspace yet;
