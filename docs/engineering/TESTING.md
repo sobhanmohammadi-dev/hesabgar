@@ -1,6 +1,6 @@
 # Testing strategy and current results
 
-- Status: local verification on hesabgar v0.0.2 branch / Tusi 0.4.0
+- Status: local verification on hesabgar v0.1.0 branch / Tusi 0.4.0
 - Date: 2026-12-30
 - Environment: Linux 4.19.0-gvisor x86_64, 2 vCPU, 4 GiB RAM,
   rustc 1.101.0, cargo 1.101.0
@@ -36,7 +36,7 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 105 integration + 132 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 113 integration + 138 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | all 5 examples | pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
@@ -63,14 +63,15 @@ Integration tests (`crates/tusi/tests/`):
 | `linear.rs` | 10 | static vector/matrix operations |
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
-| `properties.rs` | 12 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative) |
+| `properties.rs` | 16 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip) |
 | `symbolic.rs` | 18 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
+| `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 105 integration tests and 132 doc tests.
+Total: 113 integration tests and 138 doc tests.
 
 Other:
 
-- 132 doctests on public items, including all major types and APIs.
+- 138 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
@@ -83,8 +84,8 @@ Other:
 | Method | Current state |
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs` |
-| Property-based testing | 12 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative; no symbolic parser or solver properties yet |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs` |
+| Property-based testing | 16 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, and relation round-trip; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | None for transformation steps (step API does not exist yet) |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
@@ -105,12 +106,16 @@ The property suite verifies, among others:
 - error-bound containment;
 - polynomial ring laws and `a * 1 = a`;
 - derivative linearity and product rule;
-- symbolic simplification idempotence.
+- symbolic simplification idempotence;
+- symbolic expression parse/print/reparse equality and serialization prefix;
+- implicit multiplication equivalence with explicit `*`;
+- Persian-digit and ASCII expression equivalence;
+- relation parse/print/reparse equality across all six relation operators.
 
 Properties are only applied under stated preconditions (for example nonzero
-denominator). Further properties for sets, parser grammar, solving
-correctness, and factorization equivalence remain to be added when those
-features are implemented.
+denominator). Further properties for sets, solving correctness, and
+factorization equivalence remain to be added when those features are
+implemented.
 
 ## 6. Known untested or unverified areas
 
@@ -128,9 +133,14 @@ features are implemented.
 - Approximate symbolic error-bound soundness across compositions.
 - Chained relations, numeric constant evaluation for `pi`, and set syntax
   (set tokens exist only as lexer groundwork) are not implemented.
-- Standalone semantic validation, variable declarations/scope, structured
-  diagnostic codes/spans/suggestions, AST node identity, parser property
-  tests, and fuzz targets are not implemented yet.
+- Semantic validation is conservative (literals and exact scope-assigned
+  symbols); it does not fold arbitrary constant expressions or infer
+  composite domains. Validator diagnostics have no AST source spans yet,
+  and `ParseError` has not migrated to `Diagnostic`.
+- Input text has no variable declaration or assignment statement syntax;
+  scopes are a Rust API only.
+- AST node identity, parser fuzz targets, and further validator/parser
+  regression cases are not implemented yet.
 - Sets (M14–M18) and step API: no tests because no implementation.
 - Cross-platform/CI execution: only local `x86_64-unknown-linux-gnu` with
   Rust 1.101.0 was run; MSRV 1.85 and other operating systems were not run

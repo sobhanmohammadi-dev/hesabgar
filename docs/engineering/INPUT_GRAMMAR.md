@@ -1,10 +1,14 @@
 # Input grammar and validation specification
 
-- Status: parser grammar implemented on hesabgar `v0.1.0` branch / Tusi 0.4.0
+- Status: parser and semantic validation implemented on hesabgar `v0.1.0` branch / Tusi 0.4.0
 - Date: 2026-12-30
 - Expression entry point: `Context::parse(&str) -> Result<Expr, ParseError>`
 - Relation entry point: `Context::parse_relation(&str) -> Result<Relation, ParseError>`
 - Equation entry point: `Context::parse_equation(&str) -> Result<Equation, ParseError>`
+- Validation entry points: `Context::validate`, `validate_with_scope`,
+  `validate_relation`, `validate_equation` return `Vec<Diagnostic>`
+- Scope API: `Scope` declares symbols with `SymbolAssumptions`, assigns
+  values, and exports an `Assignment`
 - Deserialization entry point: `Context::deserialize(&str)` requires prefix
   `tusi-expr-v1:`
 
@@ -24,11 +28,13 @@ Implemented stages:
 6. canonical AST construction;
 7. node count check (`max_nodes`) after parsing.
 
-There is no separate semantic-validation stage, no domain-validation stage
-before evaluation, no suggestion engine, and no stable numeric error code.
-Evaluation performs domain checks later (`MathError`). `ParseError` positions
-still refer to byte offsets in the original input, even when normalization
-changes the byte length.
+Parsing does not run semantic validation. Call `Context::validate*`
+separately when structured diagnostics are needed; evaluation still
+performs its own domain checks and returns `MathError`. `ParseError`
+positions refer to byte offsets in the original input, even when
+normalization changes the byte length. Structured validation diagnostics
+exist, but the validator currently does not attach source spans because the
+AST has no spans; callers may attach a `Span` to a `Diagnostic` manually.
 
 ## 2. Input normalization
 
@@ -197,13 +203,15 @@ round-trips for the covered canonical cases.
   parentheses is a symbol, while `sin(x)` is the built-in function; the
   same applies to `root` and `cbrt` without parentheses.
 
-## 7. Semantic checks performed during parsing
+## 7. Semantic checks during parsing and validation
+
+Checks during parsing:
 
 - Division by a literal zero right operand is rejected: `1/0` and `0^-1`
   produce `ParseError::Syntax` (reason `division by zero`).
 - Division by a symbolic expression is allowed and represented as a power
-  with exponent `-1`; division by zero is detected later during evaluation
-  or solving when the denominator is known.
+  with exponent `-1`; division by known zero is reported by validation or
+  later during evaluation or solving when the denominator is known.
 - Unmatched parentheses, missing operands (`x +`, `x^`), trailing tokens
   (`1/2, x`), empty function arguments (`f()`), built-in arity mismatch,
   missing operator between adjacent numbers (`2 3`), non-relation input to a
@@ -212,8 +220,28 @@ round-trips for the covered canonical cases.
 - Unknown symbols are valid expressions. They are not rejected at parse
   time; evaluation returns `MathError::Domain` if no assignment is given,
   which is intentional so symbolic expressions can contain free variables.
-- There is no standalone semantic validator yet. Operand and domain checks
-  happen during evaluation, simplification, calculus, and solving.
+
+Standalone validation (`Context::validate*`):
+
+- `Context::validate(&expr)` allows free symbols and checks known domain
+  problems: `sqrt` or even-index `root` of a negative exact literal (or a
+  scope symbol assigned an exact negative value), `log` of a non-positive
+  exact value, even roots of negative bases in rational powers, division by
+  a known-zero base with a negative exponent, built-in arity, and
+  unsupported user-defined functions.
+- `Context::validate_with_scope(&expr, &scope)` also reports every symbol
+  that is neither declared in the scope nor given assumptions in the
+  context. Each undefined symbol is reported once.
+- `Context::validate_relation` and `Context::validate_equation` validate
+  both sides and share the undefined-symbol deduplication inside one
+  expression/relation call. Relation structure restrictions (single
+  relation, `=` for equations) are enforced by the parser.
+- Validation is conservative: it uses literals and exact scope-assigned
+  symbols, not arbitrary constant folding. It does not infer domains of
+  composite expressions.
+- Constants policy: `π` normalizes to the ordinary symbol `pi`. There is no
+  built-in numeric approximation or constant evaluation for `pi`; assign a
+  value or assumptions in the context/scope if needed.
 
 ## 8. Resource limits
 
@@ -237,19 +265,35 @@ does). Token count and input length still bound the input.
 
 ## 9. Diagnostics
 
-`ParseError` variants:
+Structured semantic/scope diagnostics (`tusi::symbolic`):
+
+- `Diagnostic` has a `DiagnosticCode`, `DiagnosticSeverity` (`Error`,
+  `Warning`, `Info`), message, optional `Span`, and optional suggestion.
+  It implements `Display` and `std::error::Error`.
+- Codes and names: `E001` `undefined-symbol`, `E002` `division-by-zero`,
+  `E003` `domain-error`, `E004` `function-arity`, `E005`
+  `unsupported-function`, `E006` `declaration-conflict`, `E007`
+  `equation-structure` (reserved; relation structure is currently enforced
+  by the parser).
+- `Span` is a half-open original-input byte range. It validates `start <=
+  end`. Validator diagnostics currently have no span; scope diagnostics do
+  not refer to input text. `Diagnostic::with_span` and `with_suggestion`
+  allow callers to attach them.
+- `Display` format: `severity[code] message`, then optional
+  ` at bytes start..end`, then optional `; help: suggestion`.
+
+Parser diagnostics remain `ParseError` variants:
 
 - `Syntax { position: usize, reason: String }`: original input byte offset
   and short reason;
 - `Limit { position: usize, limit: &'static str }`: original input byte
   offset and limit name.
 
-Methods: `position()`, `reason()`, `Display`, `std::error::Error`.
-`Context::deserialize` offsets positions by the prefix length and reports a
-syntax error at position 0 when the prefix is missing.
-
-No suggestion text, multi-span diagnostics, error code numbers, or
-source-range end positions are implemented yet. The normalization offset map
+`ParseError` methods: `position()`, `reason()`, `Display`,
+`std::error::Error`. `Context::deserialize` offsets positions by the prefix
+length and reports a syntax error at position 0 when the prefix is missing.
+`ParseError` does not yet use `DiagnosticCode`, suggestions, or end spans,
+and there are no multi-span diagnostics. The normalization offset map
 preserves original byte offsets for parse errors.
 
 ## 10. Not supported (do not claim otherwise)
@@ -278,6 +322,8 @@ resource limits, serialization prefix checks, function arity, `root` and
 Unicode and Persian/Arabic digit normalization, original-byte error
 positions, relations, equations, and set-token rejection in
 `crates/tusi/tests/symbolic.rs`. Display precision and rounding tests are in
-`crates/tusi/tests/display.rs`. Parser property tests, fuzz targets, a
-standalone semantic validator, and AST node identity are not implemented
-yet.
+`crates/tusi/tests/display.rs`. Validation, scope, and structured diagnostic
+tests are in `crates/tusi/tests/validation.rs`. Parser property tests for
+round-trip, implicit multiplication, Persian digits, and relations are in
+`crates/tusi/tests/properties.rs`. Fuzz targets, AST node identity, and
+span-attached validator diagnostics are not implemented yet.

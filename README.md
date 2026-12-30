@@ -70,18 +70,22 @@ Implemented and tested:
 - general real nth roots (`root(radicand, index)` and `cbrt`) with domain
   rules, and exact or bounded-approximate rational-exponent evaluation;
 - parser input normalization (Unicode symbols, Persian/Arabic digits,
-  superscripts, `√`, `π` as symbol `pi`), implicit multiplication, and
-  relation/equation parsing with `Context::parse_relation` and
-  `Context::parse_equation`.
+  superscripts, `√`, `π` as symbol `pi` with no built-in numeric
+  approximation), implicit multiplication, and relation/equation parsing
+  with `Context::parse_relation` and `Context::parse_equation`;
+- variable scope API (`Scope`) with declarations, assumptions, validated
+  assignments, and conflict checks; semantic validation through
+  `Context::validate*` returning structured `Diagnostic` codes, severity,
+  optional spans, and suggestions; parser property tests.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
 - sets (set syntax, membership, union, intersection, difference, subsets);
-- a standalone semantic validator and structured diagnostics with codes,
-  spans, and suggestions;
-- variable declarations/scope in input text;
-- parser property tests and fuzz targets, and AST node identity for the
-  step API;
+- complete type/operand validation, AST spans on validator diagnostics, and
+  migration of `ParseError` to the structured diagnostic model;
+- variable declarations/assignments as input-text statements (scope is a
+  Rust API only);
+- parser fuzz targets and AST node identity for the step API;
 - partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
   symbolic radical simplification beyond guarded power rules;
 - step-by-step transformation API with AST node IDs;

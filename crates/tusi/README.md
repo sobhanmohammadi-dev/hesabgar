@@ -13,8 +13,8 @@ breadth, and careful reasoning.
 
 > **Status:** early development, version **0.4.0**. The project stays in the
 > `0.x.y` series. This release completes Stages 1 through 4. The hesabgar
-> v0.0.2 additions are recorded under `[Unreleased]` in the changelog.
-> See the [roadmap](docs/roadmap.md) for Stage 5 and later stages.
+> v0.0.2 and v0.1.0 branch additions are recorded under `[Unreleased]` in the
+> changelog. See the [roadmap](docs/roadmap.md) for Stage 5 and later stages.
 
 ## Features in v0.4.0
 
@@ -39,10 +39,11 @@ breadth, and careful reasoning.
 | `CpuBackend<T>`, `ScalarBackend` | Implemented (v0.3.1) | CPU backend trait layer and portable scalar reference |
 | `symbolic::Expr`, `Symbol`, assumptions | Implemented (v0.4.0) | Canonical expressions, guarded rules, declared symbol domains |
 | `symbolic::Context`, parser, serialization | Implemented (v0.4.0, extended v0.1.0 branch) | Bounded parser, `ParseError`, `tusi-expr-v1:` format, `Limits`; Unicode/Persian-digit normalization, implicit multiplication, `Relation`/`parse_relation`/`parse_equation` |
+| `symbolic::Scope`, validation, diagnostics | Implemented (hesabgar v0.1.0 branch) | `Scope`/`VariableDeclaration` declarations, assignments, assumptions, conflicts; `Context::validate*` semantic checks return `Diagnostic` with `DiagnosticCode` (`E001`–`E007`), severity, optional span, and suggestion |
 | Symbolic evaluation | Implemented (v0.4.0, extended v0.0.2) | Exact `BigRational`; approximate `Float` with `ErrorBound`; general real roots and rational exponents |
 | `symbolic::Polynomial` | Implemented (v0.4.0) | Sparse multivariate polynomial ring; univariate GCD, roots, partial factorization |
 | Calculus and solvers | Implemented (v0.4.0) | Derivatives, basic integrals, basic limits, real polynomial/rational equations, linear systems |
-| `proptest` property tests | Implemented (v0.3.0, extended v0.4.0) | Dev-dependency only; 12 properties |
+| `proptest` property tests | Implemented (v0.3.0, extended v0.4.0 and v0.1.0 branch) | Dev-dependency only; 16 properties, including parser and relation round-trips |
 
 ## Installation
 

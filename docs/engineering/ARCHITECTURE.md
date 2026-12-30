@@ -44,6 +44,9 @@ tusi (lib.rs public façade)
     ├── expr               Expr (including Root), Symbol, SymbolAssumptions, Function
     ├── parse              Unicode normalization, tokenizer, bounded parser,
     │                      Relation/RelationOperator parsing
+    ├── diagnostics        Diagnostic, DiagnosticCode, DiagnosticSeverity, Span
+    ├── scope              Scope, VariableDeclaration, assumption checks
+    ├── validate           standalone expression/relation/equation checks
     ├── eval               Value, Assignment, exact/approximate evaluation
     ├── simplify           guarded canonical rewriting
     ├── poly               sparse multivariate Polynomial over BigRational
@@ -75,9 +78,13 @@ Dependency rules in the current implementation:
 - Symbolic types are re-exported from `tusi::symbolic` and, for the main
   types, from the crate root.
 - Expression serialization is versioned with `tusi-expr-v1:`.
-- Internal implementation modules (`symbolic::parse`, `eval`, `simplify`,
-  `poly`, `calculus`, `solve`, `expr`) are private; public types are
-  re-exported at `tusi::symbolic`.
+- Internal implementation modules (`symbolic::parse`, `diagnostics`,
+  `scope`, `validate`, `eval`, `simplify`, `poly`, `calculus`, `solve`,
+  `expr`) are private; public types are re-exported at `tusi::symbolic`.
+- The public validation/scope API is `Context::validate`,
+  `validate_with_scope`, `validate_relation`, `validate_equation`, `Scope`,
+  `VariableDeclaration`, `Diagnostic`, `DiagnosticCode`,
+  `DiagnosticSeverity`, and `Span`.
 - No API in Tusi accepts a window, canvas, or UI event type.
 
 ## 4. Planned architecture for upcoming milestones
@@ -145,7 +152,8 @@ Implemented:
   `Hash`, and `Ord` as appropriate; they are not wired to a serialization
   crate yet because Tusi has no runtime dependencies.
 - `Equation`, `SolutionSet`, `LinearSystemSolution`, `Value`, `Assignment`,
-  `ParseError`, and `Limits` are public Rust data types.
+  `ParseError`, `Limits`, `Scope`, `VariableDeclaration`, `Diagnostic`, and
+  `Span` are public Rust data types.
 
 Planned:
 
@@ -172,10 +180,14 @@ See `FEATURE_MATRIX.md` and `REPOSITORY_AUDIT.md` for details. The main
 architectural gaps are:
 
 - no step/trace model or stable node identifiers;
-- no standalone semantic validation layer or structured diagnostic codes;
+- validation is conservative and returned diagnostics have no AST spans;
+  `ParseError` still uses its own syntax/limit model instead of
+  `Diagnostic`;
 - relations/equations parse through dedicated APIs, but set grammar is
   missing and `Context::parse` remains expression-only;
-- no variable declaration/assignment/scope model;
+- `Scope` exists as a Rust API, but input text has no declaration or
+  assignment statements;
+- no parser fuzz targets;
 - no sets module;
 - no application-service crate or desktop workspace yet;
 - partial radical extraction (`sqrt(8) -> 2*sqrt(2)`) and general symbolic

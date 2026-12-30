@@ -81,7 +81,8 @@ pub use numeric::{
     DisplayPolicy, ErrorBound, Float, FormattedNumber, Interval, PrecisionPolicy, RoundingMode,
 };
 pub use symbolic::{
-    Assignment, Context, Equation, Expr, Function, LimitPoint, LimitResult, LinearSystemSolution,
-    ParseError, Polynomial, Relation, RelationOperator, SolutionSet, Symbol, SymbolAssumptions,
-    Value,
+    Assignment, Context, Diagnostic, DiagnosticCode, DiagnosticSeverity, Equation, Expr, Function,
+    LimitPoint, LimitResult, LinearSystemSolution, ParseError, Polynomial, Relation,
+    RelationOperator, Scope, SolutionSet, Span, Symbol, SymbolAssumptions, Value,
+    VariableDeclaration,
 };

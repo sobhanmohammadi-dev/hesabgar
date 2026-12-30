@@ -46,8 +46,11 @@ Behavior details:
 - Decimal input in the symbolic parser is exact: after Unicode
   normalization (Persian/Arabic-Indic digits, `٫` decimal separator), the
   tokenizer converts `digits.digits` to an integer numerator over
-  `10^fraction_len` and reduces it through `BigRational`. `π` normalizes
-  to the symbol `pi`; it is not a numeric constant.
+  `10^fraction_len` and reduces it through `BigRational`.
+- **Constants policy:** `π` normalizes to the ordinary symbol `pi`. There
+  is no built-in numeric approximation or constant evaluation for `pi`;
+  `pi` obeys the same symbol, assignment, and assumption rules as any other
+  symbol.
 - There is no silent conversion of exact values to approximate values in
   symbolic evaluation: `Context::eval` uses exact mode when the assignment
   is empty or contains only exact values, and approximate mode only when an
@@ -174,10 +177,45 @@ Implemented:
 - Unassigned symbols in evaluation return `MathError::Domain`.
 - Expressions may contain unassigned symbols; they remain symbolic until
   evaluation, substitution, or solving.
-- There is no variable declaration statement, assignment statement, scope
-  manager, or separate known-variable declaration API. Solving takes a
-  target `Symbol` and treats other symbols as unsupported in the current
-  solver.
+- `Scope` stores declarations for symbols: a `VariableDeclaration` has
+  `SymbolAssumptions` and an optional `Value`. `declare` adds compatible
+  assumptions or returns a `Diagnostic` with code `DeclarationConflict`
+  when signs contradict or a new assumption conflicts with an assigned
+  value. `assign` validates the value against declared assumptions; if the
+  symbol is undeclared, it infers assumptions from the value. `Scope`
+  exposes `declaration`, `assumptions`, `value`, `contains`, `is_assigned`,
+  `len`, `is_empty`, `symbols`, and `assignment()`. Its `Assignment` export
+  preserves exact and approximate values, including error bounds.
+- Inferred assumptions: exact nonzero values imply rational (or integer
+  when integral), real, complex, and their sign; zero implies rational,
+  real, and complex; approximate values imply real and a sign only when the
+  value is larger than its error bound, and never imply rational or
+  integer. Approximate values cannot be assigned when rational or integer
+  assumptions are declared.
+- There is no variable declaration or assignment statement in input text;
+  scopes are a Rust API. Solving takes a target `Symbol` and treats other
+  symbols as unsupported in the current solver.
+
+### Semantic validation and diagnostics
+
+- `Context::validate(&expr)` checks known domain errors, division by a
+  known zero value, built-in arity, and unsupported user-defined functions
+  while allowing free symbols. It returns `Vec<Diagnostic>`; an empty
+  vector means no problem was found.
+- `Context::validate_with_scope(&expr, &scope)` additionally reports
+  undefined symbols: a symbol is known when it is declared in the scope or
+  has assumptions in the context. Each undefined symbol is reported once.
+- `Context::validate_relation` and `Context::validate_equation` validate
+  both sides of a parsed relation/equation. Relation structure rules are
+  enforced by the parser.
+- Known domain checks use exact literals and exact values assigned in the
+  scope for `sqrt`/even-root radicands, `log` arguments, rational-power
+  bases with even denominator, and division by a zero base. Validation is
+  conservative and does not fold arbitrary constant expressions or infer
+  domains of composite expressions.
+- `Diagnostic` carries a `DiagnosticCode` (`E001`–`E007`), severity,
+  message, optional `Span`, and optional suggestion. The validator is
+  standalone and does not replace evaluation's `MathError` checks.
 
 ## 6. Expressions, equations, and problems
 
@@ -366,7 +404,11 @@ Implemented:
 | Domain violation (e.g. log of non-positive, sqrt or even root of negative, excluded rational-power base, unassigned symbol, invalid display places) | `MathError::Domain { operation, detail }` |
 | Valid mathematics outside implemented subset | `MathError::Unsupported { operation }` |
 | Unknown predicate in simplification | rule is not applied; expression remains unchanged |
+| Semantic validation findings | `Diagnostic` with `DiagnosticCode`, severity, message, optional `Span`, optional suggestion |
+| Scope conflict or invalid assignment | `Diagnostic` with code `DeclarationConflict` |
 
 Error payloads contain static operation names and short static details;
-`ParseError` carries a byte position and a reason string. There is no
-stable numeric error-code taxonomy or suggestion field yet.
+`ParseError` carries a byte position and a reason string. `Diagnostic`
+provides the stable code taxonomy (`E001`–`E007`), severity, optional span,
+and optional suggestion for validation and scope operations; `ParseError`
+has not yet migrated to that model.

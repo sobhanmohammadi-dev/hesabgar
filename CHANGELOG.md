@@ -36,6 +36,21 @@ at or above `1.0.0` are not permitted during this roadmap.
 - Relation and equation parsing: `Relation`, `RelationOperator`,
   `Context::parse_relation`, and `Context::parse_equation` for single
   relations; set-token lexer groundwork with clear unsupported errors.
+- Variable scope API: `Scope` and `VariableDeclaration` with declared
+  assumptions, validated assignments, inferred assumptions from values,
+  compatible-assumption merging, conflict diagnostics, and export to
+  `Assignment`.
+- Standardized semantic validation: `Context::validate`,
+  `validate_with_scope`, `validate_relation`, and `validate_equation` check
+  known domain errors, division by known zero, built-in arity, unsupported
+  user functions, and undefined symbols in scope mode.
+- Structured diagnostics: `Diagnostic`, `DiagnosticCode` (`E001`–`E007`),
+  `DiagnosticSeverity`, `Span`, and optional suggestion text.
+- Parser property tests for expression round-trip, implicit multiplication,
+  Persian/Arabic-Indic digit normalization, and relation round-trip; scope
+  and validation integration tests in `tests/validation.rs`.
+- Constants policy documented: `π`/`pi` is an ordinary symbol with no
+  built-in numeric approximation yet.
 
 ### Fixed
 

@@ -86,7 +86,8 @@ Exit criteria status:
 
 ## v0.1.0 — Expression language and symbolic AST (in progress)
 
-Status: branch `v0.1.0` started from pushed `v0.0.2`. Landed parser slice:
+Status: branch `v0.1.0` started from pushed `v0.0.2`. Landed parser slice
+(pushed as `cd06eb3`):
 
 - Unicode input normalization with original-byte error positions:
   Persian/Arabic-Indic digits, decimal separator, multiplication/division/
@@ -103,19 +104,35 @@ Status: branch `v0.1.0` started from pushed `v0.0.2`. Landed parser slice:
   subset/superset tokens produce a clear unsupported error.
 - Parser tests and updated grammar documentation.
 
+Landed semantic slice (local branch, pending push):
+
+- Constants policy documented: `π` maps to the ordinary symbol `pi` with
+  no built-in numeric approximation; users may assign or constrain `pi`
+  like any other symbol.
+- Variable scope API: `Scope` and `VariableDeclaration` support declared
+  assumptions, assignment, inferred assumptions from exact/approximate
+  values, compatible assumption merging, conflict diagnostics, and export
+  to `Assignment`.
+- Semantic validator: `Context::validate`, `validate_with_scope`,
+  `validate_relation`, and `validate_equation` check known domain errors
+  (even roots and square roots of negatives, `log` of non-positive values,
+  even roots in rational powers), division by known zero, built-in arity,
+  unsupported user functions, and undefined symbols in scope mode.
+- Structured diagnostics: `Diagnostic`, `DiagnosticCode` (`E001`–`E007`),
+  `DiagnosticSeverity`, `Span`, and optional suggestion text.
+- Parser property tests: print/parse round-trip, implicit versus explicit
+  multiplication, Persian-digit normalization, and relation round-trip.
+- Tests in `tests/validation.rs` and expanded `tests/properties.rs`.
+
 Remaining for v0.1.0:
 
-- Decide and document a constants policy; `π` currently maps to the symbol
-  `pi` with no numeric approximation.
-- Add a standalone semantic validator: operand/domain checks, function
-  arity, division by known zero, undefined-variable policy, and equation
-  structure validation.
-- Add variable declarations/assignment/scope and a known/unknown variable
-  model with explicit assumptions and domains.
-- Add structured diagnostics with codes, spans, and suggestions.
-- Add parser property tests, fuzz targets, and further regression tests.
+- Add parser fuzz targets and further parser/validator regression tests.
 - Add AST node identity support for the step API without exposing unstable
   internals.
+- Optional hardening: attach AST-independent spans to validator
+  diagnostics, and migrate `ParseError` to the structured diagnostic model
+  or a shared code taxonomy. Input declaration/assignment statement syntax
+  is still not implemented; scopes are a Rust API only.
 
 Exit criteria remain: documented grammar implemented; parser has
 comprehensive positive/negative tests; AST represents all declared
@@ -223,6 +240,7 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-`v0.0.2` is pushed. Continue branch `v0.1.0` with the standalone semantic
-validator, variable scope/declarations, structured diagnostics, parser
-property/fuzz tests, and AST node identity.
+Continue branch `v0.1.0` with parser fuzz targets, remaining regression
+tests, and AST node identity. The parser, scope, validator, structured
+diagnostics, and parser property-test slices are landed locally on the
+branch; the parser slice is pushed and the semantic slice is pending push.

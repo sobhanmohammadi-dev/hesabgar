@@ -175,6 +175,12 @@ public re-exports:
   `Display`, versioned serialization with prefix `tusi-expr-v1:`.
 - `parse`: tokenizer and recursive-descent parser with `ParseError` and
   context limits (`Limits`).
+- `diagnostics`: `Diagnostic`, `DiagnosticCode` (`E001`–`E007`),
+  `DiagnosticSeverity`, and `Span`.
+- `scope`: `Scope` and `VariableDeclaration` for declared assumptions,
+  validated assignments, inferred value assumptions, and conflict checks.
+- `validate`: standalone semantic checks behind `Context::validate`,
+  `validate_with_scope`, `validate_relation`, and `validate_equation`.
 - `eval`: `Value`, `Assignment`, exact rational evaluation and approximate
   evaluation with `Float` and `ErrorBound`.
 - `simplify`: guarded bottom-up rewriting with a pass limit.
@@ -183,6 +189,15 @@ public re-exports:
 - `solve`: `Equation`, `SolutionSet`, `LinearSystemSolution`, polynomial,
   rational, and linear-system solving.
 - `mod`: `Context`, `Limits`, re-exports, and the serialization prefix.
+
+hesabgar v0.1.0 branch extensions (recorded under `[Unreleased]`): Unicode
+normalization with original-byte error map, implicit multiplication,
+relation/equation parsing, scope/declaration/assignment API, conservative
+semantic validation, structured diagnostics, and parser property tests.
+`Context::parse` remains expression-only; `π` is the symbol `pi` with no
+built-in numeric approximation; validator diagnostics do not yet carry AST
+spans, `ParseError` has not migrated to `Diagnostic`, and input text has no
+declaration/assignment statements.
 
 Public API differences from the sketch in section 5:
 

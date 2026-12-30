@@ -30,6 +30,20 @@ version at or above `1.0.0` is permitted during development.
 - `Relation` and `RelationOperator` with `Context::parse_relation` and
   `Context::parse_equation` for single relations; set-token lexer
   groundwork with unsupported errors until sets are implemented.
+- Variable scope API: `Scope` and `VariableDeclaration` for declarations,
+  assumptions, validated assignments, inferred value assumptions,
+  compatible merging, conflict diagnostics, and `Assignment` export.
+- Semantic validation: `Context::validate`, `validate_with_scope`,
+  `validate_relation`, and `validate_equation` for known domain errors,
+  division by known zero, built-in arity, unsupported user functions, and
+  undefined symbols in scope mode.
+- Structured diagnostics: `Diagnostic`, `DiagnosticCode` (`E001`–`E007`),
+  `DiagnosticSeverity`, `Span`, and optional suggestions; re-exported from
+  `tusi::symbolic` and the crate root.
+- Parser property tests for parse/print round-trip, implicit multiplication,
+  Persian/Arabic-Indic digits, and relation round-trip; validation/scope
+  tests in `tests/validation.rs`; documentation for the `pi` constants
+  policy.
 
 ### Changed
 

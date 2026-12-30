@@ -48,12 +48,15 @@
 //! ```
 
 mod calculus;
+mod diagnostics;
 mod eval;
 mod expr;
 mod parse;
 mod poly;
+mod scope;
 mod simplify;
 mod solve;
+mod validate;
 
 use std::collections::BTreeMap;
 
@@ -61,10 +64,12 @@ use crate::numeric::{ErrorBound, Float};
 use crate::{BigRational, MathError};
 
 pub use calculus::{LimitPoint, LimitResult};
+pub use diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity, Span};
 pub use eval::{Assignment, Value};
 pub use expr::{Expr, Function, Symbol, SymbolAssumptions};
 pub use parse::{ParseError, Relation, RelationOperator};
 pub use poly::Polynomial;
+pub use scope::{Scope, VariableDeclaration};
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
 
 /// Prefix of the versioned expression serialization.
@@ -172,6 +177,10 @@ impl Context {
         self
     }
 
+    pub(crate) fn has_assumptions(&self, symbol: &Symbol) -> bool {
+        self.assumptions.contains_key(symbol)
+    }
+
     /// Returns the assumptions for a symbol.
     ///
     /// A symbol without recorded assumptions returns
@@ -225,6 +234,43 @@ impl Context {
     /// has invalid expression syntax.
     pub fn parse_equation(&self, input: &str) -> Result<Equation, ParseError> {
         parse::parse_equation(input, &self.limits)
+    }
+
+    /// Validates an expression and returns structured diagnostics.
+    ///
+    /// Free symbols are allowed. The validator checks known domain errors
+    /// (square roots and even roots of negative values, logarithms of
+    /// non-positive values, even roots of negative bases in rational powers),
+    /// division by a known zero value, built-in function arity, and
+    /// unsupported user-defined functions. It returns an empty vector when
+    /// no problem is found.
+    pub fn validate(&self, expr: &Expr) -> Vec<Diagnostic> {
+        validate::validate(expr, self, None, false)
+    }
+
+    /// Validates an expression with a variable scope.
+    ///
+    /// This also reports every symbol that is neither declared in `scope`
+    /// nor given assumptions in this context. Each undefined symbol is
+    /// reported at most once.
+    pub fn validate_with_scope(&self, expr: &Expr, scope: &Scope) -> Vec<Diagnostic> {
+        validate::validate(expr, self, Some(scope), true)
+    }
+
+    /// Validates both sides of a relation.
+    ///
+    /// Free symbols are allowed; undefined symbols in a scope are handled
+    /// by validating the two sides with [`Context::validate_with_scope`].
+    pub fn validate_relation(&self, relation: &Relation) -> Vec<Diagnostic> {
+        validate::validate_relation(relation, self, None, false)
+    }
+
+    /// Validates both sides of an equation.
+    ///
+    /// Free symbols are allowed; undefined symbols in a scope are handled
+    /// by validating the two sides with [`Context::validate_with_scope`].
+    pub fn validate_equation(&self, equation: &Equation) -> Vec<Diagnostic> {
+        validate::validate_equation(equation, self, None, false)
     }
 
     /// Parses a versioned serialized expression.

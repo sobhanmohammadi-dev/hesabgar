@@ -243,6 +243,81 @@ proptest! {
     }
 
     #[test]
+    fn symbolic_parse_print_round_trip(
+        a in -20_i32..=20,
+        b in -20_i32..=20,
+        c in 1_u32..=5,
+        d in -20_i32..=20,
+    ) {
+        let ctx = Context::new();
+        let text = format!("({a})*x^{c} + ({b})*x + ({d})");
+        let expr = ctx.parse(&text).expect("valid polynomial");
+        let printed = expr.to_string();
+        let reparsed = ctx.parse(&printed).expect("printed expression parses");
+        prop_assert_eq!(reparsed.clone(), expr);
+        prop_assert_eq!(reparsed.serialize(), format!("tusi-expr-v1:{reparsed}"));
+    }
+
+    #[test]
+    fn implicit_multiplication_matches_explicit(
+        a in -20_i32..=20,
+        b in -20_i32..=20,
+        c in 1_u32..=4,
+    ) {
+        let ctx = Context::new();
+        let implicit = ctx
+            .parse(&format!("{a}x^{c} + {b}"))
+            .expect("valid implicit expression");
+        let explicit = ctx
+            .parse(&format!("({a})*x^{c} + ({b})"))
+            .expect("valid explicit expression");
+        prop_assert_eq!(implicit, explicit);
+    }
+
+    #[test]
+    fn persian_digits_match_ascii(
+        a in 0_i32..=999,
+        b in 1_i32..=999,
+    ) {
+        let ctx = Context::new();
+        let persian = "۰۱۲۳۴۵۶۷۸۹";
+        let to_persian = |value: i32| {
+            value
+                .to_string()
+                .chars()
+                .map(|ch| {
+                    persian
+                        .chars()
+                        .nth(ch.to_digit(10).expect("digit") as usize)
+                        .expect("digit entry")
+                })
+                .collect::<String>()
+        };
+        let ascii = ctx
+            .parse(&format!("{a} + {b}"))
+            .expect("valid ASCII expression");
+        let unicode = ctx
+            .parse(&format!("{}+{}", to_persian(a), to_persian(b)))
+            .expect("valid Persian-digit expression");
+        prop_assert_eq!(unicode, ascii);
+    }
+
+    #[test]
+    fn relation_parse_print_round_trip(
+        a in -20_i32..=20,
+        b in -20_i32..=20,
+        operator in 0_usize..6,
+    ) {
+        let ctx = Context::new();
+        let symbols = ["=", "!=", "<", "<=", ">", ">="];
+        let text = format!("{a}*x + {b} {} {b}", symbols[operator]);
+        let relation = ctx.parse_relation(&text).expect("valid relation");
+        let printed = relation.to_string();
+        let reparsed = ctx.parse_relation(&printed).expect("relation reprints");
+        prop_assert_eq!(reparsed, relation);
+    }
+
+    #[test]
     fn derivative_linearity_and_product_rule(
         a in -5_i32..=5,
         b in -5_i32..=5,

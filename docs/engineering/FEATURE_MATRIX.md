@@ -25,8 +25,8 @@ A capability is not marked complete merely because a function exists.
 | M04 | Exponents and powers | Implemented in real scope: integer power folding up to 64; exact evaluation for integer exponents up to 4096 and reduced rational exponents with exact rational root; bounded approximate rational powers; 0^0 convention; negative exponents; nested-power combination guarded by positivity/integer conditions (fixed in v0.0.2) | Power/precedence, rational-exponent, and nested-power tests | Integer and rational power laws, domain errors, and nested-power guard tested | `symbolic::eval_rational_power` and parse/simplify/expand | Yes (`MATHEMATICAL_SEMANTICS.md`) | Implemented within documented scope |
 | M05 | Absolute value | Partial: numeric exact/approx, symbolic abs, negative argument stripping, idempotence, symbol sign assumptions; no product/sum sign reasoning | Yes (symbolic assumptions) | Assumption cases tested | No dedicated benchmark | Yes | Partial |
 | M06 | Positive and negative values | Implemented: unary +/-, negative representation, precedence; parser depth asymmetry for unary `+` noted | Precedence and sign tests | Yes | Yes via expressions | Yes | Implemented |
-| M07 | Variables and assignments | Partial: Symbol type and eval `Assignment`; no declaration vs assignment statements, scope, or conflicting-definition handling | Evaluation assignment tests | Basic assignment/eval tested | Yes via eval benchmark | Yes, limitations stated | Partial |
-| M08 | Known and unknown variables | Partial: symbol assumptions; solve takes target variable; unassigned symbols fail eval with Domain; no declaration API or domain-constrained solving | Assumption and solve tests | Assumption-guarded simplification tested | No dedicated benchmark | Yes | Partial |
+| M07 | Variables and assignments | Partial: Symbol type, eval `Assignment`, and `Scope`/`VariableDeclaration` for declared assumptions, validated assignments, inferred value assumptions, compatible merging, and conflict diagnostics; no declaration/assignment statement syntax in input text | Evaluation and scope tests (`tests/validation.rs`, `tests/symbolic.rs`) | Assignment validation, conflict, and scope-to-assignment export tested | Yes via eval benchmark | Yes, limitations stated | Partial |
+| M08 | Known and unknown variables | Partial: symbol assumptions, `Scope` declarations, undefined-symbol diagnostics in scope validation; solve takes a target variable; unassigned symbols fail eval with Domain; no domain-constrained solving | Assumption, scope, and validation tests | Assumption-guarded simplification and scope validation tested | No dedicated benchmark | Yes | Partial |
 | M09 | Expressions and mathematical problems | Partial: canonical `Expr`, `Relation`/`RelationOperator`, `Equation`, `SolutionSet`, `AllReals`/`AllRealsExcept`; `Context::parse_relation` and `parse_equation` read single relations; `parse` stays expression-only; no structured `Problem`; no multi-object/constraint/objective model | Parser/relation/solver tests | Relation parsing and equation solving tested for supported cases | Solve benchmarked (quadratic) | Yes | Partial |
 | M10 | Algebraic expressions and identities | Partial: like-term collection, canonical folding, distributive expansion via `expand`, substitution, basic simplify; no reusable identity rules or identity recognition API | Expansion, ring laws, derivative properties | Polynomial ring laws tested | Expand/poly benchmarked | Yes | Partial |
 | M11 | Multiple algebraic identities | Missing as identity rules; expansion can compute products/powers as polynomials, but no named rule recognition/application for square/cube identities or sum/difference of cubes | Only generic expansion tests | Not applicable to identity rules | No | Documented missing | Missing |
@@ -51,9 +51,9 @@ A capability is not marked complete merely because a function exists.
 | Set syntax in parser | Missing (lexer groundwork only) | Set characters are tokenized but the parser returns `set notation is not supported yet`; no sets module |
 | Operator precedence | Implemented | `tests/symbolic.rs` precedence tests |
 | Function argument validation | Partial | Built-in arity enforced at parse; user functions accept any >=1 argument |
-| Semantic/domain validation stage | Partial | Domain checks during parse/eval/simplify; relations parsed separately; no standalone validator or suggestions |
+| Semantic/domain validation stage | Partial | Standalone `Context::validate*` checks known domain errors, division by known zero, built-in arity, unsupported user functions, and undefined symbols in scope mode; validation is conservative and has no complete type/operand model or AST spans |
 | Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes; tests |
-| Structured diagnostics | Partial | `ParseError` syntax/limit with byte position; no code taxonomy, end span, or suggestions |
+| Structured diagnostics | Partial | `Diagnostic`, `DiagnosticCode` (`E001`–`E007`), `DiagnosticSeverity`, `Span`, and suggestion support for validation/scope; `ParseError` still uses position/reason without codes, end spans, or suggestions; validator diagnostics are not span-attached yet |
 | Step-by-step solving API | Missing | See `STEP_API.md` |
 | AST node IDs / changed regions | Missing | Required for step API |
 | Equation solution verification against original | Partial | Denominator root filtering only; no general substitution verification or trace |
@@ -76,8 +76,10 @@ Tusi 0.4.0 with the v0.0.2 changes has a solid exact-arithmetic and basic
 symbolic foundation. Real nth roots, rational-exponent evaluation, and
 display precision/rounding are implemented and tested. On branch `v0.1.0`,
 the parser adds Unicode/Persian-digit normalization, implicit
-multiplication, and relation/equation parsing. The project is not yet a
-complete mathematical assistant: sets, step traces, standalone semantic
-validation, structured diagnostics, variable declarations, partial radical
+multiplication, and relation/equation parsing; the semantic slice adds a
+scope API, standalone validation, structured diagnostics, and parser
+property tests. The project is not yet a complete mathematical assistant:
+sets, step traces, AST node identity, parser fuzzing, complete type/operand
+validation, input declaration/assignment syntax, partial radical
 extraction, and the desktop workspace are still missing. The v0.0.1
 exponent simplification defect is fixed and covered by regression tests.
