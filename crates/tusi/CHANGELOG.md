@@ -7,6 +7,23 @@ version at or above `1.0.0` is permitted during development.
 
 ## [Unreleased]
 
+### Added
+
+- General real roots in the symbolic engine: `ExprKind::Root` represents a
+  radicand and index; parser syntax `root(radicand, index)` accepts integer
+  indices 2 to 4096 and `cbrt(x)` is an alias for `root(x, 3)`. Index 2
+  canonicalizes to `sqrt`.
+- Exact perfect rational nth-root evaluation, real odd/even domain rules,
+  bounded approximate nth roots, assumption-guarded simplification of
+  `root(x^k, n)`, and differentiation/integration support for roots.
+- Exact rational-exponent evaluation when a rational root exists and
+  bounded approximate evaluation for remaining real rational powers.
+- `DisplayPolicy`, `RoundingMode`, and `FormattedNumber` for configurable
+  display precision, decimal rounding modes, and exact/approximate result
+  marking; `Value::format` uses the policy.
+- Root, rational-exponent, and display tests; benchmark cases for nth-root
+  evaluation, rational powers, and rational display formatting.
+
 ### Changed
 
 - The crate moved into the hesabgar workspace. `Cargo.lock` now lives at the

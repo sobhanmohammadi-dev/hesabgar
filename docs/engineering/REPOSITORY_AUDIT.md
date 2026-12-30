@@ -168,6 +168,9 @@ not include `archives/` or `scripts/`.
   the documented guarded-simplification contract. It is recorded here and
   scheduled for v0.0.2 with a regression test. **Status update (v0.0.2):**
   fixed on branch `v0.0.2` with regression tests in `tests/symbolic.rs`.
+  Branch v0.0.2 also adds general nth roots, rational-exponent evaluation,
+  and the display precision/rounding policy; see `ROADMAP.md` and
+  `MATHEMATICAL_SEMANTICS.md` for the current state.
 - `Context::simplify` does not simplify `(2*x)^2` (returns `(2*x)^2`);
   expansion is a separate call. It does not simplify `sqrt(8)` to
   `2*sqrt(2)`, `sqrt(x^2 + 2*x + 1)` to `abs(x + 1)` (no polynomial

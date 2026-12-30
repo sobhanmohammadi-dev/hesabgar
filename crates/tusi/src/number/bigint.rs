@@ -405,6 +405,21 @@ impl BigInt {
         matches!(&self.0, Repr::Small(0))
     }
 
+    /// Returns the number of significant bits in the magnitude.
+    ///
+    /// Zero has zero significant bits.
+    pub(crate) fn bit_length(&self) -> usize {
+        match &self.0 {
+            Repr::Small(n) => 128 - n.unsigned_abs().leading_zeros() as usize,
+            Repr::Big { limbs, .. } => {
+                let Some(last) = limbs.last() else {
+                    return 0;
+                };
+                (limbs.len() - 1) * 32 + (32 - last.leading_zeros() as usize)
+            }
+        }
+    }
+
     /// Returns `true` when the value is strictly negative.
     ///
     /// Cost: `O(1)`.

@@ -4,7 +4,9 @@ use core::fmt;
 use core::str::FromStr;
 
 use crate::symbolic::Limits;
-use crate::symbolic::expr::{Expr, Function, Symbol, make_add, make_mul, make_pow, negate_expr};
+use crate::symbolic::expr::{
+    Expr, Function, MAX_ROOT_INDEX, Symbol, make_add, make_mul, make_pow, negate_expr,
+};
 use crate::{BigInt, BigRational};
 
 /// An error returned when parsing symbolic text fails.
@@ -374,6 +376,45 @@ impl<'a> Parser<'a> {
                     self.enter(position)?;
                     let args = self.parse_arguments()?;
                     self.leave();
+                    if name == "cbrt" {
+                        if args.len() != 1 {
+                            return Err(syntax(
+                                position,
+                                "function 'cbrt' takes exactly one argument",
+                            ));
+                        }
+                        let mut args = args;
+                        let radicand = args.pop().expect("length one");
+                        return Ok(Expr::root(radicand, 3));
+                    }
+                    if name == "root" {
+                        if args.len() != 2 {
+                            return Err(syntax(
+                                position,
+                                "function 'root' takes exactly two arguments",
+                            ));
+                        }
+                        let Some(index_value) = args[1].as_integer() else {
+                            return Err(syntax(position, "root index must be an integer literal"));
+                        };
+                        let Some(index) = index_value
+                            .to_i128()
+                            .and_then(|value| u32::try_from(value).ok())
+                        else {
+                            return Err(syntax(
+                                position,
+                                "root index must be an integer from 2 to 4096",
+                            ));
+                        };
+                        if !(2..=MAX_ROOT_INDEX).contains(&index) {
+                            return Err(syntax(
+                                position,
+                                "root index must be an integer from 2 to 4096",
+                            ));
+                        }
+                        let radicand = args.into_iter().next().expect("length two");
+                        return Ok(Expr::root(radicand, index));
+                    }
                     let function = Function::from_name(&name);
                     if function.is_builtin() && args.len() != 1 {
                         return Err(syntax(

@@ -1,0 +1,74 @@
+date: 2026-12-30T11:14:12Z
+uname: Linux 4.19.0-gvisor x86_64
+cpus: 2
+rustc: rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo: cargo 1.101.0 (6b5fa4792 2026-12-16)
+
+   Compiling tusi v0.4.0 (/workspace/chats/1528fe8d76f2777d82bbd270/crates/tusi)
+    Finished `bench` profile [optimized] target(s) in 7.01s
+     Running unittests src/lib.rs (target/release/build/tusi/12f1b9b652a48512/out/tusi-12f1b9b652a48512)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running benches/baseline.rs (target/release/build/tusi/906fa873961313e7/out/baseline-906fa873961313e7)
+tusi v0.4.0 baseline benchmark
+profile: release
+
+rational::new                              200000 iterations        12113166 ns total        60.6 ns/op  checksum=""
+rational::add                              200000 iterations        20387121 ns total       101.9 ns/op  checksum=""
+rational::mul                              200000 iterations        29192519 ns total       146.0 ns/op  checksum=""
+rational::div                              200000 iterations        15503059 ns total        77.5 ns/op  checksum=""
+complex::mul                               100000 iterations        56536440 ns total       565.4 ns/op  checksum=""
+complex::div                               100000 iterations        78646732 ns total       786.5 ns/op  checksum=""
+matrix4x4::mul                               5000 iterations        31315021 ns total      6263.0 ns/op  checksum=""
+matrix8x8::mul                                500 iterations        26667857 ns total     53335.7 ns/op  checksum=""
+vector16::dot                              100000 iterations       205886703 ns total      2058.9 ns/op  checksum=Rational { num: 149600000, den: 3 }
+matrix2x2::determinant                     200000 iterations        64525719 ns total       322.6 ns/op  checksum=Rational { num: -7600000, den: 1 }
+matrix3x3::determinant                     100000 iterations        99050030 ns total       990.5 ns/op  checksum=Rational { num: 0, den: 1 }
+float::add                                 500000 iterations          622033 ns total         1.2 ns/op  checksum=""
+float::mul                                 500000 iterations          618477 ns total         1.2 ns/op  checksum=""
+float::div                                 500000 iterations          915106 ns total         1.8 ns/op  checksum=""
+interval::add                              200000 iterations         1417804 ns total         7.1 ns/op  checksum=""
+interval::mul                              200000 iterations         1584849 ns total         7.9 ns/op  checksum=""
+interval::div                              200000 iterations         3188453 ns total        15.9 ns/op  checksum=""
+dmatrix8x8::mul                               500 iterations        41945009 ns total     83890.0 ns/op  checksum=""
+bigint::add                                 50000 iterations         3952734 ns total        79.1 ns/op  checksum=0
+bigint::mul                                  5000 iterations          450109 ns total        90.0 ns/op  checksum=0
+bigint::div                                   500 iterations         2195290 ns total      4390.6 ns/op  checksum=0
+bigrational::add                             2000 iterations        27701445 ns total     13850.7 ns/op  checksum=0
+bigrational::mul                             2000 iterations        33180799 ns total     16590.4 ns/op  checksum=0
+dmatrix8x8_sparse::mul_dense                 2000 iterations       104393917 ns total     52197.0 ns/op  checksum=0
+dmatrix8x8_sparse::mul_skipzero              2000 iterations        30803065 ns total     15401.5 ns/op  checksum=0
+     Running benches/comparison.rs (target/release/build/tusi/8e24855c89d2a14d/out/comparison-8e24855c89d2a14d)
+tusi v0.4.0 external comparison benchmark
+profile: release
+
+rational::add_tusi                         200000 iterations        20591606 ns total       103.0 ns/op  checksum=0
+rational::add_num_rational                 200000 iterations        33781652 ns total       168.9 ns/op  checksum=0
+rational::mul_tusi                         200000 iterations        17985601 ns total        89.9 ns/op  checksum=0
+rational::mul_num_rational                 200000 iterations        26348323 ns total       131.7 ns/op  checksum=0
+rational::div_tusi                         200000 iterations        15446502 ns total        77.2 ns/op  checksum=0
+rational::div_num_rational                 200000 iterations        24994390 ns total       125.0 ns/op  checksum=0
+matrix4x4::mul_tusi                          5000 iterations        31040663 ns total      6208.1 ns/op  checksum=0
+matrix4x4::mul_nalgebra                      5000 iterations        73116739 ns total     14623.3 ns/op  checksum=0
+matrix8x8::mul_tusi                           500 iterations        25096342 ns total     50192.7 ns/op  checksum=0
+matrix8x8::mul_nalgebra                       500 iterations        79938525 ns total    159877.0 ns/op  checksum=0
+     Running benches/symbolic.rs (target/release/build/tusi/253b04aba3256ec4/out/symbolic-253b04aba3256ec4)
+tusi v0.4.0 symbolic benchmark
+profile: release
+
+symbolic::parse                             20000 iterations       413214515 ns total     20660.7 ns/op  checksum=0
+symbolic::print                             20000 iterations        17696005 ns total       884.8 ns/op  checksum=0
+symbolic::simplify                          10000 iterations       245566901 ns total     24556.7 ns/op  checksum=0
+symbolic::eval_exact                        20000 iterations       242536405 ns total     12126.8 ns/op  checksum=0
+symbolic::eval_nth_root                     10000 iterations        59243263 ns total      5924.3 ns/op  checksum=0
+symbolic::eval_rational_power               10000 iterations        59149085 ns total      5914.9 ns/op  checksum=0
+display::format_rational                    50000 iterations        23360097 ns total       467.2 ns/op  checksum=0
+symbolic::differentiate                      5000 iterations       534840671 ns total    106968.1 ns/op  checksum=0
+symbolic::integrate                          5000 iterations       261528842 ns total     52305.8 ns/op  checksum=0
+symbolic::expand                             2000 iterations      2514437332 ns total   1257218.7 ns/op  checksum=0
+symbolic::poly_mul                           2000 iterations      1254320878 ns total    627160.4 ns/op  checksum=0
+symbolic::poly_gcd                           2000 iterations        41751965 ns total     20876.0 ns/op  checksum=0
+symbolic::solve_quadratic                    5000 iterations       427456428 ns total     85491.3 ns/op  checksum=0

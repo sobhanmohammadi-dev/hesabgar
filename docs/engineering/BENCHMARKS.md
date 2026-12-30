@@ -100,6 +100,22 @@ Comparison run (same session, release):
 These comparisons are between different implementations and algorithms in
 one run on a shared VM. They are not a general performance claim.
 
+## 2.1 Local v0.0.2 run
+
+Raw release output is archived at
+`docs/engineering/benchmarks/v0.0.2-local.txt`. It uses the same shared
+2-vCPU environment as the v0.0.1 run and is a single run, not a sample.
+New v0.0.2 cases:
+
+| Case | ns/op |
+| --- | ---: |
+| `symbolic::eval_nth_root` | 5,924.3 |
+| `symbolic::eval_rational_power` | 5,914.9 |
+| `display::format_rational` | 467.2 |
+
+The archive also contains the existing baseline, comparison, and symbolic
+cases from the same run. These numbers are not a general performance claim.
+
 ## 3. Existing archived baseline
 
 The v0.4.0 archive (`crates/tusi/archives/benchmarks/v0.4.0-benchmark-report.md`)
@@ -133,7 +149,10 @@ are cross-language comparisons only.
 | Symbolic simplification | Yes (`symbolic::simplify`) |
 | Polynomial expansion | Yes (`symbolic::expand`) |
 | Polynomial factorization | Not benchmarked |
-| Radical simplification | Not implemented; not benchmarked |
+| Nth-root evaluation | Yes (`symbolic::eval_nth_root`) |
+| Rational exponent evaluation | Yes (`symbolic::eval_rational_power`) |
+| Numeric display formatting | Yes (`display::format_rational`) |
+| Partial radical simplification | Not implemented; not benchmarked |
 | Equation solving | Yes (`symbolic::solve_quadratic`); linear systems not benchmarked |
 | Step-generation latency | Not implemented; not benchmarked |
 | Set operations | Not implemented; not benchmarked |
@@ -145,9 +164,9 @@ are cross-language comparisons only.
   large, especially for symbolic expand and BigInt division.
 - Simple timing harness with no confidence interval, no warm-up control, no
   allocation measurement, and no Criterion statistics.
-- Single-run local v0.0.1 baseline; earlier v0.3.1/v0.4.0 archives use
-  five-run sampling.
+- Single-run local v0.0.1 and v0.0.2 baselines; earlier v0.3.1/v0.4.0
+  archives use five-run sampling.
 - Do not compare measurements from substantially different environments or
   profiles. Record the environment with any new result.
 - Optimization requires measurement before and after, with correctness tests
-  passing. No optimization is claimed in v0.0.1.
+  passing. No optimization is claimed in v0.0.1 or v0.0.2.

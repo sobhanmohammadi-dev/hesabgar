@@ -314,7 +314,7 @@ impl Polynomial {
                 }
                 base_poly.pow_with_limit(exponent_value as u32, max_terms)
             }
-            ExprKind::Function(_, _) => Err(MathError::Unsupported {
+            ExprKind::Root { .. } | ExprKind::Function(_, _) => Err(MathError::Unsupported {
                 operation: "Polynomial::from_expr",
             }),
         }

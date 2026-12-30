@@ -1,7 +1,8 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.0.2 (in progress; v0.0.1 completed and pushed)
+- Current milestone: v0.0.2 (implementation complete locally on branch
+  `v0.0.2`; v0.0.1 completed and pushed)
 - Current crate baseline: `tusi` 0.4.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
@@ -44,12 +45,10 @@ Known non-packaging defect carried into v0.0.2:
 - `Context::simplify` rewrites `(x^2)^(1/2)` to `x` without a domain
   condition (confirmed; see `REPOSITORY_AUDIT.md`).
 
-## v0.0.2 — Mathematical foundations (in progress)
+## v0.0.2 — Mathematical foundations (implementation complete locally)
 
-Status: branch `v0.0.2` is started. Landed: exponent-law simplification
-fix with domain guards and regression tests. Remaining: general radicals,
-rational-exponent evaluation, display precision/rounding, full numeric
-tests and benchmarks.
+Status: branch `v0.0.2` contains the complete milestone. The local
+completion gate passes. The branch is not pushed yet.
 
 Import existing Tusi numeric work; close the numeric foundation gaps:
 
@@ -57,20 +56,33 @@ Import existing Tusi numeric work; close the numeric foundation gaps:
   tests. **Landed.**
 - Add general radical representation (root index and radicand), including
   domain rules for even/odd roots and negative radicands, and exact
-  simplification where possible.
+  simplification where possible. **Landed:** `root(radicand, index)`,
+  `cbrt`, exact perfect rational roots, and guarded power-root rules.
 - Allow evaluation of rational exponents (exact when exact result exists,
   approximate with error bound when not) or explicitly document the domain
-  restriction if deferred.
+  restriction if deferred. **Landed:** exact reduced rational roots and
+  bounded approximate evaluation.
 - Add display precision and rounding policy (decimal places, rounding modes
   HalfEven/HalfUp/TowardZero/Floor/Ceiling, trailing-zero policy) separate
-  from internal exact representation.
+  from internal exact representation. **Landed:** `DisplayPolicy`,
+  `RoundingMode`, and `FormattedNumber` with an `exact` flag.
 - Verify distinct numeric classes and document what remains unsupported
-  (separate natural/whole types, complex symbolic).
+  (separate natural/whole types, complex symbolic). **Documented:** no
+  separate natural/whole types; complex arithmetic is numeric only.
 - Complete tests for exact integer/rational/decimal/radical arithmetic and
-  domain errors; benchmark fundamental operations.
+  domain errors; benchmark fundamental operations. **Landed:** 103
+  integration tests and 130 doc tests pass; benchmark cases for nth roots,
+  rational powers, and display formatting; raw run archived at
+  `docs/engineering/benchmarks/v0.0.2-local.txt`.
 
-Exit criteria: core numeric semantics documented; exact arithmetic tests
-pass; domain errors handled; benchmarks cover fundamental operations.
+Exit criteria status:
+
+| Criterion | Evidence |
+| --- | --- |
+| Core numeric semantics documented | `MATHEMATICAL_SEMANTICS.md`, `INPUT_GRAMMAR.md`, `FEATURE_MATRIX.md` updated for v0.0.2 |
+| Exact arithmetic tests pass | `cargo test --workspace --locked`: 103 integration tests and 130 doc tests pass |
+| Domain errors are handled | Even roots of negatives return `Domain`; non-perfect exact roots return `Unsupported`; display validation returns `Domain`; tests cover both |
+| Benchmarks cover fundamental operations | `cargo bench --workspace` passes; new nth-root, rational-power, and display-format cases archived |
 
 ## v0.1.0 — Expression language and symbolic AST
 
@@ -194,6 +206,5 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-After v0.0.1 is accepted, create branch `v0.0.2` from `v0.0.1` and start
-with the exponent-law correctness fix and its regression test, then proceed
-with general radicals and numeric display policy as scoped above.
+Review and merge branch `v0.0.2` into the main line, then create branch
+`v0.1.0` from it for the expression language and symbolic AST milestone.

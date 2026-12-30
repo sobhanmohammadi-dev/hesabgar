@@ -36,13 +36,13 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 97 integration + 125 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 103 integration + 130 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | all 5 examples | pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
 | Version policy | `bash crates/tusi/scripts/check-version.sh` | pass: tusi 0.4.0 < 1.0.0 |
 | Package | `cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify --list` | pass |
-| Benchmarks | `cargo bench --workspace` | pass, release output archived |
+| Benchmarks | `cargo bench --workspace` | pass, release output archived at `docs/engineering/benchmarks/v0.0.2-local.txt` |
 
 The initial baseline run before packaging fixes was executed inside
 `crates/tusi` because the root manifest was misnamed; after fixes the same
@@ -57,17 +57,20 @@ Integration tests (`crates/tusi/tests/`):
 | `about_tusi.rs` | 4 | biography content and stability |
 | `backend.rs` | 4 | CPU backend operations and mismatch errors |
 | `bignum.rs` | 16 | BigInt/BigRational arithmetic, parsing, limits |
+| `display.rs` | 4 | display policy defaults, rounding modes, exact/approximate formatting |
 | `dynamic_linear.rs` | 6 | DVector/DMatrix operations and shape errors |
 | `foundation.rs` | 6 | trait laws and error messages |
 | `linear.rs` | 10 | static vector/matrix operations |
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `properties.rs` | 12 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative) |
-| `symbolic.rs` | 14 | parser, canonicalization, assumptions, eval, polynomial, calculus, limits, solving, linear systems, nested-power guard |
+| `symbolic.rs` | 16 | parser, canonicalization, assumptions, eval, roots, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
+
+Total: 103 integration tests and 130 doc tests.
 
 Other:
 
-- 125 doctests on public items, including all major types and APIs.
+- 130 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
@@ -80,7 +83,7 @@ Other:
 | Method | Current state |
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows in `tests/symbolic.rs` |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows in `tests/symbolic.rs`; display rounding in `tests/display.rs` |
 | Property-based testing | 12 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative; no symbolic parser or solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | None for transformation steps (step API does not exist yet) |
@@ -115,6 +118,10 @@ features are implemented.
   and covered by `nested_power_identity_is_domain_guarded`; other nested
   power combinations with negative or unknown bases are intentionally left
   unchanged until domain-aware rules are extended.
+- Partial radical extraction (`sqrt(8) -> 2*sqrt(2)`) and general symbolic
+  radical simplification are not implemented and not tested.
+- Display precision beyond 100 decimal places is rejected by policy; no
+  test covers every value of `decimal_places` from 0 to 100.
 - Factorization with non-unit leading coefficient is not tested for content
   preservation; the API only promises monic factors.
 - Repeated-root multiplicity in solving.

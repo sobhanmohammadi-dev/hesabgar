@@ -156,7 +156,7 @@ pub(crate) fn rational_function(
                 Ok((numerator, denominator))
             }
         }
-        ExprKind::Function(_, _) => Err(unsupported()),
+        ExprKind::Root { .. } | ExprKind::Function(_, _) => Err(unsupported()),
     }
 }
 

@@ -1,6 +1,6 @@
 # Architecture
 
-- Status: current state for v0.0.1, with planned boundaries marked
+- Status: current state for v0.0.2, with planned boundaries marked
 - Date: 2026-12-30
 - Scope: hesabgar workspace and the Tusi mathematical crate
 
@@ -36,11 +36,12 @@ tusi (lib.rs public façade)
 ├── foundation             Zero, One, additive/multiplicative traits,
 │                          Ring, Field, ExactScalar, ApproximateScalar
 ├── number                 Rational, Complex<T>, BigInt, BigRational
-├── numeric                Float, Interval, PrecisionPolicy, ErrorBound
+├── numeric                Float, Interval, PrecisionPolicy, ErrorBound,
+│                          DisplayPolicy, RoundingMode, FormattedNumber
 ├── linear                 Vector, Matrix, DVector, DMatrix
 ├── backend                CpuBackend<T>, ScalarBackend
 └── symbolic
-    ├── expr               Expr, Symbol, SymbolAssumptions, Function
+    ├── expr               Expr (including Root), Symbol, SymbolAssumptions, Function
     ├── parse              tokenizer and bounded recursive-descent parser
     ├── eval               Value, Assignment, exact/approximate evaluation
     ├── simplify           guarded canonical rewriting
@@ -68,7 +69,8 @@ Dependency rules in the current implementation:
 ## 3. Public API principles
 
 - Public modules are re-exported at the crate root where they are part of
-  the main API.
+  the main API, including `DisplayPolicy`, `RoundingMode`, and
+  `FormattedNumber`.
 - Symbolic types are re-exported from `tusi::symbolic` and, for the main
   types, from the crate root.
 - Expression serialization is versioned with `tusi-expr-v1:`.
@@ -171,8 +173,9 @@ architectural gaps are:
 - no step/trace model or stable node identifiers;
 - no semantic validation layer or equation/set grammar;
 - no variable declaration/assignment/scope model;
-- no display precision/rounding policy;
 - no sets module;
 - no application-service crate or desktop workspace yet;
-- exponent simplification has a correctness defect that must be fixed
-  before the algebra layer is extended.
+- partial radical extraction (`sqrt(8) -> 2*sqrt(2)`) and general symbolic
+  radical simplification remain limited; display precision and rounding
+  are now provided by `DisplayPolicy`, and the v0.0.1 exponent
+  simplification defect is fixed on branch `v0.0.2`.

@@ -1,6 +1,6 @@
 # Input grammar and validation specification
 
-- Status: actual grammar implemented by Tusi 0.4.0 at hesabgar v0.0.1
+- Status: actual grammar implemented by Tusi 0.4.0 at hesabgar v0.0.2
 - Date: 2026-12-30
 - Parser entry point: `Context::parse(&str) -> Result<Expr, ParseError>`
 - Deserialization entry point: `Context::deserialize(&str)` requires prefix
@@ -38,7 +38,8 @@ Evaluation performs domain checks later (`MathError`).
 - Function call: an identifier immediately followed (whitespace allowed)
   by `(` starts a function call; otherwise the identifier is a symbol.
   Built-in names are `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`.
-  Any other name is a user-defined `Function::Other` symbol.
+  `root` and `cbrt` have dedicated root syntax; other names are
+  user-defined `Function::Other` symbols.
 - Operators and punctuation: `+`, `-`, `*`, `/`, `^`, `(`, `)`, `,`.
 - End of input is an explicit end token.
 
@@ -60,9 +61,13 @@ unary      ::= "+" unary
              | power ;
 power      ::= primary [ "^" unary ] ;
 primary    ::= NUMBER
+             | root_call
+             | cbrt_call
              | IDENT
              | IDENT "(" arguments ")"
              | "(" expression ")" ;
+root_call  ::= "root" "(" expression "," INTEGER ")" ;
+cbrt_call  ::= "cbrt" "(" expression ")" ;
 arguments  ::= expression { "," expression } ;
 ```
 
@@ -84,6 +89,11 @@ Examples of implemented precedence:
 - `a^b^c` parses as `a^(b^c)`.
 - `2*(x+1)` is accepted; `2(x+1)` is rejected (no implicit multiplication).
 
+`root(radicand, index)` requires an integer literal index from 2 to 4096;
+index 2 canonicalizes to `sqrt(radicand)`. `cbrt(radicand)` canonicalizes to
+`root(radicand, 3)`. Canonical printing always uses `root(radicand, index)`
+for index 3 and above.
+
 Canonical printing produced by `Expr::to_string()` always uses explicit `*`
 and accepted syntax, and `Context::parse(&expr.to_string())` round-trips for
 the covered canonical cases.
@@ -93,16 +103,21 @@ the covered canonical cases.
 - Built-in functions (`sin`, `cos`, `tan`, `exp`, `log`, `sqrt`, `abs`)
   take exactly one argument. Any other arity is a syntax error:
   `function 'sin' takes exactly one argument`.
+- `root` takes exactly two arguments: a radicand expression and an integer
+  literal index from 2 to 4096. Bad arity, a non-integer index, or an index
+  outside that range is a syntax error.
+- `cbrt` takes exactly one argument. Its canonical form is `root(x, 3)`.
 - A function call with no arguments (`f()`) is a syntax error.
 - User-defined functions (`f(x)`, `g(x, y)`) accept one or more arguments.
   Two or more arguments are stored and printed, but evaluation,
   differentiation, simplification beyond reconstruction, and integration of
   user-defined functions are unsupported.
-- Unknown function names are not distinguished from user-defined functions
-  at parse time; `cbrt(8)` is accepted as a call to a user-defined function
-  named `cbrt` and later fails with `MathError::Unsupported` on evaluation.
+- Other unknown function names are not distinguished from user-defined
+  functions at parse time and later fail with `MathError::Unsupported` on
+  evaluation.
 - Function names are not reserved separately from symbols: `sin` without
-  parentheses is a symbol, while `sin(x)` is the built-in function.
+  parentheses is a symbol, while `sin(x)` is the built-in function; the
+  same applies to `root` and `cbrt` without parentheses.
 
 ## 5. Semantic checks performed during parsing
 
@@ -160,8 +175,8 @@ source-range end positions are implemented yet.
 - Equality/relations: `=`, `!=`, `<`, `>`, `<=`, `>=` fail. Equations must
   be built with `Equation::new(lhs, rhs)` in Rust.
 - Set literals/notation: `{1, 2}` fails. No sets module exists.
-- General nth-root functions (`cbrt`, `root`); `x^(1/3)` parses symbolically
-  but cannot be evaluated exact or approximate.
+- Partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
+  general symbolic radical simplification beyond guarded power rules.
 - Unicode operators, `√`, `π`, superscripts, multiplication dot `·`/`×`,
   division sign `÷`, and Persian/Arabic-Indic digits.
 - Scientific notation and leading/trailing decimal points.
@@ -169,14 +184,13 @@ source-range end positions are implemented yet.
 - Variable declarations or assignments in input text.
 - Comments, units, matrices, vectors, or multi-line expressions in parser
   input.
-- Approximate decimal output formatting with configurable precision and
-  rounding (not an input-grammar feature, but currently absent from the
-  result API).
 
 ## 9. Validation test coverage
 
 Existing tests cover precedence, canonical round trips, parser errors,
-resource limits, serialization prefix checks, and function arity for the
-cases in `crates/tusi/tests/symbolic.rs`. Tests for the unsupported syntax
-above are intentionally absent because the features do not exist; v0.0.2
-and v0.1.0 will add them together with their tests.
+resource limits, serialization prefix checks, function arity, `root` and
+`cbrt` parsing, rational exponents, and domain errors in
+`crates/tusi/tests/symbolic.rs`. Display precision and rounding tests are
+in `crates/tusi/tests/display.rs`. Tests for the unsupported syntax above
+are intentionally absent because the features do not exist; later
+milestones will add them together with their tests.

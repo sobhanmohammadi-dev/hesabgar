@@ -8,6 +8,8 @@
 //!   rounding helpers [`next_up`] and [`next_down`].
 //! - [`PrecisionPolicy`]: tolerances for approximate comparison.
 //! - [`ErrorBound`]: a conservative absolute error bound for reporting.
+//! - [`DisplayPolicy`] and [`RoundingMode`]: decimal precision and rounding
+//!   for display. Exact values keep their full precision internally.
 //!
 //! # Numerical semantics
 //!
@@ -34,10 +36,12 @@
 //! assert!(sum.contains(0.3));
 //! ```
 
+mod display;
 mod error_bound;
 mod float;
 mod interval;
 
+pub use display::{DisplayPolicy, FormattedNumber, RoundingMode};
 pub use error_bound::ErrorBound;
 pub use float::{Float, ParseFloatError};
 pub use interval::{Interval, next_down, next_up};

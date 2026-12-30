@@ -77,7 +77,9 @@ pub use foundation::{
 };
 pub use linear::{DMatrix, DVector, Matrix, Vector};
 pub use number::{BigInt, BigRational, Complex, ParseBigIntError, Rational};
-pub use numeric::{ErrorBound, Float, Interval, PrecisionPolicy};
+pub use numeric::{
+    DisplayPolicy, ErrorBound, Float, FormattedNumber, Interval, PrecisionPolicy, RoundingMode,
+};
 pub use symbolic::{
     Assignment, Context, Equation, Expr, Function, LimitPoint, LimitResult, LinearSystemSolution,
     ParseError, Polynomial, SolutionSet, Symbol, SymbolAssumptions, Value,

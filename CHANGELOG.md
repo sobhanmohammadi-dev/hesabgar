@@ -10,6 +10,24 @@ at or above `1.0.0` are not permitted during this roadmap.
 
 ## [Unreleased]
 
+### Added
+
+- General real nth roots: `root(radicand, index)` for index 2 to 4096 and
+  `cbrt(x)` alias. Exact perfect rational roots, odd/even root domain rules,
+  assumption-guarded root simplification, and differentiation/integration
+  support for roots.
+- Exact and bounded approximate evaluation of rational exponents such as
+  `8^(1/3)`, `8^(2/3)`, and `(-8)^(1/3)`, with domain errors for excluded
+  even roots of negative bases.
+- Configurable display precision and rounding: `DisplayPolicy`,
+  `RoundingMode` (`HalfEven`, `HalfUp`, `TowardZero`, `Floor`, `Ceiling`),
+  `FormattedNumber { text, exact }`, and `Value::format`. Defaults are 6
+  decimal places, half-even rounding, and trailing-zero trimming.
+- Tests for roots, rational exponents, and display formatting; benchmark
+  cases for nth-root evaluation, rational powers, and rational display
+  formatting. Local benchmark output archived at
+  `docs/engineering/benchmarks/v0.0.2-local.txt`.
+
 ### Fixed
 
 - `Context::simplify` no longer combines nested powers to `a^(b*c)`

@@ -204,10 +204,16 @@ Implementation limits recorded for this release:
 
 - Canonical numeric power folding is limited to integer exponents with
   absolute value at most 64. Exact evaluation computes integer exponents up
-  to absolute value 4096. Non-integer rational exponent evaluation and exact
-  transcendental function values other than special values
-  (`sin(0)`, `cos(0)`, `tan(0)`, `exp(0)`, `log(1)`, perfect-square `sqrt`,
-  `abs`) return `MathError::Unsupported`.
+  to absolute value 4096 and reduced rational exponents `p/q` with
+  `2 <= q <= 4096`, `|p| <= 4096` when an exact rational `q`-th root
+  exists. Real roots use `sqrt` or `root(radicand, index)` for index
+  2–4096 (`cbrt` is an alias for index 3). Non-perfect exact roots and
+  exact transcendental function values other than special values
+  (`sin(0)`, `cos(0)`, `tan(0)`, `exp(0)`, `log(1)`, perfect rational
+  `sqrt`/`root`, `abs`) return `MathError::Unsupported`. Even roots of
+  negative values in exact or approximate mode return `MathError::Domain`.
+  Non-integer rational powers are evaluated approximately with an error
+  bound when no exact rational result exists.
 - Canonical product simplification cancels powers formally (`x * x^-1 = 1`).
   Simplification is equivalent where all divisions and functions are defined;
   evaluation at a zero base with a negative exponent returns

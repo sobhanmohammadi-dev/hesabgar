@@ -8,8 +8,8 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use tusi::BigRational;
 use tusi::symbolic::{Assignment, Context, Equation, Polynomial, Symbol};
+use tusi::{BigInt, BigRational, DisplayPolicy, RoundingMode};
 
 fn report(name: &str, iterations: u64, start: Instant, checksum: impl std::fmt::Debug) {
     let elapsed = start.elapsed();
@@ -96,6 +96,59 @@ fn main() {
         }
         black_box(acc);
         report("symbolic::eval_exact", iterations, start, acc);
+    }
+
+    // Exact general-root evaluation.
+    {
+        let iterations = 10_000;
+        let expr = ctx.parse("root(x, 3) + root(x, 4)").expect("valid input");
+        let assignment = Assignment::new().with_exact(x.clone(), BigRational::from_integer(4096));
+        let start = Instant::now();
+        let mut acc = 0_i128;
+        for _ in 0..iterations {
+            let value = black_box(&ctx)
+                .eval_exact(black_box(&expr), black_box(&assignment))
+                .expect("exact root");
+            acc ^= value.numerator().signum() as i128;
+        }
+        black_box(acc);
+        report("symbolic::eval_nth_root", iterations, start, acc);
+    }
+
+    // Exact rational-exponent evaluation.
+    {
+        let iterations = 10_000;
+        let expr = ctx.parse("x^(2/3) + y^(1/4)").expect("valid input");
+        let y = Symbol::new("y").expect("valid symbol");
+        let assignment = Assignment::new()
+            .with_exact(x.clone(), BigRational::from_integer(27))
+            .with_exact(y, BigRational::from_integer(16));
+        let start = Instant::now();
+        let mut acc = 0_i128;
+        for _ in 0..iterations {
+            let value = black_box(&ctx)
+                .eval_exact(black_box(&expr), black_box(&assignment))
+                .expect("exact power");
+            acc ^= value.numerator().signum() as i128;
+        }
+        black_box(acc);
+        report("symbolic::eval_rational_power", iterations, start, acc);
+    }
+
+    // Display formatting of a recurring rational.
+    {
+        let iterations = 50_000;
+        let policy = DisplayPolicy::new(6, RoundingMode::HalfEven, true).expect("valid policy");
+        let value = BigRational::new(BigInt::from_i128(355), BigInt::from_i128(113))
+            .expect("nonzero denominator");
+        let start = Instant::now();
+        let mut acc = 0_usize;
+        for _ in 0..iterations {
+            let formatted = black_box(policy).format_rational(black_box(&value));
+            acc ^= formatted.text.len();
+        }
+        black_box(acc);
+        report("display::format_rational", iterations, start, acc);
     }
 
     // Differentiation.

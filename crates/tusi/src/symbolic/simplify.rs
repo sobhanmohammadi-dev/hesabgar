@@ -2,7 +2,7 @@
 
 use crate::BigInt;
 use crate::symbolic::Context;
-use crate::symbolic::eval::exact_sqrt;
+use crate::symbolic::eval::{exact_nth_root, exact_sqrt, try_exact_rational_power};
 use crate::symbolic::expr::{Expr, ExprKind, Function, make_add, make_mul, make_pow, negate_expr};
 
 pub(crate) fn simplify(expr: &Expr, ctx: &Context, max_passes: usize) -> Expr {
@@ -34,11 +34,55 @@ fn simplify_node(expr: &Expr, ctx: &Context) -> Expr {
             let exponent = simplify_node(exponent, ctx);
             simplify_pow(base, exponent, ctx)
         }
+        ExprKind::Root { radicand, index } => {
+            let radicand = simplify_node(radicand, ctx);
+            simplify_root(radicand, *index, ctx)
+        }
         ExprKind::Function(function, args) => {
             let args: Vec<Expr> = args.iter().map(|arg| simplify_node(arg, ctx)).collect();
             simplify_function(function, args, ctx)
         }
     }
+}
+
+fn simplify_root(radicand: Expr, index: u32, ctx: &Context) -> Expr {
+    if index < 2 || radicand.is_zero() || radicand.is_one() {
+        return radicand;
+    }
+    if let Some(value) = radicand.as_number() {
+        if let Some(root) = exact_nth_root(&value, index) {
+            return Expr::from_big_rational(root);
+        }
+        return Expr::root(radicand, index);
+    }
+    if let ExprKind::Pow(base, exponent) = &radicand.kind {
+        if let Some(exp_int) = exponent.as_integer().and_then(|value| value.to_i128()) {
+            if exp_int > 0 && exp_int % i128::from(index) == 0 {
+                if let Some(quotient) = exp_int.checked_div(i128::from(index)) {
+                    if index % 2 == 1 {
+                        return make_pow((**base).clone(), Expr::integer(quotient));
+                    }
+                    if let ExprKind::Symbol(symbol) = &base.kind {
+                        let assumptions = ctx.assumptions(symbol);
+                        if assumptions.is_positive() {
+                            return make_pow((**base).clone(), Expr::integer(quotient));
+                        }
+                        if assumptions.is_negative() {
+                            return make_pow(
+                                negate_expr((**base).clone()),
+                                Expr::integer(quotient),
+                            );
+                        }
+                        if assumptions.is_real() {
+                            let absolute = Expr::function(Function::Abs, vec![(**base).clone()]);
+                            return make_pow(absolute, Expr::integer(quotient));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Expr::root(radicand, index)
 }
 
 fn is_positive_number(expr: &Expr) -> bool {
@@ -122,12 +166,9 @@ fn simplify_pow(base: Expr, exponent: Expr, ctx: &Context) -> Expr {
         }
     }
     if let (Some(value), Some(exp_value)) = (base.as_number(), exponent.as_number()) {
-        if !exp_value.is_integer()
-            && exp_value.numerator() == &BigInt::from_i128(1)
-            && exp_value.denominator() == &BigInt::from_i128(2)
-        {
-            if let Some(root) = exact_sqrt(&value) {
-                return Expr::from_big_rational(root);
+        if !exp_value.is_integer() {
+            if let Some(result) = try_exact_rational_power(&value, &exp_value) {
+                return Expr::from_big_rational(result);
             }
         }
     }

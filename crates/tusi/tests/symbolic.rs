@@ -40,6 +40,7 @@ fn parser_precedence_and_round_trip() {
         "-x^2 + 2*x - 1",
         "f(x, 2) + g(y)",
         "sqrt(x^2 + 1)",
+        "root(x^2 + 1, 3)",
         "x^(-3) + x^3",
     ];
     for text in cases {
@@ -85,6 +86,22 @@ fn parser_errors_and_limits() {
         Err(ParseError::Syntax { .. })
     ));
     assert!(matches!(ctx.parse("0^-1"), Err(ParseError::Syntax { .. })));
+    for text in [
+        "root(8, 1)",
+        "root(8, 0)",
+        "root(8, 2.5)",
+        "root(8, x)",
+        "root(8)",
+        "root(8, 3, 4)",
+        "root(8, 4097)",
+        "cbrt()",
+        "cbrt(8, 3)",
+    ] {
+        assert!(
+            matches!(ctx.parse(text), Err(ParseError::Syntax { .. })),
+            "expected syntax error for {text}"
+        );
+    }
 
     let shallow = Context::with_limits(Limits {
         max_depth: 4,
@@ -280,6 +297,135 @@ fn nested_power_identity_is_domain_guarded() {
         real.simplify(&parse(&real, "(x^2)^(1/2)")).to_string(),
         "(x^2)^(1/2)"
     );
+}
+
+#[test]
+fn general_roots_parse_and_evaluate() {
+    let ctx = Context::new();
+    let x = symbol("x");
+    let cube = parse(&ctx, "root(8, 3)");
+    assert_eq!(cube.to_string(), "root(8, 3)");
+    assert_eq!(parse(&ctx, "cbrt(8)"), cube);
+    assert_eq!(parse(&ctx, "root(8, 2)"), parse(&ctx, "sqrt(8)"));
+    assert_eq!(
+        parse(&ctx, "root(x^2 + 1, 3)").to_string(),
+        "root(1 + x^2, 3)"
+    );
+    assert_eq!(cube.serialize(), format!("tusi-expr-v1:{cube}"));
+
+    let empty = Assignment::new();
+    assert_eq!(
+        ctx.eval_exact(&cube, &empty).unwrap(),
+        BigRational::from_integer(2)
+    );
+    assert_eq!(
+        ctx.eval_exact(&parse(&ctx, "root(-27, 3)"), &empty)
+            .unwrap(),
+        BigRational::from_integer(-3)
+    );
+    assert_eq!(
+        ctx.eval_exact(&parse(&ctx, "root(16, 4)"), &empty).unwrap(),
+        BigRational::from_integer(2)
+    );
+    assert_eq!(
+        ctx.eval_exact(&parse(&ctx, "root(1/64, 3)"), &empty)
+            .unwrap(),
+        rational(1, 4)
+    );
+    assert!(matches!(
+        ctx.eval_exact(&parse(&ctx, "root(2, 3)"), &empty),
+        Err(MathError::Unsupported { .. })
+    ));
+    assert!(matches!(
+        ctx.eval_exact(&parse(&ctx, "root(-4, 4)"), &empty),
+        Err(MathError::Domain { .. })
+    ));
+    assert!(matches!(
+        ctx.eval_exact(&parse(&ctx, "sqrt(-4)"), &empty),
+        Err(MathError::Domain { .. })
+    ));
+
+    let two = Assignment::new().with_exact(x.clone(), rational(2, 1));
+    let (value, bound) = ctx.eval_approx(&parse(&ctx, "root(x, 3)"), &two).unwrap();
+    assert!(bound.contains(value.to_f64(), 2.0_f64.cbrt()));
+    let (value, bound) = ctx
+        .eval_approx(&parse(&ctx, "root(-8, 3)"), &empty)
+        .unwrap();
+    assert_eq!(value.to_f64(), -2.0);
+    assert!(bound.contains(value.to_f64(), -2.0));
+    assert!(matches!(
+        ctx.eval_approx(&parse(&ctx, "root(-4, 4)"), &empty),
+        Err(MathError::Domain { .. })
+    ));
+
+    assert_eq!(ctx.simplify(&parse(&ctx, "root(8, 3)")), Expr::integer(2));
+    assert_eq!(ctx.simplify(&parse(&ctx, "root(-8, 3)")), Expr::integer(-2));
+    assert_eq!(ctx.simplify(&parse(&ctx, "root(16, 4)")), Expr::integer(2));
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "root(2, 3)")).to_string(),
+        "root(2, 3)"
+    );
+    assert_eq!(ctx.simplify(&parse(&ctx, "root(x^3, 3)")).to_string(), "x");
+    let real = Context::new().with_assumptions(x.clone(), SymbolAssumptions::new().with_real());
+    assert_eq!(
+        real.simplify(&parse(&real, "root(x^4, 4)")).to_string(),
+        "abs(x)"
+    );
+    let positive = Context::new().with_assumptions(x, SymbolAssumptions::new().with_positive());
+    assert_eq!(
+        positive
+            .simplify(&parse(&positive, "root(x^4, 4)"))
+            .to_string(),
+        "x"
+    );
+}
+
+#[test]
+fn rational_exponents_evaluate() {
+    let ctx = Context::new();
+    let x = symbol("x");
+    let empty = Assignment::new();
+    let exact = |text: &str| ctx.eval_exact(&parse(&ctx, text), &empty);
+
+    assert_eq!(exact("8^(1/3)").unwrap(), BigRational::from_integer(2));
+    assert_eq!(exact("8^(2/3)").unwrap(), BigRational::from_integer(4));
+    assert_eq!(exact("8^(-1/3)").unwrap(), rational(1, 2));
+    assert_eq!(exact("(-8)^(1/3)").unwrap(), BigRational::from_integer(-2));
+    assert_eq!(exact("(-8)^(2/3)").unwrap(), BigRational::from_integer(4));
+    assert_eq!(exact("(-8)^(-2/3)").unwrap(), rational(1, 4));
+    assert_eq!(exact("4^(1/2)").unwrap(), BigRational::from_integer(2));
+    assert_eq!(exact("(16/81)^(3/4)").unwrap(), rational(8, 27));
+    assert_eq!(exact("0^(3/2)").unwrap(), BigRational::ZERO);
+    assert!(matches!(
+        exact("2^(1/3)"),
+        Err(MathError::Unsupported { .. })
+    ));
+    assert!(matches!(exact("(-4)^(1/2)"), Err(MathError::Domain { .. })));
+
+    assert_eq!(ctx.simplify(&parse(&ctx, "8^(1/3)")), Expr::integer(2));
+    assert_eq!(ctx.simplify(&parse(&ctx, "(-8)^(1/3)")), Expr::integer(-2));
+    assert_eq!(ctx.simplify(&parse(&ctx, "16^(3/4)")), Expr::integer(8));
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "(-4)^(1/2)")).to_string(),
+        "(-4)^(1/2)"
+    );
+
+    let two = Assignment::new().with_exact(x.clone(), rational(2, 1));
+    let (value, bound) = ctx.eval_approx(&parse(&ctx, "x^(1/3)"), &two).unwrap();
+    assert!(bound.contains(value.to_f64(), 2.0_f64.cbrt()));
+    let (value, bound) = ctx.eval_approx(&parse(&ctx, "(-8)^(1/3)"), &empty).unwrap();
+    assert!(bound.contains(value.to_f64(), -2.0));
+    let (value, bound) = ctx.eval_approx(&parse(&ctx, "(-8)^(2/3)"), &empty).unwrap();
+    assert!(bound.contains(value.to_f64(), 4.0));
+    let thirty_two = Assignment::new().with_exact(x.clone(), rational(32, 1));
+    let (value, bound) = ctx
+        .eval_approx(&parse(&ctx, "x^(2/5)"), &thirty_two)
+        .unwrap();
+    assert!(bound.contains(value.to_f64(), 4.0));
+    assert!(matches!(
+        ctx.eval_approx(&parse(&ctx, "(-4)^(1/2)"), &empty),
+        Err(MathError::Domain { .. })
+    ));
 }
 
 #[test]
@@ -507,6 +653,10 @@ fn differentiation_rules() {
         parse(&ctx, "1/2*sqrt(x)^(-1)")
     );
     assert_eq!(
+        ctx.differentiate(&parse(&ctx, "root(x, 3)"), &x).unwrap(),
+        parse(&ctx, "1/3*root(x, 3)^(-2)")
+    );
+    assert_eq!(
         ctx.differentiate(&parse(&ctx, "x^y"), &x).unwrap(),
         parse(&ctx, "y*x^(-1 + y)")
     );
@@ -569,6 +719,10 @@ fn substitution_and_integration() {
     assert_eq!(
         ctx.integrate(&parse(&ctx, "sqrt(x)"), &x).unwrap(),
         parse(&ctx, "2/3*x^(3/2)")
+    );
+    assert_eq!(
+        ctx.integrate(&parse(&ctx, "root(x, 3)"), &x).unwrap(),
+        parse(&ctx, "3/4*x^(4/3)")
     );
     for integrand in ["3*x^2 + 2*x + 1", "sin(2*x)", "exp(x) + 1/x", "(2*x + 1)^3"] {
         let source = parse(&ctx, integrand);

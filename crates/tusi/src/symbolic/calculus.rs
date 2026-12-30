@@ -42,6 +42,9 @@ pub(crate) fn substitute(expr: &Expr, symbol: &Symbol, replacement: &Expr) -> Ex
             substitute(base, symbol, replacement),
             substitute(exponent, symbol, replacement),
         ),
+        ExprKind::Root { radicand, index } => {
+            Expr::root(substitute(radicand, symbol, replacement), *index)
+        }
         ExprKind::Function(function, args) => Expr::function(
             function.clone(),
             args.iter()
@@ -129,6 +132,25 @@ fn differentiate_node(expr: &Expr, symbol: &Symbol, ctx: &Context) -> Result<Exp
             Ok(make_mul(vec![
                 make_pow((**base).clone(), (**exponent).clone()),
                 make_add(vec![first, second]),
+            ]))
+        }
+        ExprKind::Root { radicand, index } => {
+            let d_radicand = differentiate_node(radicand, symbol, ctx)?;
+            if d_radicand.is_zero() {
+                return Ok(Expr::zero());
+            }
+            let coefficient =
+                BigRational::new(BigInt::from_i128(1), BigInt::from_i128(i128::from(*index)))
+                    .map_err(|_| MathError::Domain {
+                        operation: "Context::differentiate",
+                        detail: "invalid root index",
+                    })?;
+            let root_expr = Expr::root((**radicand).clone(), *index);
+            let lowered = Expr::integer(1 - i128::from(*index));
+            Ok(make_mul(vec![
+                d_radicand,
+                Expr::from_big_rational(coefficient),
+                make_pow(root_expr, lowered),
             ]))
         }
         ExprKind::Function(function, args) => {
@@ -288,6 +310,13 @@ fn integrate_node(expr: &Expr, symbol: &Symbol, ctx: &Context) -> Result<Expr, M
                 Expr::from_big_rational(coefficient),
                 make_pow((**base).clone(), Expr::from_big_rational(new_exponent)),
             ]))
+        }
+        ExprKind::Root { radicand, index } => {
+            let exponent =
+                BigRational::new(BigInt::from_i128(1), BigInt::from_i128(i128::from(*index)))
+                    .map_err(|_| unsupported())?;
+            let rewritten = make_pow((**radicand).clone(), Expr::from_big_rational(exponent));
+            integrate_node(&rewritten, symbol, ctx)
         }
         ExprKind::Function(function, args) => {
             if matches!(function, Function::Other(_)) || args.len() != 1 {

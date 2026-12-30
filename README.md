@@ -6,8 +6,9 @@ and approximate arithmetic and symbolic computation.
 
 ## Current status
 
-- Project milestone: **v0.0.2 in progress** — mathematical foundations
-  (v0.0.1 repository audit and packaging is completed and pushed).
+- Project milestone: **v0.0.2 implementation complete locally** —
+  mathematical foundations (v0.0.1 repository audit and packaging is
+  completed and pushed; branch `v0.0.2` is not pushed yet).
 - Mathematical crate: **tusi 0.4.0**.
 - No desktop application exists yet. The workspace contains the
   mathematical library, its tests/benchmarks, and the engineering
@@ -58,21 +59,25 @@ Implemented and tested:
 
 - exact `BigInt`, `Rational`, `BigRational`, numeric `Complex<Rational>`;
 - checked finite `Float`, outward-rounded `Interval`, `PrecisionPolicy`,
-  `ErrorBound`;
+  `ErrorBound`, and display `DisplayPolicy`/`RoundingMode` with exact and
+  approximate result marking;
 - static and dynamic vectors and matrices, CPU backend trait layer;
 - canonical symbolic expressions, bounded parser, assumptions, exact and
   approximate evaluation, guarded simplification, sparse polynomial
   algebra, univariate GCD/rational roots/partial factorization,
   differentiation, basic integration, finite/infinite rational limits,
-  polynomial/rational equations over the reals, and exact linear systems.
+  polynomial/rational equations over the reals, and exact linear systems;
+- general real nth roots (`root(radicand, index)` and `cbrt`) with domain
+  rules, and exact or bounded-approximate rational-exponent evaluation.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
 - sets (membership, union, intersection, difference, subsets);
 - implicit multiplication, equation/set syntax in the parser, Unicode and
   Persian/Arabic digit input;
-- variable declarations/scope, general nth roots, rational-exponent
-  evaluation, display precision and rounding modes;
+- variable declarations/scope;
+- partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
+  symbolic radical simplification beyond guarded power rules;
 - step-by-step transformation API with AST node IDs;
 - application services and desktop workspace.
 

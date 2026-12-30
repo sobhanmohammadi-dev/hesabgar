@@ -351,6 +351,9 @@ pub struct Expr {
     pub(crate) kind: ExprKind,
 }
 
+/// Maximum supported index for a general nth root.
+pub(crate) const MAX_ROOT_INDEX: u32 = 4096;
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) enum ExprKind {
     Integer(BigInt),
@@ -359,6 +362,7 @@ pub(crate) enum ExprKind {
     Add(Vec<Expr>),
     Mul(Vec<Expr>),
     Pow(Box<Expr>, Box<Expr>),
+    Root { radicand: Box<Expr>, index: u32 },
     Function(Function, Vec<Expr>),
 }
 
@@ -689,6 +693,20 @@ impl Expr {
         }
     }
 
+    /// Creates a general root expression. Index 2 uses the `sqrt` form.
+    pub(crate) fn root(radicand: Expr, index: u32) -> Self {
+        debug_assert!(index >= 2);
+        if index == 2 {
+            return Self::function(Function::Sqrt, vec![radicand]);
+        }
+        Self {
+            kind: ExprKind::Root {
+                radicand: Box::new(radicand),
+                index,
+            },
+        }
+    }
+
     /// Returns `true` when the expression is exactly zero.
     pub fn is_zero(&self) -> bool {
         matches!(&self.kind, ExprKind::Integer(n) if n.is_zero())
@@ -740,6 +758,7 @@ impl Expr {
                 1 + terms.iter().map(Self::node_count).sum::<usize>()
             }
             ExprKind::Pow(base, exponent) => 1 + base.node_count() + exponent.node_count(),
+            ExprKind::Root { radicand, .. } => 1 + radicand.node_count(),
             ExprKind::Function(_, args) => 1 + args.iter().map(Self::node_count).sum::<usize>(),
         }
     }
@@ -775,6 +794,7 @@ impl Expr {
             ExprKind::Pow(base, exponent) => {
                 base.contains_symbol(symbol) || exponent.contains_symbol(symbol)
             }
+            ExprKind::Root { radicand, .. } => radicand.contains_symbol(symbol),
             ExprKind::Function(_, args) => args.iter().any(|arg| arg.contains_symbol(symbol)),
         }
     }
@@ -783,7 +803,7 @@ impl Expr {
 fn write_pow(base: &Expr, exponent: &Expr, f: &mut fmt::Formatter<'_>) -> fmt::Result {
     let base_needs_parens = match &base.kind {
         ExprKind::Integer(n) => n.is_negative(),
-        ExprKind::Symbol(_) | ExprKind::Function(_, _) => false,
+        ExprKind::Symbol(_) | ExprKind::Root { .. } | ExprKind::Function(_, _) => false,
         _ => true,
     };
     if base_needs_parens {
@@ -810,6 +830,7 @@ fn write_prec(expr: &Expr, parent_prec: u8, f: &mut fmt::Formatter<'_>) -> fmt::
         ExprKind::Integer(_)
         | ExprKind::Rational(_)
         | ExprKind::Symbol(_)
+        | ExprKind::Root { .. }
         | ExprKind::Function(_, _) => 4,
         ExprKind::Pow(_, _) => 3,
         ExprKind::Mul(_) => 2,
@@ -854,6 +875,11 @@ fn write_prec(expr: &Expr, parent_prec: u8, f: &mut fmt::Formatter<'_>) -> fmt::
             }
         }
         ExprKind::Pow(base, exponent) => write_pow(base, exponent, f)?,
+        ExprKind::Root { radicand, index } => {
+            f.write_str("root(")?;
+            write_prec(radicand, 0, f)?;
+            write!(f, ", {index})")?;
+        }
         ExprKind::Function(function, args) => {
             write!(f, "{function}(")?;
             for (index, arg) in args.iter().enumerate() {

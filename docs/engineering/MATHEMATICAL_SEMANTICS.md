@@ -1,6 +1,6 @@
 # Mathematical semantics
 
-- Status: actual behavior in Tusi 0.4.0 packaged at hesabgar v0.0.1
+- Status: actual behavior in Tusi 0.4.0 at hesabgar v0.0.2
 - Date: 2026-12-30
 
 This document describes what the current engine does. Capabilities listed as
@@ -16,7 +16,7 @@ missing are not implemented. Do not treat planned behavior as present.
 | Exact fractions | Canonical `p/q`, `q > 0`, `gcd(|p|, q) = 1`, zero is `0/1` | Implemented |
 | Decimal literals | Parsed as exact rationals: `0.25 -> 1/4`, `digits.digits` only | Implemented |
 | Real numbers | Symbolic expressions only; no dedicated real-number type | Partial |
-| Irrational values | Symbolic expressions; exact `sqrt` only for perfect rational squares | Partial |
+| Irrational values | Symbolic `sqrt` and `root(radicand, index)`; exact when the radicand is a perfect rational power; bounded approximate real roots | Implemented in real scope |
 | Approximate values | `Float` (finite IEEE 754 binary64), `Interval` (closed, outward widened), `ErrorBound` | Implemented |
 | Complex numbers | `Complex<T>` numeric type; `Complex<Rational>` is exact and a `Field` | Numeric only; no complex symbolic domain |
 
@@ -36,6 +36,13 @@ Behavior details:
 - `PrecisionPolicy` validates relative tolerance in `[0, 1]` and
   non-negative absolute tolerance, and implements approximate equality of
   finite `f64` values.
+- `DisplayPolicy` controls display only. It stores decimal places
+  (default 6, maximum 100), a `RoundingMode`, and a trailing-zero flag
+  (default trimmed). `format_rational` uses exact integer arithmetic to
+  round `p/q`; `format_float` converts the binary64 value to its exact
+  rational value before rounding. Both return
+  `FormattedNumber { text, exact }`; `exact` is false after any rounding
+  loss and always false for approximate inputs.
 - Decimal input in the symbolic parser is exact: the tokenizer converts
   `digits.digits` to an integer numerator over `10^fraction_len` and
   reduces it through `BigRational`.
@@ -72,9 +79,13 @@ Domain limits:
 - Canonical numeric power folding is limited to integer exponents with
   absolute value at most 64 and values convertible to `i128`.
 - Exact evaluation allows integer exponents with absolute value at most
-  4096; larger or non-integer exponents return `MathError::Unsupported`.
-- Approximate evaluation also accepts integer exponents up to 4096 only.
-  Rational exponents such as `1/3` are not evaluated (see section 4).
+  4096, and reduced rational exponents `p/q` with `2 <= q <= 4096` and
+  `|p| <= 4096` when an exact rational `q`-th root exists. Non-perfect
+  exact roots return `MathError::Unsupported`; even roots of negative values
+  return `MathError::Domain` (see section 4).
+- Approximate evaluation accepts integer exponents up to 4096 and reduced
+  rational exponents `p/q` with `2 <= q <= 4096` and `|p| <= 4096`, using
+  real odd roots for negative bases with odd `q`.
 - `Polynomial::from_expr` accepts non-negative integer exponents up to
   100,000 and bounded term counts during `Context::expand`.
 
@@ -98,30 +109,52 @@ Domain limits:
 
 Implemented:
 
-- `sqrt` is the only built-in radical function. Exact `sqrt` is evaluated
-  only when the radicand is a perfect rational square (for example
-  `sqrt(4) -> 2`, `sqrt(1/4) -> 1/2`, `sqrt(0) -> 0`).
-- A non-perfect `sqrt` remains symbolic; `sqrt(-1)` is not evaluated as a
-  complex value and fails as a real domain error in approximate evaluation;
-  exact evaluation returns `Unsupported` for a negative radicand.
-- `sqrt(x^2)` simplification is guarded by assumptions: positive -> `x`,
-  negative -> `-x`, real -> `abs(x)`, unknown -> unchanged.
-- `sqrt(8)` is not simplified to `2*sqrt(2)`.
-- General nth roots are missing: `cbrt(8)` parses as the user-defined
-  function `cbrt`, not a built-in root. There is no root-index/radicand
-  representation and no odd/even root domain handling.
-- Rational exponents are stored symbolically (`x^(1/3)`) but are rejected by
-  both `eval_exact` and `eval_approx` (`MathError::Unsupported`). The
-  parser and simplifier fold only integer numeric powers.
+- `sqrt` is the square-root form; `root(radicand, index)` is the general
+  real-root form with integer literal index `2..=4096`. `cbrt(x)` is an
+  alias for `root(x, 3)`, and `root(x, 2)` canonicalizes to `sqrt(x)`.
+- `root` prints as `root(radicand, index)` and round-trips through the
+  parser and the `tusi-expr-v1:` serialization prefix.
+- Exact roots are evaluated when the radicand is a perfect rational
+  `index`-th power: `root(8, 3) -> 2`, `root(-27, 3) -> -3`, and
+  `root(1/64, 3) -> 1/4`. `sqrt` and even-index roots of negative numbers
+  return `MathError::Domain` in exact and approximate evaluation. Odd-index
+  roots allow negative radicands.
+- A non-perfect root remains symbolic and exact evaluation returns
+  `MathError::Unsupported`. Approximate evaluation computes a real root
+  with a derivative-based error bound `root / (index * x)` and rejects a
+  nonzero input bound at zero.
+- Simplification evaluates exact numeric roots; `root(0, n) -> 0` and
+  `root(1, n) -> 1`; `root(x^k, n) -> x^(k/n)` for odd `n` when `k` is a
+  positive multiple of `n`; even `n` uses assumptions (`positive -> x^(k/n)`,
+  `negative -> (-x)^(k/n)`, `real -> abs(x)^(k/n)`, unknown unchanged).
+  `sqrt(x^2)` keeps its assumption-aware rule. `sqrt(8)` is still not
+  simplified to `2*sqrt(2)`; partial squarefree extraction is not
+  implemented.
+- Exact rational-exponent evaluation uses the reduced exponent `p/q` with
+  `2 <= q <= 4096` and `|p| <= 4096`. It computes the exact rational
+  `q`-th root when one exists and raises that root to `p`. Examples:
+  `8^(1/3) -> 2`, `8^(2/3) -> 4`, `(-8)^(1/3) -> -2`, and
+  `(-8)^(2/3) -> 4`. A negative base with even `q` returns
+  `MathError::Domain`; a positive base without an exact root returns
+  `MathError::Unsupported` in exact mode.
+- Approximate evaluation of rational exponents works for positive bases
+  and for negative bases with odd `q` (real odd root); it returns a value
+  with a derivative-based error bound. `(-4)^(1/2)` returns
+  `MathError::Domain`. Simplification replaces numeric rational powers by
+  their exact rational value when it exists.
 - `0^0` is `1` by the documented algebraic convention. `0` to a negative
   numeric exponent is rejected by the parser; evaluation returns
   `MathError::DivisionByZero` for a zero base with negative exponent.
+  `0^(3/2) -> 0`.
 - **Guarded nested powers (fixed in v0.0.2):** `simplify_pow` combines
   nested numeric exponents `(a^b)^c -> a^(b*c)` only when both exponents
   are integers or when the inner base is known positive. `(x^2)^(1/2)`
   now stays unchanged for an unknown or merely real `x`; it becomes `x`
   only when `x` is known positive. `sqrt(x^2)` still uses the separate
   assumption-aware rule. Regression tests are in `tests/symbolic.rs`.
+- `Polynomial::from_expr` and equation solving reject `root` expressions
+  with `MathError::Unsupported`; differentiation and basic integration
+  support `root` via the power rule.
 
 ## 5. Variables, assumptions, and assignments
 
@@ -167,8 +200,10 @@ Implemented:
   `tan` zero values and odd symmetry; `exp(0)`, `log(1)`; `exp(log(x))` for
   positive argument; `log(exp(x))` for real argument; `log(x^n)` for
   positive base and numeric exponent; `log(x*y)` for positive factors;
-  exact `sqrt`; `sqrt(x^2)` by assumption; guarded nested-power
-  combination (section 4); `abs` rules in section 3.
+  exact `sqrt`; exact numeric `root`; `root(x^k, n)` by parity and
+  assumption rules; `sqrt(x^2)` by assumption; guarded nested-power
+  combination (section 4); exact numeric rational powers; `abs` rules in
+  section 3.
 - Rules requiring an unknown assumption are not applied.
 - There are no reusable identity objects and no identity recognition API.
   Expansion computes polynomials; it does not report that a specific named
@@ -195,11 +230,15 @@ Implemented:
 
 - Exact evaluation (`eval_exact`) returns `BigRational`.
   - Symbols must be assigned exact values.
-  - Integer powers up to absolute value 4096 are computed exactly.
+  - Integer powers up to absolute value 4096 and exact rational powers
+    with the limits in section 4 are computed exactly.
   - Built-in functions have only special exact values: `abs` of any exact
     argument, `sqrt` of a perfect rational square, `sin(0)`, `tan(0)`,
     `cos(0)`, `exp(0)`, `log(1)`; other exact function values return
     `MathError::Unsupported`.
+  - `root` is exact when the radicand is a perfect rational power;
+    otherwise it returns `MathError::Unsupported`, or `MathError::Domain`
+    for an even root of a negative value.
   - User-defined functions return `MathError::Unsupported`.
 - Approximate evaluation (`eval_approx`) returns `(Float, ErrorBound)`.
   - Exact assignments and literals are converted to `f64` with a
@@ -209,21 +248,25 @@ Implemented:
   - Functions use derivative-based bounds with rounding margins:
     `sin`/`cos` (|cos|, |sin| <= 1), `tan` (sec^2), `exp` (exp),
     `log` (1/x, positive domain), `sqrt` (1/(2*sqrt(x)), non-negative
-    domain; rejects nonzero input bound at zero), `abs`.
-  - `sqrt` or `log` of a negative value returns `MathError::Domain`;
-    division by zero returns `MathError::DivisionByZero`.
+    domain; rejects nonzero input bound at zero), `root` (real odd/even
+    domain; derivative `root / (index * x)`), rational powers
+    (`|p/q| * |x|^(p/q) / |x|`), `abs`.
+  - `sqrt`, `root`, rational powers with excluded negative bases, or `log`
+    of a disallowed value return `MathError::Domain`; division by zero
+    returns `MathError::DivisionByZero`.
   - Bounds are conservative in intent but are not formally verified by a
     proof assistant. Tests cover selected cases and general interval
     enclosure properties.
 - Differentiation: sums, products, powers with constant exponent,
   exponential rules when a variable exponent has a positive base and real
-  context, chain rule for `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`;
-  `abs` only for constant argument. Other functions and `abs(x)` return
-  `MathError::Unsupported`. User-defined functions unsupported.
+  context, chain rule for `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`,
+  and `root`; `abs` only for constant argument. Other functions and
+  `abs(x)` return `MathError::Unsupported`. User-defined functions
+  unsupported.
 - Integration: constants, powers of linear expressions, `1/x`, and `sin`,
-  `cos`, `exp`, `log`, `sqrt` of linear expressions. Other integrands
-  return `MathError::Unsupported`. Integration is a basic rule engine, not
-  a general integration algorithm.
+  `cos`, `exp`, `log`, `sqrt`, `root` of linear expressions. Other
+  integrands return `MathError::Unsupported`. Integration is a basic rule
+  engine, not a general integration algorithm.
 - Limits: constants; rational functions at finite points and at infinity;
   pole side determination by testing 60 dyadic offsets; finite `0/0`
   quotients by L'Hopital up to 8 steps. One-sided limits, series methods,
@@ -269,24 +312,39 @@ integration with equations/problems. All M14–M18 items are missing.
 
 ## 11. Precision, rounding, and display
 
-Current state:
+Implemented:
 
 - Internal arithmetic is exact when using `BigInt`/`BigRational`/
   `Rational`; approximate when using `Float`/`Interval`.
 - `Value` distinguishes `Exact(BigRational)` from
   `Approximate { value, bound }`.
-- There is no display formatter configuration, no configurable decimal
-  place count, no rounding mode enum (HalfEven, HalfUp, TowardZero, Floor,
-  Ceiling), no trailing-zero policy, and no distinction between exact
-  result and display-formatted result in the solving API.
+- `DisplayPolicy` (re-exported at the crate root and in `tusi::numeric`)
+  stores `decimal_places`, `rounding_mode`, and `trim_trailing_zeros`.
+  `DisplayPolicy::DEFAULT` uses 6 decimal places, `RoundingMode::HalfEven`,
+  and `trim_trailing_zeros = true`. `DisplayPolicy::MAX_DECIMAL_PLACES` is
+  100; `DisplayPolicy::new` rejects larger values with `MathError::Domain`.
+- `RoundingMode` has `HalfEven`, `HalfUp` (ties away from zero),
+  `TowardZero`, `Floor`, and `Ceiling`.
+- `DisplayPolicy::format_rational(&BigRational)` uses exact integer
+  arithmetic. It scales the rational by `10^decimal_places`, applies the
+  chosen rounding rule to the quotient and remainder, trims trailing zeros
+  when requested, and shows `0` rather than `-0` when rounding a negative
+  value to zero. Recurring decimals are rounded correctly without binary
+  floating-point error.
+- `DisplayPolicy::format_float(Float)` converts the finite binary64 value
+  to its exact rational value, formats it with the same policy, and always
+  reports `exact = false`.
+- Both formatters return `FormattedNumber { text, exact }`. `exact` is
+  true only when the displayed text represents the exact input value with
+  no rounding loss. Exact inputs that are rounded report `exact = false`.
+- `Value::format(&DisplayPolicy)` formats an evaluated value and separates
+  exact results from display-formatted results: exact values use exact
+  rational rounding; approximate values always report `exact = false`.
+- Symbolic expressions keep their canonical exact form (`p/q`, symbolic
+  roots, and powers). Display formatting does not change internal values
+  and does not round intermediate exact arithmetic.
 - `Float` and `Rational` `Display` use default formatting; symbolic
   `BigRational` prints as `p/q`.
-
-Planned policy for a later milestone: keep exact internal representation,
-make approximation explicit in result metadata, accept caller-selected
-display precision and rounding mode, default to 6 decimal places with
-HalfEven and trailing-zero trimming, and never round intermediate exact
-values for display purposes. None of this is implemented in v0.0.1.
 
 ## 12. Error model
 
@@ -297,7 +355,7 @@ values for display purposes. None of this is implemented in v0.0.1.
 | Division by literal zero in parser | `ParseError::Syntax` |
 | Division by zero in evaluation/operations | `MathError::DivisionByZero` |
 | Out-of-range or non-finite arithmetic | `MathError::Overflow` |
-| Domain violation (e.g. log of non-positive, sqrt of negative, unassigned symbol) | `MathError::Domain { operation, detail }` |
+| Domain violation (e.g. log of non-positive, sqrt or even root of negative, excluded rational-power base, unassigned symbol, invalid display places) | `MathError::Domain { operation, detail }` |
 | Valid mathematics outside implemented subset | `MathError::Unsupported { operation }` |
 | Unknown predicate in simplification | rule is not applied; expression remains unchanged |
 
