@@ -121,7 +121,7 @@ After the v0.0.1 packaging fixes:
   - Dev-dependencies: `proptest = "=1.6.0"`,
     `num-rational = "=0.4.2"` (benchmark comparison only),
     `nalgebra = "=0.33.2"` (benchmark comparison only).
-  - `src/`: 24 Rust source files, approximately 7,900 lines.
+  - `src/`: 24 Rust source files, 9,876 lines.
   - `tests/`: 10 integration test files, 96 test cases.
   - `benches/`: 3 custom `harness = false` benchmarks.
   - `examples/`: 5 examples (`about_tusi`, `stage2`, `stage3`,
