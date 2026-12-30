@@ -1,0 +1,178 @@
+# Architecture
+
+- Status: current state for v0.0.1, with planned boundaries marked
+- Date: 2026-12-30
+- Scope: hesabgar workspace and the Tusi mathematical crate
+
+## 1. Product boundary
+
+hesabgar is an interactive mathematical assistant. Its mathematical core is
+the `tusi` crate. The core must stay independent of desktop, mobile, web,
+graphics, and operating-system APIs. Tusi has no runtime dependencies and
+forbids `unsafe` code.
+
+Current workspace:
+
+```text
+hesabgar/
+├── Cargo.toml                  virtual workspace, resolver 2
+├── Cargo.lock                  workspace lockfile
+├── .github/                    CI, security, issue and PR templates
+├── docs/engineering/           project engineering documents
+└── crates/tusi/                mathematical library (version 0.4.0)
+```
+
+The workspace root is a virtual workspace and has no package version.
+Tusi keeps its own crate version (`0.4.0` at v0.0.1). The hesabgar project
+milestone is `v0.0.1`. Both stay in the `0.x.y` series; versions at or above
+`1.0.0` are forbidden by the version policy.
+
+## 2. Current Tusi architecture (implemented)
+
+```text
+tusi (lib.rs public façade)
+├── biography              about_tusi()
+├── error                  MathError
+├── foundation             Zero, One, additive/multiplicative traits,
+│                          Ring, Field, ExactScalar, ApproximateScalar
+├── number                 Rational, Complex<T>, BigInt, BigRational
+├── numeric                Float, Interval, PrecisionPolicy, ErrorBound
+├── linear                 Vector, Matrix, DVector, DMatrix
+├── backend                CpuBackend<T>, ScalarBackend
+└── symbolic
+    ├── expr               Expr, Symbol, SymbolAssumptions, Function
+    ├── parse              tokenizer and bounded recursive-descent parser
+    ├── eval               Value, Assignment, exact/approximate evaluation
+    ├── simplify           guarded canonical rewriting
+    ├── poly               sparse multivariate Polynomial over BigRational
+    ├── calculus           differentiate, integrate, substitute, limits
+    └── solve              Equation, SolutionSet, linear systems
+```
+
+Dependency rules in the current implementation:
+
+1. Tusi depends on the Rust standard library only. No UI, OS, or third-party
+   runtime dependency is imported into any module.
+2. `error` and `foundation` are the lowest layers. `number`, `numeric`,
+   `linear`, `backend`, and `symbolic` depend downward; there are no cycles.
+3. Exact and approximate arithmetic are separate concepts. `ExactScalar`
+   and `ApproximateScalar` are distinct markers; `f64` does not implement
+   `Field`.
+4. Symbolic expressions are canonical and their internal variants are
+   private. Public constructors and the parser preserve invariants.
+5. Fallible operations return `Result<T, MathError>`; parsing returns
+   `Result<Expr, ParseError>` with position information.
+6. Resource limits are passed through `Context`/`Limits` for parse,
+   expansion, and simplification work.
+
+## 3. Public API principles
+
+- Public modules are re-exported at the crate root where they are part of
+  the main API.
+- Symbolic types are re-exported from `tusi::symbolic` and, for the main
+  types, from the crate root.
+- Expression serialization is versioned with `tusi-expr-v1:`.
+- Internal implementation modules (`symbolic::parse`, `eval`, `simplify`,
+  `poly`, `calculus`, `solve`, `expr`) are private; public types are
+  re-exported at `tusi::symbolic`.
+- No API in Tusi accepts a window, canvas, or UI event type.
+
+## 4. Planned architecture for upcoming milestones
+
+The engine stays a pure Rust component. New functionality should be added to
+Tusi while it fits the existing math-core boundary, and moved to a new crate
+only when a real boundary appears (see `crates/tusi/docs/adr/0002`).
+
+Planned pipeline for hesabgar:
+
+```text
+user input / visual workspace document
+        |
+        v
+normalization -> lexer -> parser -> AST (canonical Expr / SetExpr / Equation)
+        |
+        v
+semantic and domain validation (structured diagnostics)
+        |
+        v
+operations:
+  evaluate  |  simplify  |  expand  |  factor  |  solve  |  set operations
+        |
+        v
+transformation trace / steps (before, changed node IDs/spans, rule,
+after, explanation, conditions, verification)
+        |
+        v
+serializable result shared by desktop, mobile, or web frontend
+        |
+        v
+presentation layer decides layout, camera, highlight, and animation timing
+```
+
+Planned responsibility boundaries:
+
+| Layer | Responsibility | Planned crate/module |
+| --- | --- | --- |
+| Number semantics | exact integers/rationals, decimals, radicals, approximate values, display formatting | `tusi::number`, `tusi::numeric`, later formatting module |
+| Syntax | tokens, grammar, AST, canonical printing, serialization | `tusi::symbolic` (expanded) |
+| Validation | syntax + semantic + domain diagnostics with spans | `tusi::symbolic` validation module or `tusi::input` |
+| Algebra | simplification, identities, expansion, factorization | `tusi::symbolic::poly`, `simplify`, new rules module |
+| Solving and tracing | equation solving, candidate verification, step generation with stable node IDs | new `tusi::solve`/`tusi::steps` modules |
+| Sets | finite set model and operations | new `tusi::set` module |
+| Application services | request/response model, orchestration, versioned contracts | later crate, e.g. `crates/hesabgar-core` (v0.5.0) |
+| Desktop workspace | visual document, toolbox, canvas, animation, input handling | later app, e.g. `apps/hesabgar-desktop` (v0.6.0+) |
+
+Decisions recorded for this milestone:
+
+- Do not create new crates yet; keep the single Tusi crate per ADR-0002.
+- Do not select a desktop framework in v0.0.1; no frontend exists.
+- Keep the visual workspace document separate from the mathematical AST.
+  The document model will reference AST nodes by stable IDs and will have
+  its own versioned serialization.
+- The engine will report changed AST node identifiers and spans; it will
+  never compute screen coordinates or animation timing.
+
+## 5. Data and serialization boundaries
+
+Implemented:
+
+- `Expr::serialize()` emits `tusi-expr-v1:<canonical text>`;
+  `Context::deserialize` requires and validates the prefix.
+- `Expr` and related types derive `Clone`, `Debug`, `PartialEq`, `Eq`,
+  `Hash`, and `Ord` as appropriate; they are not wired to a serialization
+  crate yet because Tusi has no runtime dependencies.
+- `Equation`, `SolutionSet`, `LinearSystemSolution`, `Value`, `Assignment`,
+  `ParseError`, and `Limits` are public Rust data types.
+
+Planned:
+
+- Typed step/result serialization with a version prefix (for example
+  JSON) implemented at the application-service boundary, not by adding a
+  runtime dependency to Tusi unless justified.
+- Workspace document serialization with versioned format and validation on
+  load. Never trust imported documents without validation.
+
+## 6. Cross-platform policy
+
+- Tusi uses only portable Rust and standard library operations. There are
+  no OS-specific APIs, no file-system or network access, and no unsafe
+  code in the crate.
+- Future platform integrations (desktop, Android/iOS, WebAssembly) must use
+  adapter layers around the same public engine API.
+- No global mutable state: `Context` is explicit and passed by the caller.
+- The numeric layer is deterministic; `Float` is finite IEEE 754 binary64
+  with checked operations, and `Interval` widening is deterministic.
+
+## 7. Current gaps relevant to architecture
+
+See `FEATURE_MATRIX.md` and `REPOSITORY_AUDIT.md` for details. The main
+architectural gaps are:
+
+- no step/trace model or stable node identifiers;
+- no semantic validation layer or equation/set grammar;
+- no variable declaration/assignment/scope model;
+- no display precision/rounding policy;
+- no sets module;
+- no application-service crate or desktop workspace yet;
+- exponent simplification has a correctness defect that must be fixed
+  before the algebra layer is extended.

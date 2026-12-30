@@ -1,0 +1,224 @@
+# Step-by-step solving and transformation API
+
+- Status: specification and current-state record, **not implemented** in
+  v0.0.1
+- Target milestone: v0.3.0 (Equations and Solving Engine)
+- Date: 2026-12-30
+
+## 1. Current state (v0.0.1)
+
+The engine does not generate transformation steps. Current APIs return only
+final results:
+
+- `Context::simplify(&Expr) -> Expr`
+- `Context::expand(&Expr) -> Result<Expr, MathError>`
+- `Context::differentiate(&Expr, &Symbol) -> Result<Expr, MathError>`
+- `Context::integrate(&Expr, &Symbol) -> Result<Expr, MathError>`
+- `Context::limit(...) -> Result<LimitResult, MathError>`
+- `Context::solve(&Equation, &Symbol) -> Result<SolutionSet, MathError>`
+
+There are no step identifiers, no AST node identifiers, no before/after
+state record, no changed-region data, no rule justification, no conditions,
+no verification result, and no serialized step format. The desktop
+application must not display invented steps; no step UI can exist until this
+API is implemented.
+
+## 2. Target data model (proposed, v0.3.0)
+
+The step representation must be serializable and independent of any
+frontend. Planned Rust types (names may change before v0.3.0, but the
+required fields must be preserved):
+
+```rust
+/// Stable identifier of one transformation step.
+pub struct StepId(String);
+
+/// Stable identifier of an expression node within a step state.
+pub struct NodeId(u64);
+
+/// A half-open source span in the input text, if the state came from text.
+pub struct Span { pub start: usize, pub end: usize }
+
+/// Identifies the part of the mathematical state that changed.
+pub struct ChangedRegion {
+    pub node_ids: Vec<NodeId>,
+    pub spans: Vec<Span>,
+    pub description: String,
+}
+
+/// Structured operation description.
+pub enum Operation {
+    SubtractBothSides { value: Expr },
+    AddBothSides { value: Expr },
+    MultiplyBothSides { value: Expr },
+    DivideBothSides { value: Expr, nonzero_reason: String },
+    EvaluateArithmetic { target: ChangedRegion },
+    CollectLikeTerms { target: ChangedRegion },
+    Factor { target: ChangedRegion },
+    Expand { target: ChangedRegion },
+    Substitute { symbol: Symbol, replacement: Expr },
+    ApplyIdentity { identity: IdentityId, target: ChangedRegion },
+    Rewrite { target: ChangedRegion },
+    // Additional variants as supported operations are added.
+}
+
+/// Rule or mathematical justification.
+pub struct MathematicalRule {
+    pub id: RuleId,
+    pub statement: String,
+}
+
+/// Required assumptions for a step.
+pub struct Condition {
+    pub expression: Expr,
+    pub requirement: String, // e.g. "nonzero", "real", "integer"
+}
+
+/// Result of the verification performed for this step.
+pub enum Verification {
+    Equivalent,
+    SolutionPreserving,
+    CandidateNeedsCheck { reason: String },
+    NotVerified { reason: String },
+}
+
+/// A complete mathematical state before or after a transformation.
+pub struct MathState {
+    pub expression: Expr,           // or Equation/Problem state
+    pub node_ids: NodeIdMap,        // stable node IDs for this state
+    pub serialized: String,         // canonical stable representation
+}
+
+pub struct Step {
+    pub step_id: StepId,
+    pub sequence_number: u32,
+    pub before: MathState,
+    pub changed_region: ChangedRegion,
+    pub operation: Operation,
+    pub mathematical_rule: MathematicalRule,
+    pub after: MathState,
+    pub explanation: String,
+    pub conditions: Vec<Condition>,
+    pub verification: Verification,
+    pub is_final: bool,
+}
+```
+
+Notes on identifiers:
+
+- `required_fields` from the product requirement are `step_id`,
+  `sequence_number`, `before`, `changed_region`, `operation`,
+  `mathematical_rule`, `after`, `explanation`, `conditions`,
+  `verification`, and `is_final`.
+- `changed_region` must contain machine-readable AST node identifiers and/or
+  source spans, not only a free-form string. A description string may be
+  included for humans, but it cannot be the only identifier.
+- Current `Expr` is a canonical value without stable node IDs. The step
+  engine must either assign node IDs while producing a step state and keep
+  them stable across that step sequence, or add an explicit node-ID overlay
+  in the trace layer. The mathematical `Expr` semantics must not change.
+- The same step response must be usable by desktop, mobile, or web
+  frontends. It contains no screen coordinates, camera state, or animation
+  timing.
+
+## 3. Solver request and response
+
+Planned API shape (not implemented):
+
+```rust
+pub struct SolveRequest {
+    pub problem: MathState,          // expression, equation, or structured problem
+    pub target_variable: Symbol,
+    pub strategy: Option<SolveStrategy>,
+    pub explanation_level: ExplanationLevel, // Compact | Detailed
+    pub limits: Limits,
+    // cancellation hook as appropriate for long-running work
+}
+
+pub enum ExplanationLevel { Compact, Detailed }
+
+pub struct SolveResult {
+    pub exact_solution: SolutionSet,   // exact internal representation
+    pub display_solution: String,      // formatted with display policy
+    pub steps: Vec<Step>,
+    pub verification: FinalVerification,
+    pub error: Option<MathError>,
+}
+
+pub enum FinalVerification {
+    VerifiedAgainstOriginal,
+    PartiallyVerified { reason: String },
+    Unavailable { reason: String },
+}
+```
+
+Requirements:
+
+- Caller chooses the target variable and, when supported, a solving
+  strategy.
+- Exact result and display-formatted result are exposed separately.
+- Explanations can be requested detailed or compact.
+- Long-running operations support cancellation.
+- API stays free of graphics/animation framework types.
+
+## 4. Mathematical transformation invariants
+
+1. Every equation step must preserve the solution set or explicitly record
+   why it may not. Ordinary equivalent solving applies the same valid
+   operation to both sides.
+2. Before dividing by an expression, check it is nonzero. Never divide by a
+   symbolic expression that may be zero without recording that condition.
+3. Do not silently square both sides or apply another non-equivalent
+   transformation. If a transformation can introduce extraneous solutions,
+   record it and verify candidates against the original equation.
+4. Preserve the complete mathematical state at each step.
+5. Explanations must correspond to operations actually executed by the
+   engine. Never fabricate a sequence to make a solution look educational.
+6. Verify the final answer against the original problem whenever
+   verification is mathematically available.
+7. Steps must be deterministic for the same request and limits.
+
+## 5. Target example (acceptance contract for v0.3.0)
+
+Input: `2x + 5 = 15`, target variable `x`, expected solution `x = 5`.
+
+The target transformation sequence to implement and test is:
+
+1. `2x + 5 = 15` -> `2x = 15 - 5`; operation: subtract 5 from both sides;
+   rule: equality is preserved when the same value is subtracted from both
+   sides; changed region: constant `+5` on the left and corresponding
+   subtraction on the right.
+2. `2x = 15 - 5` -> `2x = 10`; operation: evaluate arithmetic on the right;
+   rule: integer subtraction; changed region: `15 - 5`.
+3. `2x = 10` -> `x = 10 / 2`; operation: divide both sides by 2; rule:
+   division property of equality with nonzero divisor; changed region: `2x`
+   and `10`.
+4. `x = 10 / 2` -> `x = 5`; operation: evaluate arithmetic; rule: integer
+   division; changed region: `10 / 2`; `is_final = true`.
+
+Each step must carry the required fields, node identifiers/spans, equivalent
+before/after states, and verification metadata. This sequence is a target
+contract, not current behavior.
+
+## 6. Verification strategy (planned)
+
+- Unit tests for every rule and its preconditions.
+- Golden tests for representative problems, including this example.
+- Property tests: substituting each candidate solution back into the
+  original equation must evaluate to an identity within the declared domain.
+- Regression tests for every transformation bug.
+- Serialization round-trip tests for step and result structures.
+- Fuzz tests for deserialization of step/result documents.
+
+## 7. Completion gate for v0.3.0
+
+The API is complete only when:
+
+- deterministic, mathematically justified steps are generated for supported
+  problems;
+- every step contains the required fields and real node identifiers/spans;
+- final solutions are verified against the original equation where
+  possible;
+- golden tests for `2x + 5 = 15` and other representative problems pass;
+- exact and display results are separate;
+- no step is generated without a corresponding engine transformation.

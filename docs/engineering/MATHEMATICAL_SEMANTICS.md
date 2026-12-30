@@ -1,0 +1,304 @@
+# Mathematical semantics
+
+- Status: actual behavior in Tusi 0.4.0 packaged at hesabgar v0.0.1
+- Date: 2026-12-30
+
+This document describes what the current engine does. Capabilities listed as
+missing are not implemented. Do not treat planned behavior as present.
+
+## 1. Number systems and numeric representation
+
+| Concept | Representation | Status |
+| --- | --- | --- |
+| Natural / whole numbers | No separate type; use `BigInt` or `i128` with non-negative values | Partial: not a distinct type |
+| Integers | `BigInt` (arbitrary precision), `i128` in some APIs | Implemented |
+| Rationals | `Rational` (`i128` numerator/denominator) and `BigRational` (arbitrary precision) | Implemented |
+| Exact fractions | Canonical `p/q`, `q > 0`, `gcd(|p|, q) = 1`, zero is `0/1` | Implemented |
+| Decimal literals | Parsed as exact rationals: `0.25 -> 1/4`, `digits.digits` only | Implemented |
+| Real numbers | Symbolic expressions only; no dedicated real-number type | Partial |
+| Irrational values | Symbolic expressions; exact `sqrt` only for perfect rational squares | Partial |
+| Approximate values | `Float` (finite IEEE 754 binary64), `Interval` (closed, outward widened), `ErrorBound` | Implemented |
+| Complex numbers | `Complex<T>` numeric type; `Complex<Rational>` is exact and a `Field` | Numeric only; no complex symbolic domain |
+
+Behavior details:
+
+- `Rational` and `BigRational` operators (`+`, `-`, `*`, `/`, `-x`) panic on
+  the documented error cases (overflow or division by zero). Use the
+  checked methods for `MathError` results. `BigInt` and `BigRational`
+  arithmetic cannot overflow; `/` and `%` panic only on a zero divisor.
+- `Float::new` rejects NaN and infinity with `MathError::Domain`.
+  Arithmetic returns `MathError::DivisionByZero` for division by zero and
+  `MathError::Overflow` for non-finite results. `Float` is
+  `ApproximateScalar` only and does not implement `Ring` or `Field`.
+- `Interval` endpoints are finite with `lo <= hi`. Add/sub/mul/div widen
+  each computed bound by one representable value outward. Division by an
+  interval containing zero returns `MathError::DivisionByZero`.
+- `PrecisionPolicy` validates relative tolerance in `[0, 1]` and
+  non-negative absolute tolerance, and implements approximate equality of
+  finite `f64` values.
+- Decimal input in the symbolic parser is exact: the tokenizer converts
+  `digits.digits` to an integer numerator over `10^fraction_len` and
+  reduces it through `BigRational`.
+- There is no silent conversion of exact values to approximate values in
+  symbolic evaluation: `Context::eval` uses exact mode when the assignment
+  is empty or contains only exact values, and approximate mode only when an
+  approximate assignment is present. Callers can call `eval_exact` or
+  `eval_approx` explicitly.
+
+## 2. Arithmetic and canonical expressions
+
+`Expr` is canonical:
+
+- numeric literals are exact `BigInt` or non-integer `BigRational`;
+- sums are flattened, like terms are combined, zero terms removed, terms
+  sorted by total structural order;
+- products are flattened, numeric coefficients folded and placed first,
+  powers of the same base combined, factors sorted;
+- `x^0 -> 1`, `x^1 -> x`, `0^0 -> 1` by documented algebraic convention,
+  `0^n -> 0` for positive numeric exponents;
+- a literal division by zero (`1/0`, `0^-1`) is rejected by the parser as a
+  syntax error;
+- formal power cancellation in products (`x * x^-1 -> 1`) is performed by
+  canonicalization. The documented contract is equivalence where all
+  divisions and functions are defined; evaluating at a zero base with a
+  negative exponent returns `MathError::DivisionByZero`.
+
+Arithmetic operations on expressions are structural and exact; no floating
+point is used in symbolic canonicalization. Polynomial coefficients are
+`BigRational`.
+
+Domain limits:
+
+- Canonical numeric power folding is limited to integer exponents with
+  absolute value at most 64 and values convertible to `i128`.
+- Exact evaluation allows integer exponents with absolute value at most
+  4096; larger or non-integer exponents return `MathError::Unsupported`.
+- Approximate evaluation also accepts integer exponents up to 4096 only.
+  Rational exponents such as `1/3` are not evaluated (see section 4).
+- `Polynomial::from_expr` accepts non-negative integer exponents up to
+  100,000 and bounded term counts during `Context::expand`.
+
+## 3. Unary signs, absolute value, and precedence
+
+- Unary `+` is identity; unary `-` negates. Precedence follows the grammar:
+  `-x^2` means `-(x^2)`, `^` is right-associative, and `2^-1` means
+  `2^(-1) = 1/2`.
+- `abs` is a built-in function. Exact numeric `abs` is evaluated.
+  Simplification strips a leading negative from its argument, makes
+  `abs` idempotent, and uses symbol assumptions:
+  - positive symbol -> `abs(x) -> x`;
+  - negative symbol -> `abs(x) -> -x`;
+  - otherwise `abs(x)` stays unevaluated.
+- `abs` of a product or sum is not simplified by sign reasoning, and
+  `abs(x*y)` remains unevaluated even with assumptions.
+- Differentiation of `abs` is supported only when its argument is constant;
+  otherwise it returns `MathError::Unsupported`.
+
+## 4. Radicals and powers
+
+Implemented:
+
+- `sqrt` is the only built-in radical function. Exact `sqrt` is evaluated
+  only when the radicand is a perfect rational square (for example
+  `sqrt(4) -> 2`, `sqrt(1/4) -> 1/2`, `sqrt(0) -> 0`).
+- A non-perfect `sqrt` remains symbolic; `sqrt(-1)` is not evaluated as a
+  complex value and fails as a real domain error in approximate evaluation;
+  exact evaluation returns `Unsupported` for a negative radicand.
+- `sqrt(x^2)` simplification is guarded by assumptions: positive -> `x`,
+  negative -> `-x`, real -> `abs(x)`, unknown -> unchanged.
+- `sqrt(8)` is not simplified to `2*sqrt(2)`.
+- General nth roots are missing: `cbrt(8)` parses as the user-defined
+  function `cbrt`, not a built-in root. There is no root-index/radicand
+  representation and no odd/even root domain handling.
+- Rational exponents are stored symbolically (`x^(1/3)`) but are rejected by
+  both `eval_exact` and `eval_approx` (`MathError::Unsupported`). The
+  parser and simplifier fold only integer numeric powers.
+- `0^0` is `1` by the documented algebraic convention. `0` to a negative
+  numeric exponent is rejected by the parser; evaluation returns
+  `MathError::DivisionByZero` for a zero base with negative exponent.
+- **Known correctness defect:** `simplify_pow` combines nested numeric
+  exponents without domain checks. `Context::simplify` turns
+  `(x^2)^(1/2)` into `x` and `(x^2)^(3/2)` into `x^3`. For `x = -2` the
+  left side of the first expression is `2` (real square root) while `x` is
+  `-2`. This must be fixed in v0.0.2. Do not rely on this rewrite.
+
+## 5. Variables, assumptions, and assignments
+
+- A `Symbol` name starts with an ASCII letter or `_` and continues with
+  ASCII letters, digits, or `_`. Names are case-sensitive.
+- A `SymbolAssumptions` value records known predicates: complex, real,
+  rational, integer, positive, negative, nonzero. Unknown predicates are
+  `false`, meaning "not known", not "false". Each builder adds implications
+  (for example positive implies real, complex, and nonzero; integer implies
+  rational, real, and complex). Positive/negative builders clear the
+  opposite sign.
+- `Assignment` maps symbols to `Value::Exact(BigRational)` or
+  `Value::Approximate { value: Float, bound: ErrorBound }`. It supports
+  insert, get, contains, len, is_empty, and builder helpers.
+- Unassigned symbols in evaluation return `MathError::Domain`.
+- Expressions may contain unassigned symbols; they remain symbolic until
+  evaluation, substitution, or solving.
+- There is no variable declaration statement, assignment statement, scope
+  manager, or separate known-variable declaration API. Solving takes a
+  target `Symbol` and treats other symbols as unsupported in the current
+  solver.
+
+## 6. Expressions, equations, and problems
+
+- `Expr` is a mathematical expression without an equality relation.
+- `Equation::new(lhs, rhs)` stores two expressions and exposes `lhs()`,
+  `rhs()`, and `difference()` (`lhs - rhs`). The parser cannot read `=`;
+  equations must be constructed with the Rust API.
+- `SolutionSet` is `Empty`, `Finite(Vec<Expr>)`, `AllReals`, or
+  `AllRealsExcept(Vec<Expr>)`. Solving is currently over the real numbers
+  and returns exact rational roots or symbolic quadratic `sqrt` roots.
+- There is no structured `Problem` type for multiple objects, constraints,
+  assumptions, and objectives.
+- An equation is never reduced by  evaluating each side independently and
+  discarding the relation; solving computes `lhs - rhs` as a rational
+  function and solves the resulting numerator while excluding denominator
+  roots.
+
+## 7. Simplification, identities, expansion, and factorization
+
+- `Context::simplify` runs guarded bottom-up rewriting with a pass limit
+  (default 16). Implemented rules: basic canonical folding; `sin`/`cos`/
+  `tan` zero values and odd symmetry; `exp(0)`, `log(1)`; `exp(log(x))` for
+  positive argument; `log(exp(x))` for real argument; `log(x^n)` for
+  positive base and numeric exponent; `log(x*y)` for positive factors;
+  exact `sqrt`; `sqrt(x^2)` by assumption; `abs` rules in section 3.
+- Rules requiring an unknown assumption are not applied.
+- There are no reusable identity objects and no identity recognition API.
+  Expansion computes polynomials; it does not report that a specific named
+  identity was applied.
+- `Context::expand` converts to `Polynomial` and back to canonical `Expr`.
+  It supports polynomial expressions with non-negative integer exponents
+  and bounded terms. Non-polynomial expressions (functions, negative or
+  non-integer exponents) return `MathError::Unsupported`.
+- `Polynomial` supports sparse multivariate add/sub/mul/neg, degree,
+  degree_in, constant_term, term_count, variables, from_expr, to_expr.
+- Univariate only: monic `gcd`, exact `div_exact`, rational roots bound by
+  coefficient magnitudes up to 10^9 and 50,000 candidates, division by
+  `x - root`, and `factor`.
+- `Polynomial::factor` returns monic factors for a univariate polynomial:
+  powers of `x`, all rational linear factors, and one remaining factor of
+  degree two or more. The product of the returned factors equals the monic
+  form, not necessarily the original polynomial; the leading coefficient
+  (content) is not returned. For example `factor(2*x^2 - 2)` returns
+  `[x + 1, x - 1]`. Multivariate factorization returns
+  `MathError::Unsupported`. The method does not verify its result by
+  expansion; tests verify it for monic examples.
+
+## 8. Evaluation
+
+- Exact evaluation (`eval_exact`) returns `BigRational`.
+  - Symbols must be assigned exact values.
+  - Integer powers up to absolute value 4096 are computed exactly.
+  - Built-in functions have only special exact values: `abs` of any exact
+    argument, `sqrt` of a perfect rational square, `sin(0)`, `tan(0)`,
+    `cos(0)`, `exp(0)`, `log(1)`; other exact function values return
+    `MathError::Unsupported`.
+  - User-defined functions return `MathError::Unsupported`.
+- Approximate evaluation (`eval_approx`) returns `(Float, ErrorBound)`.
+  - Exact assignments and literals are converted to `f64` with a
+    conservative absolute rounding bound.
+  - Arithmetic propagates bounds with interval-style products and upward
+    rounding margins.
+  - Functions use derivative-based bounds with rounding margins:
+    `sin`/`cos` (|cos|, |sin| <= 1), `tan` (sec^2), `exp` (exp),
+    `log` (1/x, positive domain), `sqrt` (1/(2*sqrt(x)), non-negative
+    domain; rejects nonzero input bound at zero), `abs`.
+  - `sqrt` or `log` of a negative value returns `MathError::Domain`;
+    division by zero returns `MathError::DivisionByZero`.
+  - Bounds are conservative in intent but are not formally verified by a
+    proof assistant. Tests cover selected cases and general interval
+    enclosure properties.
+- Differentiation: sums, products, powers with constant exponent,
+  exponential rules when a variable exponent has a positive base and real
+  context, chain rule for `sin`, `cos`, `tan`, `exp`, `log`, `sqrt`;
+  `abs` only for constant argument. Other functions and `abs(x)` return
+  `MathError::Unsupported`. User-defined functions unsupported.
+- Integration: constants, powers of linear expressions, `1/x`, and `sin`,
+  `cos`, `exp`, `log`, `sqrt` of linear expressions. Other integrands
+  return `MathError::Unsupported`. Integration is a basic rule engine, not
+  a general integration algorithm.
+- Limits: constants; rational functions at finite points and at infinity;
+  pole side determination by testing 60 dyadic offsets; finite `0/0`
+  quotients by L'Hopital up to 8 steps. One-sided limits, series methods,
+  and non-rational transcendental limits beyond L'Hopital cases return
+  `MathError::Unsupported`. Result is `Finite(Expr)`,
+  `PositiveInfinity`, `NegativeInfinity`, or `DoesNotExist`.
+
+## 9. Equation and root solving
+
+- `Context::solve(equation, symbol)` works over the reals for polynomial
+  and rational equations in one variable.
+- It forms `lhs - rhs`, converts to a rational function, requires nonzero
+  denominator, multiplies out, cancels the GCD of numerator and denominator,
+  and solves the reduced numerator.
+- A zero numerator yields `AllReals` or `AllRealsExcept` roots of the
+  original denominator.
+- Graphically:
+  - degree 1 -> one rational root;
+  - degree 2 -> exact rational roots, one repeated root, or two symbolic
+    roots `(-b +/- sqrt(D)) / (2a)` when `D > 0` is not a perfect rational
+    square; `D < 0` -> `Empty` (no real roots);
+  - degree > 2 -> extract rational roots and divide by linear factors; if
+    the remaining polynomial has degree <= 2, solve it; otherwise return
+    `MathError::Unsupported`.
+- Rational roots are deduplicated; root multiplicity is not reported.
+- Candidate roots are filtered against the original denominator, not by a
+  general substitution check into the original equation. The algebraic
+  derivation preserves roots within the supported domain, but the step API
+  and explicit per-root verification are not yet available.
+- `Context::solve_linear_system` uses exact rational Gauss-Jordan
+  elimination. Each equation must be linear in the given symbols (degree at
+  most 1) with no other symbols. Result is `Empty`, `Unique(map)`, or
+  `Infinite`; infinite systems do not include a parametric solution.
+- `Polynomial::rational_roots` returns all distinct rational roots of a
+  univariate polynomial within the stated coefficient bounds.
+
+## 10. Sets
+
+Not implemented in v0.0.1. There is no set type, set literal parser, set
+membership predicate, equality, cardinality, empty-set constant, union,
+intersection, difference, subset/proper subset/superset operation, or set
+integration with equations/problems. All M14–M18 items are missing.
+
+## 11. Precision, rounding, and display
+
+Current state:
+
+- Internal arithmetic is exact when using `BigInt`/`BigRational`/
+  `Rational`; approximate when using `Float`/`Interval`.
+- `Value` distinguishes `Exact(BigRational)` from
+  `Approximate { value, bound }`.
+- There is no display formatter configuration, no configurable decimal
+  place count, no rounding mode enum (HalfEven, HalfUp, TowardZero, Floor,
+  Ceiling), no trailing-zero policy, and no distinction between exact
+  result and display-formatted result in the solving API.
+- `Float` and `Rational` `Display` use default formatting; symbolic
+  `BigRational` prints as `p/q`.
+
+Planned policy for a later milestone: keep exact internal representation,
+make approximation explicit in result metadata, accept caller-selected
+display precision and rounding mode, default to 6 decimal places with
+HalfEven and trailing-zero trimming, and never round intermediate exact
+values for display purposes. None of this is implemented in v0.0.1.
+
+## 12. Error model
+
+| Condition | Result |
+| --- | --- |
+| Syntax error in expression | `ParseError::Syntax { position, reason }` |
+| Limit exceeded in parser | `ParseError::Limit { position, limit }` |
+| Division by literal zero in parser | `ParseError::Syntax` |
+| Division by zero in evaluation/operations | `MathError::DivisionByZero` |
+| Out-of-range or non-finite arithmetic | `MathError::Overflow` |
+| Domain violation (e.g. log of non-positive, sqrt of negative, unassigned symbol) | `MathError::Domain { operation, detail }` |
+| Valid mathematics outside implemented subset | `MathError::Unsupported { operation }` |
+| Unknown predicate in simplification | rule is not applied; expression remains unchanged |
+
+Error payloads contain static operation names and short static details;
+`ParseError` carries a byte position and a reason string. There is no
+stable numeric error-code taxonomy or suggestion field yet.

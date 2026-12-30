@@ -1,0 +1,70 @@
+# Changelog
+
+All notable changes to the hesabgar workspace and application are recorded
+in this file. Tusi crate changes are recorded separately in
+[`crates/tusi/CHANGELOG.md`](crates/tusi/CHANGELOG.md).
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+The project follows Semantic Versioning within the `0.x.y` series; versions
+at or above `1.0.0` are not permitted during this roadmap.
+
+## [Unreleased]
+
+No unreleased changes.
+
+## [0.0.1] - 2026-12-30
+
+Repository audit and Tusi packaging milestone.
+
+### Added
+
+- Root virtual Cargo workspace (`Cargo.toml`, resolver 2) containing
+  `crates/tusi`.
+- Workspace-level `.gitignore` and root `Cargo.lock`.
+- Engineering documentation: repository audit, architecture, mathematical
+  semantics, input grammar, step API specification, testing strategy,
+  benchmark report, roadmap, and feature implementation matrix.
+- Root `README.md`, `CHANGELOG.md`, and `CONTRIBUTING.md`.
+- GitHub CI and security workflows at the repository root, covering format,
+  clippy, tests, example/benchmark build, docs, version policy, package
+  check, RustSec audit, unsafe scan, and unfinished-marker scan.
+- Local v0.0.1 release benchmark output archived at
+  `docs/engineering/benchmarks/v0.0.1-local.txt`.
+
+### Changed
+
+- Moved CI workflows, issue templates, and pull request template from
+  `crates/tusi/.github/` to the repository root so GitHub Actions can read
+  them.
+- CI branch filters now target `main` and `v0.*`; workflows run workspace
+  commands from the root.
+- Moved `Cargo.lock` from the member crate to the workspace root.
+- `crates/tusi/scripts/check-version.sh` now resolves the crate manifest
+  and workspace lockfile from its own location and works from the
+  repository root or crate directory.
+- Updated Tusi package metadata: repository URL points to the hesabgar
+  repository; package includes `docs/**`.
+- Corrected Tusi README installation text to state that the crate is not
+  published to crates.io yet.
+- Updated pull request template commands for the workspace root.
+
+### Fixed
+
+- Renamed root `cargo.toml` to `Cargo.toml` so Cargo discovers the
+  workspace from the repository root.
+- CI no longer runs benchmark binaries in debug mode during the test job;
+  tests use `cargo test --workspace` and benchmarks are compiled separately.
+
+### Known limitations
+
+- Tusi 0.4.0 has no sets, step API, equation/set input syntax, variable
+  declarations, display precision/rounding policy, general nth roots, or
+  desktop application.
+- Critical correctness defect found in audit and deferred to v0.0.2:
+  `Context::simplify` rewrites `(x^2)^(1/2)` to `x` without a sign
+  condition.
+- Stray `crates/tusi/Commit` file remains pending owner review; it is not
+  included in the crate package.
+- GitHub Actions workflows were added but not executed in this session;
+  local checks passed.
+- `cargo audit` was not run locally because the tool was unavailable.

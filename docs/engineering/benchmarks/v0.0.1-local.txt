@@ -1,0 +1,113 @@
+date: 2026-12-30T10:40:24Z
+uname: Linux 4.19.0-gvisor x86_64
+cpus: 2
+rustc: rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo: cargo 1.101.0 (6b5fa4792 2026-12-16)
+node: t8mytsqgcx
+
+   Compiling autocfg v1.5.2
+   Compiling libc v0.2.192
+   Compiling num-traits v0.2.19
+   Compiling cfg-if v1.0.5
+   Compiling zerocopy v0.8.66
+   Compiling getrandom v0.2.17
+   Compiling getrandom v0.4.4
+   Compiling rustix v1.1.7
+   Compiling rand_core v0.6.4
+   Compiling linux-raw-sys v0.12.1
+   Compiling paste v1.0.15
+   Compiling bytemuck v1.25.2
+   Compiling bitflags v2.13.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling safe_arch v0.7.4
+   Compiling matrixmultiply v0.3.11
+   Compiling once_cell v1.21.4
+   Compiling fastrand v2.5.0
+   Compiling tempfile v3.27.0
+   Compiling wide v0.7.33
+   Compiling rand_chacha v0.3.1
+   Compiling num-integer v0.1.47
+   Compiling approx v0.5.1
+   Compiling num-complex v0.4.6
+   Compiling wait-timeout v0.2.1
+   Compiling rawpointer v0.2.1
+   Compiling fnv v1.0.7
+   Compiling quick-error v1.2.3
+   Compiling bit-vec v0.8.0
+   Compiling rusty-fork v0.3.1
+   Compiling bit-set v0.8.0
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling rand v0.8.8
+   Compiling rand_xorshift v0.3.0
+   Compiling typenum v1.20.1
+   Compiling lazy_static v1.5.1
+   Compiling regex-syntax v0.8.12
+   Compiling unarray v0.1.4
+   Compiling nalgebra v0.33.2
+   Compiling proptest v1.6.0
+   Compiling tusi v0.4.0 (/workspace/chats/1528fe8d76f2777d82bbd270/crates/tusi)
+    Finished `bench` profile [optimized] target(s) in 37.34s
+     Running unittests src/lib.rs (target/release/build/tusi/12f1b9b652a48512/out/tusi-12f1b9b652a48512)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running benches/baseline.rs (target/release/build/tusi/906fa873961313e7/out/baseline-906fa873961313e7)
+tusi v0.4.0 baseline benchmark
+profile: release
+
+rational::new                              200000 iterations        21577918 ns total       107.9 ns/op  checksum=""
+rational::add                              200000 iterations        27745950 ns total       138.7 ns/op  checksum=""
+rational::mul                              200000 iterations        20982966 ns total       104.9 ns/op  checksum=""
+rational::div                              200000 iterations        21812269 ns total       109.1 ns/op  checksum=""
+complex::mul                               100000 iterations        42715475 ns total       427.2 ns/op  checksum=""
+complex::div                               100000 iterations        79838240 ns total       798.4 ns/op  checksum=""
+matrix4x4::mul                               5000 iterations        32712468 ns total      6542.5 ns/op  checksum=""
+matrix8x8::mul                                500 iterations        24909240 ns total     49818.5 ns/op  checksum=""
+vector16::dot                              100000 iterations       224496577 ns total      2245.0 ns/op  checksum=Rational { num: 149600000, den: 3 }
+matrix2x2::determinant                     200000 iterations        42303858 ns total       211.5 ns/op  checksum=Rational { num: -7600000, den: 1 }
+matrix3x3::determinant                     100000 iterations        87988824 ns total       879.9 ns/op  checksum=Rational { num: 0, den: 1 }
+float::add                                 500000 iterations          796071 ns total         1.6 ns/op  checksum=""
+float::mul                                 500000 iterations          743542 ns total         1.5 ns/op  checksum=""
+float::div                                 500000 iterations          946234 ns total         1.9 ns/op  checksum=""
+interval::add                              200000 iterations         1008332 ns total         5.0 ns/op  checksum=""
+interval::mul                              200000 iterations         1572796 ns total         7.9 ns/op  checksum=""
+interval::div                              200000 iterations         2805762 ns total        14.0 ns/op  checksum=""
+dmatrix8x8::mul                               500 iterations        25543565 ns total     51087.1 ns/op  checksum=""
+bigint::add                                 50000 iterations         6227766 ns total       124.6 ns/op  checksum=0
+bigint::mul                                  5000 iterations         1296576 ns total       259.3 ns/op  checksum=0
+bigint::div                                   500 iterations         3333257 ns total      6666.5 ns/op  checksum=0
+bigrational::add                             2000 iterations        33752067 ns total     16876.0 ns/op  checksum=0
+bigrational::mul                             2000 iterations        31136123 ns total     15568.1 ns/op  checksum=0
+dmatrix8x8_sparse::mul_dense                 2000 iterations       113773960 ns total     56887.0 ns/op  checksum=0
+dmatrix8x8_sparse::mul_skipzero              2000 iterations        30964550 ns total     15482.3 ns/op  checksum=0
+     Running benches/comparison.rs (target/release/build/tusi/8e24855c89d2a14d/out/comparison-8e24855c89d2a14d)
+tusi v0.4.0 external comparison benchmark
+profile: release
+
+rational::add_tusi                         200000 iterations        21981738 ns total       109.9 ns/op  checksum=0
+rational::add_num_rational                 200000 iterations        31644021 ns total       158.2 ns/op  checksum=0
+rational::mul_tusi                         200000 iterations        17640601 ns total        88.2 ns/op  checksum=0
+rational::mul_num_rational                 200000 iterations        30081293 ns total       150.4 ns/op  checksum=0
+rational::div_tusi                         200000 iterations        15756216 ns total        78.8 ns/op  checksum=0
+rational::div_num_rational                 200000 iterations        25438147 ns total       127.2 ns/op  checksum=0
+matrix4x4::mul_tusi                          5000 iterations        32697688 ns total      6539.5 ns/op  checksum=0
+matrix4x4::mul_nalgebra                      5000 iterations        78404212 ns total     15680.8 ns/op  checksum=0
+matrix8x8::mul_tusi                           500 iterations        28639305 ns total     57278.6 ns/op  checksum=0
+matrix8x8::mul_nalgebra                       500 iterations        77176606 ns total    154353.2 ns/op  checksum=0
+     Running benches/symbolic.rs (target/release/build/tusi/253b04aba3256ec4/out/symbolic-253b04aba3256ec4)
+tusi v0.4.0 symbolic benchmark
+profile: release
+
+symbolic::parse                             20000 iterations       405696594 ns total     20284.8 ns/op  checksum=0
+symbolic::print                             20000 iterations        22203729 ns total      1110.2 ns/op  checksum=0
+symbolic::simplify                          10000 iterations       225247500 ns total     22524.8 ns/op  checksum=0
+symbolic::eval_exact                        20000 iterations       255374763 ns total     12768.7 ns/op  checksum=0
+symbolic::differentiate                      5000 iterations       511303766 ns total    102260.8 ns/op  checksum=0
+symbolic::integrate                          5000 iterations       263532184 ns total     52706.4 ns/op  checksum=0
+symbolic::expand                             2000 iterations      2626389727 ns total   1313194.9 ns/op  checksum=0
+symbolic::poly_mul                           2000 iterations      1219089536 ns total    609544.8 ns/op  checksum=0
+symbolic::poly_gcd                           2000 iterations        39042046 ns total     19521.0 ns/op  checksum=0
+symbolic::solve_quadratic                    5000 iterations       418640592 ns total     83728.1 ns/op  checksum=0

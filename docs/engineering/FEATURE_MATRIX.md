@@ -1,0 +1,79 @@
+# Feature implementation matrix
+
+- Status: audit baseline at hesabgar v0.0.1 / Tusi 0.4.0
+- Date: 2026-12-30
+
+Legend:
+
+- **Missing**: no implementation.
+- **Partial**: some implementation exists, with documented gaps.
+- **Implemented**: implementation exists and is tested for its documented
+  scope; not a claim of universal correctness.
+- **Verified**: supported by tests under stated preconditions.
+- **Benchmarked**: included in a benchmark suite.
+- **Documented**: behavior and limits are documented.
+
+A capability is not marked complete merely because a function exists.
+
+## Mandatory capabilities M01–M18
+
+| ID | Capability | Implementation | Tests | Verified | Benchmarked | Documented | Overall |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| M01 | Number systems and numeric types | Partial: BigInt, Rational, BigRational, Float, Interval, ErrorBound, Complex<Rational>; exact decimal input via parser; no separate natural/whole types; no complex symbolic; irrationals only as symbolic expressions/`sqrt` | Yes (`number`, `bignum`, `numeric`, `properties`) | Exact arithmetic and interval enclosure properties tested | Rational/BigInt/BigRational/Float/Interval benchmarked | Yes (`MATHEMATICAL_SEMANTICS.md`) | Partial |
+| M02 | Four fundamental arithmetic operations | Implemented for integer/rational/approx/symbolic; division by zero checked; decimal input exact; symbolic formal cancellation documented | Yes | Checked rational/complex/bigint/bigrational properties | Yes | Yes | Implemented within documented domain |
+| M03 | Radicals and nth roots | Partial: `sqrt` only; exact perfect-square sqrt; symbolic sqrt; no nth-root function or `Root { index, radicand }`; no odd/even root domain handling; no radical simplification; rational powers not evaluated | Only sqrt cases | Perfect-square sqrt and sqrt(x^2) assumptions tested | No dedicated benchmark | Yes, with limitations | Partial |
+| M04 | Exponents and powers | Partial: integer power folding up to 64, exact eval up to 4096, 0^0 convention, negative exponents; rational exponents symbolic but not evaluable; **known defect** `(x^2)^(1/2) -> x` | Power/precedence tests; no regression test for defect | Basic integer power laws tested; defect confirmed | Yes via parse/simplify/expand | Yes, defect recorded | Partial with correctness defect |
+| M05 | Absolute value | Partial: numeric exact/approx, symbolic abs, negative argument stripping, idempotence, symbol sign assumptions; no product/sum sign reasoning | Yes (symbolic assumptions) | Assumption cases tested | No dedicated benchmark | Yes | Partial |
+| M06 | Positive and negative values | Implemented: unary +/-, negative representation, precedence; parser depth asymmetry for unary `+` noted | Precedence and sign tests | Yes | Yes via expressions | Yes | Implemented |
+| M07 | Variables and assignments | Partial: Symbol type and eval `Assignment`; no declaration vs assignment statements, scope, or conflicting-definition handling | Evaluation assignment tests | Basic assignment/eval tested | Yes via eval benchmark | Yes, limitations stated | Partial |
+| M08 | Known and unknown variables | Partial: symbol assumptions; solve takes target variable; unassigned symbols fail eval with Domain; no declaration API or domain-constrained solving | Assumption and solve tests | Assumption-guarded simplification tested | No dedicated benchmark | Yes | Partial |
+| M09 | Expressions and mathematical problems | Partial: canonical `Expr`, `Equation`, `SolutionSet`, `AllReals`/`AllRealsExcept`; parser cannot read `=`; no structured `Problem`; no multi-object/constraint/objective model | Parser/solver tests | Equation solving tested for supported cases | Solve benchmarked (quadratic) | Yes | Partial |
+| M10 | Algebraic expressions and identities | Partial: like-term collection, canonical folding, distributive expansion via `expand`, substitution, basic simplify; no reusable identity rules or identity recognition API | Expansion, ring laws, derivative properties | Polynomial ring laws tested | Expand/poly benchmarked | Yes | Partial |
+| M11 | Multiple algebraic identities | Missing as identity rules; expansion can compute products/powers as polynomials, but no named rule recognition/application for square/cube identities or sum/difference of cubes | Only generic expansion tests | Not applicable to identity rules | No | Documented missing | Missing |
+| M12 | Factorization | Partial: univariate rational linear factors and x-powers, monic output, no content/leading coefficient returned, no multivariate, no API-level expansion verification | Monic factor tests | Test verifies product for monic examples only | Not benchmarked | Yes, limitations stated | Partial |
+| M13 | Root finding | Partial: rational roots, quadratic exact rational/sqrt roots, higher degree via rational-root reduction; real roots only; repeated roots deduplicated (multiplicity not reported); verification limited to denominator filtering | Solver and rational-root tests | Supported cases tested | Quadratic solve benchmarked | Yes | Partial |
+| M14 | Sets | Missing entirely | None | None | None | Documented missing | Missing |
+| M15 | Set difference | Missing entirely | None | None | None | Documented missing | Missing |
+| M16 | Intersection and union | Missing entirely | None | None | None | Documented missing | Missing |
+| M17 | Subset relationships | Missing entirely | None | None | None | Documented missing | Missing |
+| M18 | Membership | Missing entirely | None | None | None | Documented missing | Missing |
+
+## Cross-cutting requirements
+
+| Area | State | Evidence |
+| --- | --- | --- |
+| Exact vs approximate separation | Implemented | `ExactScalar`/`ApproximateScalar`, `Float` not `Field`, `Value` exact/approximate; tests |
+| Internal precision vs display precision | Missing | No display formatter, decimal place config, or rounding modes |
+| Numeric display defaults (6 places, HalfEven, trim zeros) | Missing | Not implemented |
+| Input normalization / Unicode / Persian-Arabic digits | Missing | ASCII tokenizer only; probe `123۴` fails |
+| Implicit multiplication | Missing | Probe `2x`, `2(x+1)` fail |
+| Equation syntax in parser | Missing | Probe `x = 5` fails |
+| Set syntax in parser | Missing | Probe `{1,2}` fails |
+| Operator precedence | Implemented | `tests/symbolic.rs` precedence tests |
+| Function argument validation | Partial | Built-in arity enforced at parse; user functions accept any >=1 argument |
+| Semantic/domain validation stage | Partial | Domain checks during parse/eval/simplify; no separate validator or suggestions |
+| Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes; tests |
+| Structured diagnostics | Partial | `ParseError` syntax/limit with byte position; no code taxonomy, end span, or suggestions |
+| Step-by-step solving API | Missing | See `STEP_API.md` |
+| AST node IDs / changed regions | Missing | Required for step API |
+| Equation solution verification against original | Partial | Denominator root filtering only; no general substitution verification or trace |
+| Finite set operations | Missing | No set module |
+| Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests |
+| Step/result serialization | Missing | Not defined yet |
+| Workspace document serialization | Missing | No desktop workspace |
+| Desktop application | Missing | No UI code or framework choice yet |
+| Cross-platform core | Implemented | Pure Rust std, no OS/UI deps, no unsafe; only Linux x86_64 run locally |
+| Fuzz testing | Missing | No fuzz targets |
+| Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
+| Golden transformation tests | Missing | No step API |
+| Benchmarks | Partial | 3 custom benchmark binaries; archived v0.4.0 data + local v0.0.1 baseline; no factor/set/step/serialization benchmarks |
+| CI | Configuration complete in v0.0.1 | Workflows at root for main/v0.* and MSRV 1.85; not executed by Actions in this session |
+| Security | Good baseline | No unsafe, no unresolved TODO markers, no runtime deps; RustSec `cargo audit` not run locally |
+
+## Summary
+
+Tusi 0.4.0 is a solid exact-arithmetic and basic symbolic foundation. The
+project is not yet a complete mathematical assistant: sets, step traces,
+equation/set input syntax, variable declarations, display precision, and
+the desktop workspace are missing. The exponent simplification defect must
+be fixed before the algebra layer is extended.

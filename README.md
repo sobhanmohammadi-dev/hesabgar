@@ -1,0 +1,108 @@
+# hesabgar
+
+hesabgar is an interactive mathematical assistant. Its mathematical core is
+the [Tusi](crates/tusi/README.md) library, a pure-Rust library for exact
+and approximate arithmetic and symbolic computation.
+
+## Current status
+
+- Project milestone: **v0.0.1** — repository audit and Tusi packaging.
+- Mathematical crate: **tusi 0.4.0**.
+- No desktop application exists yet. The workspace contains the
+  mathematical library, its tests/benchmarks, and the engineering
+  documentation that defines the next milestones.
+- The project stays in the `0.x.y` series. Versions at or above `1.0.0` are
+  not allowed by the version policy.
+- Tusi is not published to crates.io. Do not add a registry dependency for
+  it yet.
+
+## Workspace layout
+
+```text
+.
+├── Cargo.toml                 virtual workspace
+├── Cargo.lock                 workspace lockfile
+├── .github/                   CI, security, issue and PR templates
+├── docs/engineering/          audit, architecture, semantics, grammar,
+│                              step API, testing, benchmarks, roadmap,
+│                              feature matrix, benchmark raw data
+└── crates/tusi/               mathematical library (version 0.4.0)
+    ├── src/
+    ├── tests/
+    ├── benches/
+    ├── examples/
+    ├── docs/                  Tusi design docs, ADRs, release notes
+    └── archives/              earlier benchmark and release archives
+```
+
+## Build and check
+
+Rust 1.85 or newer is required (edition 2024). From the repository root:
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace
+cargo build --workspace --examples --benches
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+bash crates/tusi/scripts/check-version.sh
+```
+
+Tusi has no runtime dependencies. Its dev-dependencies are pinned test and
+benchmark tools (`proptest`, `num-rational`, `nalgebra`).
+
+## Current mathematical scope
+
+Implemented and tested:
+
+- exact `BigInt`, `Rational`, `BigRational`, numeric `Complex<Rational>`;
+- checked finite `Float`, outward-rounded `Interval`, `PrecisionPolicy`,
+  `ErrorBound`;
+- static and dynamic vectors and matrices, CPU backend trait layer;
+- canonical symbolic expressions, bounded parser, assumptions, exact and
+  approximate evaluation, guarded simplification, sparse polynomial
+  algebra, univariate GCD/rational roots/partial factorization,
+  differentiation, basic integration, finite/infinite rational limits,
+  polynomial/rational equations over the reals, and exact linear systems.
+
+Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
+
+- sets (membership, union, intersection, difference, subsets);
+- implicit multiplication, equation/set syntax in the parser, Unicode and
+  Persian/Arabic digit input;
+- variable declarations/scope, general nth roots, rational-exponent
+  evaluation, display precision and rounding modes;
+- step-by-step transformation API with AST node IDs;
+- application services and desktop workspace.
+
+One correctness defect is known and scheduled for v0.0.2:
+`Context::simplify` turns `(x^2)^(1/2)` into `x` without a sign condition.
+See [REPOSITORY_AUDIT.md](docs/engineering/REPOSITORY_AUDIT.md).
+
+## Documentation
+
+- [Repository audit](docs/engineering/REPOSITORY_AUDIT.md)
+- [Architecture](docs/engineering/ARCHITECTURE.md)
+- [Mathematical semantics](docs/engineering/MATHEMATICAL_SEMANTICS.md)
+- [Input grammar](docs/engineering/INPUT_GRAMMAR.md)
+- [Step API specification](docs/engineering/STEP_API.md)
+- [Testing](docs/engineering/TESTING.md)
+- [Benchmarks](docs/engineering/BENCHMARKS.md)
+- [Roadmap](docs/engineering/ROADMAP.md)
+- [Feature matrix](docs/engineering/FEATURE_MATRIX.md)
+- [Changelog](CHANGELOG.md)
+- [Tusi README](crates/tusi/README.md)
+
+## Versioning and branches
+
+Pre-1.0 development follows `v0.0.x` for fixes and small packaging changes
+and `v0.x.0` for milestones. Create the next version branch only after the
+previous milestone passes its completion gate. Do not create a `1.0.0`
+branch or tag.
+
+## License
+
+The repository root is licensed under Apache-2.0 (see `LICENSE`). The Tusi
+crate is dual licensed `MIT OR Apache-2.0` (see
+`crates/tusi/LICENSE-MIT` and `crates/tusi/LICENSE-APACHE`). License
+consistency is recorded as technical debt in the audit.

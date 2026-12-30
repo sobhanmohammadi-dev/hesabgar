@@ -1,0 +1,134 @@
+# Testing strategy and current results
+
+- Status: local verification on hesabgar v0.0.1 / Tusi 0.4.0
+- Date: 2026-12-30
+- Environment: Linux 4.19.0-gvisor x86_64, 2 vCPU, 4 GiB RAM,
+  rustc 1.101.0, cargo 1.101.0
+
+## 1. Quality workflow
+
+From the repository root:
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace
+cargo build --workspace --examples --benches
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
+bash crates/tusi/scripts/check-version.sh
+cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify
+```
+
+`cargo test --workspace` does not execute the `harness = false` benchmarks.
+Use `cargo bench --workspace` only for performance work; do not use
+`cargo test --all-targets` for timing because it runs benchmark binaries in
+debug mode.
+
+CI workflows at `.github/workflows/ci.yml` and `security.yml` run the
+format, clippy, test, example/benchmark build, documentation, package check,
+version check, and security scans on `main` and `v0.*`. They also target
+MSRV 1.85 and stable. The workflows were **not executed by GitHub Actions
+in this session**; the commands were executed locally.
+
+## 2. Results in this session
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Format | `cargo fmt --all --check` | pass |
+| Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
+| Tests | `cargo test --workspace --locked` | pass: 96 integration + 125 doc tests, 0 failed |
+| Examples | `cargo build --workspace --examples --benches` | pass |
+| Example runs | all 5 examples | pass |
+| Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
+| Version policy | `bash crates/tusi/scripts/check-version.sh` | pass: tusi 0.4.0 < 1.0.0 |
+| Package | `cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify --list` | pass |
+| Benchmarks | `cargo bench --workspace` | pass, release output archived |
+
+The initial baseline run before packaging fixes was executed inside
+`crates/tusi` because the root manifest was misnamed; after fixes the same
+checks passed from the workspace root.
+
+## 3. Current test inventory
+
+Integration tests (`crates/tusi/tests/`):
+
+| File | Count | Covers |
+| --- | ---: | --- |
+| `about_tusi.rs` | 4 | biography content and stability |
+| `backend.rs` | 4 | CPU backend operations and mismatch errors |
+| `bignum.rs` | 16 | BigInt/BigRational arithmetic, parsing, limits |
+| `dynamic_linear.rs` | 6 | DVector/DMatrix operations and shape errors |
+| `foundation.rs` | 6 | trait laws and error messages |
+| `linear.rs` | 10 | static vector/matrix operations |
+| `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
+| `numeric.rs` | 13 | float, interval, precision, error bounds |
+| `properties.rs` | 12 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative) |
+| `symbolic.rs` | 13 | parser, canonicalization, assumptions, eval, polynomial, calculus, limits, solving, linear systems |
+
+Other:
+
+- 125 doctests on public items, including all major types and APIs.
+- 0 unit tests in `src/` (all testing is integration or documentation
+  based).
+- 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
+  `stage4`.
+- No fuzz targets, no differential test harness, no golden step tests, no
+  desktop tests.
+
+## 4. Coverage against verification methods
+
+| Method | Current state |
+| --- | --- |
+| Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows in `tests/symbolic.rs` |
+| Property-based testing | 12 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative; no symbolic parser or solver properties yet |
+| Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
+| Golden tests | None for transformation steps (step API does not exist yet) |
+| Regression testing | Present for fixed bugs in earlier Tusi releases; no regression test yet for the `(x^2)^(1/2) -> x` defect found by this audit |
+| Fuzz testing | Not implemented |
+
+## 5. Properties currently checked
+
+The property suite verifies, among others:
+
+- rational addition/multiplication commutativity and associativity,
+  distributivity, and `a / b * b = a` for nonzero `b`;
+- interval add/mul/div/sub enclosure of corner values and midpoints;
+- dynamic matrix identity, associativity, transpose involution;
+- dynamic vector dot commutativity and add/sub inverse;
+- BigInt ring laws and Euclidean division identity with remainder
+  magnitude;
+- BigRational field laws;
+- error-bound containment;
+- polynomial ring laws and `a * 1 = a`;
+- derivative linearity and product rule;
+- symbolic simplification idempotence.
+
+Properties are only applied under stated preconditions (for example nonzero
+denominator). Further properties for sets, parser grammar, solving
+correctness, and factorization equivalence remain to be added when those
+features are implemented.
+
+## 6. Known untested or unverified areas
+
+- The exponent-law simplification defect `(x^2)^(1/2) -> x` is confirmed by
+  direct probe and is not covered by a test (the fix will add a regression
+  test in v0.0.2).
+- Factorization with non-unit leading coefficient is not tested for content
+  preservation; the API only promises monic factors.
+- Repeated-root multiplicity in solving.
+- Approximate symbolic error-bound soundness across compositions.
+- Parser handling of Unicode/Persian digits, implicit multiplication,
+  equations, and sets (features absent).
+- Sets (M14–M18) and step API: no tests because no implementation.
+- Cross-platform/CI execution: only local `x86_64-unknown-linux-gnu` with
+  Rust 1.101.0 was run; MSRV 1.85 and other operating systems were not run
+  in this session. GitHub Actions workflows were not executed.
+- `cargo audit` was not available; no RustSec advisory scan was executed
+  locally.
+
+## 7. Test-reporting rule
+
+Report what actually ran. Do not describe a check as passed unless it ran
+and returned success. Do not weaken assertions to make a failing check
+pass; fix the cause and add a regression test where appropriate.
