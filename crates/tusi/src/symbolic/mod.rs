@@ -51,6 +51,7 @@ mod calculus;
 mod diagnostics;
 mod eval;
 mod expr;
+mod identities;
 mod node_id;
 mod parse;
 mod poly;
@@ -68,9 +69,10 @@ pub use calculus::{LimitPoint, LimitResult};
 pub use diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity, Span};
 pub use eval::{Assignment, Value};
 pub use expr::{Expr, Function, Symbol, SymbolAssumptions};
+pub use identities::{IdentityDirection, IdentityId, IdentityMatch, IdentityRule};
 pub use node_id::{NodeId, NodeIdMap};
 pub use parse::{ParseError, Relation, RelationOperator};
-pub use poly::Polynomial;
+pub use poly::{Factorization, Polynomial};
 pub use scope::{Scope, VariableDeclaration};
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
 
@@ -364,6 +366,49 @@ impl Context {
             },
         )?;
         Ok(poly.to_expr())
+    }
+
+    /// Factors an expression as a polynomial.
+    ///
+    /// Extracts the leading-coefficient content and monic rational linear
+    /// factors. A remaining factor of degree two or more stays as one factor;
+    /// multivariate or unsupported cases return [`MathError::Unsupported`].
+    /// The result is a canonical expression whose expansion equals the input
+    /// polynomial.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MathError::Unsupported`] for non-polynomial or multivariate
+    /// inputs, root-search bounds, or failed verification.
+    pub fn factor(&self, expr: &Expr) -> Result<Expr, MathError> {
+        let poly = Polynomial::from_expr_bounded(expr, self.limits.max_expansion_terms).map_err(
+            |err| match err {
+                MathError::Unsupported { .. } => MathError::Unsupported {
+                    operation: "Context::factor",
+                },
+                other => other,
+            },
+        )?;
+        let factorization = poly.factor_with_content().map_err(|err| match err {
+            MathError::Unsupported { .. } => MathError::Unsupported {
+                operation: "Context::factor",
+            },
+            other => other,
+        })?;
+        Ok(factorization.to_expr())
+    }
+
+    /// Tries every supported algebraic identity in both directions on the
+    /// whole expression and returns all matches.
+    pub fn recognize_identities(&self, expr: &Expr) -> Vec<IdentityMatch> {
+        identities::recognize_all(expr)
+    }
+
+    /// Applies an identity rule to the whole expression.
+    ///
+    /// Returns `None` when the expression does not match the rule.
+    pub fn apply_identity(&self, expr: &Expr, rule: IdentityRule) -> Option<Expr> {
+        rule.apply(expr)
     }
 
     /// Replaces a symbol by another expression.

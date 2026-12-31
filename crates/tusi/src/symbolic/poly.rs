@@ -750,37 +750,52 @@ impl Polynomial {
         Ok(Self::from_dense(var, quotient))
     }
 
-    /// Extracts rational linear factors from a univariate polynomial.
+    /// Extracts a content factor and rational linear factors from a polynomial.
     ///
-    /// The product of the returned monic factors equals the monic form of
-    /// `self`. Every rational root and factor `x` is extracted. A remaining
-    /// factor of degree two or more is returned as one factor; irreducible
+    /// `content` is the leading coefficient of the polynomial. All returned
+    /// factors are monic and are repeated for multiplicity. The product
+    /// `content * product(factors)` equals `self`; the method checks this by
+    /// polynomial multiplication before returning. A remaining factor of
+    /// degree two or more is returned as one factor; irreducible
     /// factorization beyond rational linear factors is not implemented.
     ///
     /// # Errors
     ///
     /// Returns [`MathError::Domain`] for the zero polynomial and
-    /// [`MathError::Unsupported`] for multivariate inputs or coefficient
-    /// magnitudes above the root-search bounds.
-    pub fn factor(&self) -> Result<Vec<Self>, MathError> {
+    /// [`MathError::Unsupported`] for multivariate inputs, coefficient
+    /// magnitudes above the root-search bounds, or a failed internal
+    /// verification.
+    pub fn factor_with_content(&self) -> Result<Factorization, MathError> {
+        let factorization = self.factor_internal("Polynomial::factor_with_content")?;
+        if factorization.product() != *self {
+            return Err(MathError::Unsupported {
+                operation: "Polynomial::factor_with_content",
+            });
+        }
+        Ok(factorization)
+    }
+
+    fn factor_internal(&self, operation: &'static str) -> Result<Factorization, MathError> {
         if self.is_zero() {
             return Err(MathError::Domain {
-                operation: "Polynomial::factor",
+                operation,
                 detail: "zero polynomial has no factorization",
             });
         }
-        let (var, mut coeffs) = self.to_dense_univariate("Polynomial::factor")?;
+        let (var, mut coeffs) = self.to_dense_univariate(operation)?;
         if coeffs.len() <= 1 {
-            return Ok(vec![Self::constant(BigRational::ONE)]);
-        }
-        if coeffs.len() - 1 > 1000 {
-            return Err(MathError::Unsupported {
-                operation: "Polynomial::factor",
+            let content = coeffs.first().cloned().unwrap_or(BigRational::ONE);
+            return Ok(Factorization {
+                content,
+                factors: Vec::new(),
             });
         }
-        let leading = coeffs.last().cloned().unwrap_or(BigRational::ONE);
+        if coeffs.len() - 1 > 1000 {
+            return Err(MathError::Unsupported { operation });
+        }
+        let content = coeffs.last().cloned().unwrap_or(BigRational::ONE);
         for coeff in &mut coeffs {
-            *coeff = coeff.clone() / leading.clone();
+            *coeff = coeff.clone() / content.clone();
         }
         let mut factors = Vec::new();
         let x_factor = Self::from_dense(var.clone(), vec![BigRational::ZERO, BigRational::ONE]);
@@ -809,6 +824,93 @@ impl Polynomial {
         if factors.is_empty() {
             factors.push(Self::constant(BigRational::ONE));
         }
-        Ok(factors)
+        Ok(Factorization { content, factors })
+    }
+
+    /// Extracts rational linear factors from a univariate polynomial.
+    ///
+    /// The product of the returned monic factors equals the monic form of
+    /// `self`. Every rational root and factor `x` is extracted. A remaining
+    /// factor of degree two or more is returned as one factor; irreducible
+    /// factorization beyond rational linear factors is not implemented.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MathError::Domain`] for the zero polynomial and
+    /// [`MathError::Unsupported`] for multivariate inputs or coefficient
+    /// magnitudes above the root-search bounds.
+    pub fn factor(&self) -> Result<Vec<Self>, MathError> {
+        let factorization = self.factor_internal("Polynomial::factor")?;
+        if factorization.factors.is_empty() {
+            Ok(vec![Self::constant(BigRational::ONE)])
+        } else {
+            Ok(factorization.factors)
+        }
+    }
+}
+
+/// A checked polynomial factorization with an explicit content factor.
+///
+/// The content is the leading coefficient of the original polynomial. Each
+/// factor is monic and repeated factors appear once per multiplicity. For a
+/// nonzero constant polynomial the content is that constant and the factor
+/// list is empty.
+///
+/// # Examples
+///
+/// ```
+/// use tusi::symbolic::{Context, Polynomial};
+/// use tusi::BigRational;
+///
+/// let ctx = Context::new();
+/// let poly = Polynomial::from_expr(&ctx.parse("2*x^2 - 2").unwrap()).unwrap();
+/// let factorization = poly.factor_with_content().unwrap();
+/// assert_eq!(factorization.content(), &BigRational::from_integer(2));
+/// assert_eq!(factorization.factors().len(), 2);
+/// assert!(factorization.verify(&poly));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Factorization {
+    content: BigRational,
+    factors: Vec<Polynomial>,
+}
+
+impl Factorization {
+    /// Returns the content factor.
+    pub fn content(&self) -> &BigRational {
+        &self.content
+    }
+
+    /// Returns the monic factors, repeated for multiplicity.
+    pub fn factors(&self) -> &[Polynomial] {
+        &self.factors
+    }
+
+    /// Reconstructs the product of the content and all factors.
+    pub fn product(&self) -> Polynomial {
+        let mut product = Polynomial::constant(self.content.clone());
+        for factor in &self.factors {
+            product = product * factor.clone();
+        }
+        product
+    }
+
+    /// Returns `true` when the product of the parts equals `original`.
+    pub fn verify(&self, original: &Polynomial) -> bool {
+        self.product() == *original
+    }
+
+    /// Converts the factorization to a canonical factored expression.
+    ///
+    /// The content is omitted when it is `1` and at least one factor exists.
+    pub fn to_expr(&self) -> Expr {
+        let mut factors = Vec::new();
+        if self.content != BigRational::ONE || self.factors.is_empty() {
+            factors.push(Expr::from_big_rational(self.content.clone()));
+        }
+        for factor in &self.factors {
+            factors.push(factor.to_expr());
+        }
+        make_mul(factors)
     }
 }

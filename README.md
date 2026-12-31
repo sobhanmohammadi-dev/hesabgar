@@ -78,7 +78,11 @@ Implemented and tested:
   `Context::validate*` returning structured `Diagnostic` codes, severity,
   optional spans, and suggestions; parser property tests;
 - state-local AST node identity through `Expr::node_ids()`, `NodeId`, and
-  `NodeIdMap`, with deterministic pre-order IDs and child-path lookup.
+  `NodeIdMap`, with deterministic pre-order IDs and child-path lookup;
+- reusable algebraic identity rules for square/cube sums and differences,
+  difference of squares, and sum/difference of cubes in expand and factor
+  directions; checked polynomial factorization with leading-coefficient
+  content and `Context::factor`.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -90,8 +94,9 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 - cross-step node identity and changed regions for the step API;
 - execution of the `cargo-fuzz` parser targets (targets exist under `fuzz/`
   but were not run in this offline session);
-- partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
-  symbolic radical simplification beyond guarded power rules;
+- automatic recursive identity application and partial radical extraction
+  (for example `sqrt(8) -> 2*sqrt(2)`), plus factorization beyond rational
+  linear factors or multivariate inputs;
 - step-by-step transformation API with AST node IDs;
 - application services and desktop workspace.
 

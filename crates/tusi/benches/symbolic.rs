@@ -8,7 +8,9 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use tusi::symbolic::{Assignment, Context, Equation, Polynomial, Symbol};
+use tusi::symbolic::{
+    Assignment, Context, Equation, IdentityDirection, IdentityId, Polynomial, Symbol,
+};
 use tusi::{BigInt, BigRational, DisplayPolicy, RoundingMode};
 
 fn report(name: &str, iterations: u64, start: Instant, checksum: impl std::fmt::Debug) {
@@ -79,6 +81,23 @@ fn main() {
         }
         black_box(acc);
         report("symbolic::simplify", iterations, start, acc);
+    }
+
+    // Identity rule recognition and application.
+    {
+        let iterations = 10_000;
+        let rule = IdentityId::CubeOfSum.rule(IdentityDirection::Expand);
+        let expr = ctx.parse("(x + 1)^3").expect("valid input");
+        let start = Instant::now();
+        let mut acc = 0_usize;
+        for _ in 0..iterations {
+            let applied = black_box(rule)
+                .apply(black_box(&expr))
+                .expect("identity match");
+            acc ^= applied.node_count();
+        }
+        black_box(acc);
+        report("symbolic::identity_apply", iterations, start, acc);
     }
 
     // Exact evaluation at a rational point.
@@ -235,6 +254,21 @@ fn main() {
         }
         black_box(acc);
         report("symbolic::poly_gcd", iterations, start, acc);
+    }
+
+    // Univariate polynomial factorization with content verification.
+    {
+        let iterations = 2_000;
+        let poly =
+            Polynomial::from_expr(&ctx.parse("6*x^4 - 6").expect("valid input")).expect("poly");
+        let start = Instant::now();
+        let mut acc = 0_usize;
+        for _ in 0..iterations {
+            let factorization = black_box(&poly).factor_with_content().expect("factorable");
+            acc ^= factorization.factors().len();
+        }
+        black_box(acc);
+        report("symbolic::poly_factor", iterations, start, acc);
     }
 
     // Quadratic equation solving.

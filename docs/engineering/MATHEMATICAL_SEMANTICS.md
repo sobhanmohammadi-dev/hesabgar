@@ -1,6 +1,6 @@
 # Mathematical semantics
 
-- Status: actual behavior in Tusi 0.4.0 at hesabgar v0.1.0 branch
+- Status: actual behavior in Tusi 0.4.0 at hesabgar v0.2.0 branch
 - Date: 2026-12-30
 
 This document describes what the current engine does. Capabilities listed as
@@ -157,6 +157,19 @@ Implemented:
   now stays unchanged for an unknown or merely real `x`; it becomes `x`
   only when `x` is known positive. `sqrt(x^2)` still uses the separate
   assumption-aware rule. Regression tests are in `tests/symbolic.rs`.
+- **Identity rules (v0.2.0 slice):** `IdentityId` names seven polynomial
+  identities: square of sum, square of difference, difference of squares,
+  cube of sum, cube of difference, sum of cubes, and difference of cubes.
+  `IdentityRule` pairs an identity with `IdentityDirection::Expand` or
+  `IdentityDirection::Factor`. `IdentityRule::recognize` returns an
+  `IdentityMatch` with `input` and `replacement`; `apply` returns the
+  replacement. `Context::recognize_identities` tries every rule in both
+  directions on the whole expression, and `Context::apply_identity` applies
+  one rule. Matching is exact on canonical expressions; rules do not search
+  subexpressions. The identities hold for all commuting values, so no
+  symbol assumptions are needed. Common coefficients that are exact squares
+  or cubes are recognized, for example `4*x^2 - 9` and `8*x^3 + 27`.
+  `Context::simplify` does not automatically apply these identity rules.
 - `Polynomial::from_expr` and equation solving reject `root` expressions
   with `MathError::Unsupported`; differentiation and basic integration
   support `root` via the power rule.
@@ -277,8 +290,20 @@ Implemented:
   form, not necessarily the original polynomial; the leading coefficient
   (content) is not returned. For example `factor(2*x^2 - 2)` returns
   `[x + 1, x - 1]`. Multivariate factorization returns
-  `MathError::Unsupported`. The method does not verify its result by
-  expansion; tests verify it for monic examples.
+  `MathError::Unsupported`.
+- `Polynomial::factor_with_content` returns a `Factorization` with an
+  explicit content (the leading coefficient), monic factors repeated for
+  multiplicity, and an empty factor list for a nonzero constant. It checks
+  `content * product(factors) == self` by polynomial multiplication before
+  returning. `Factorization::product`, `verify`, and `to_expr` expose the
+  checked result. For example `2*x^2 - 2` has content `2` and two monic
+  linear factors; `6*x^2 + 12*x + 6` has content `6` and two `x + 1`
+  factors. `Context::factor` converts a polynomial expression to a
+  canonical factored expression and returns `MathError::Unsupported` for
+  non-polynomial or multivariate inputs. A remaining factor of degree two
+  or more stays as one factor; irreducible factorization beyond rational
+  linear factors is not implemented. The zero polynomial returns
+  `MathError::Domain`.
 
 ## 8. Evaluation
 
@@ -414,6 +439,8 @@ Implemented:
 | Unknown predicate in simplification | rule is not applied; expression remains unchanged |
 | Semantic validation findings | `Diagnostic` with `DiagnosticCode`, severity, message, optional `Span`, optional suggestion |
 | Scope conflict or invalid assignment | `Diagnostic` with code `DeclarationConflict` |
+| Unsupported identity match | `IdentityRule::recognize` returns `None` |
+| Unsupported factorization case | `MathError::Unsupported` for multivariate/non-polynomial inputs; `Domain` for zero polynomial |
 
 Error payloads contain static operation names and short static details;
 `ParseError` carries a byte position and a reason string. `Diagnostic`

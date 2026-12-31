@@ -1,7 +1,7 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.1.0 (in progress on branch `v0.1.0`; v0.0.2 is
+- Current milestone: v0.2.0 (in progress on branch `v0.2.0`; v0.1.0 is
   completed and pushed)
 - Current crate baseline: `tusi` 0.4.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
@@ -84,7 +84,7 @@ Exit criteria status:
 | Domain errors are handled | Even roots of negatives return `Domain`; non-perfect exact roots return `Unsupported`; display validation returns `Domain`; tests cover both |
 | Benchmarks cover fundamental operations | `cargo bench --workspace` passes; new nth-root, rational-power, and display-format cases archived |
 
-## v0.1.0 — Expression language and symbolic AST (in progress)
+## v0.1.0 — Expression language and symbolic AST (completed and pushed)
 
 Status: branch `v0.1.0` started from pushed `v0.0.2`. Landed parser slice
 (pushed as `cd06eb3`):
@@ -124,7 +124,7 @@ Landed semantic slice (pushed as `030ed2f`):
   multiplication, Persian-digit normalization, and relation round-trip.
 - Tests in `tests/validation.rs` and expanded `tests/properties.rs`.
 
-Landed identity and fuzz slice (local branch, pending push):
+Landed identity and fuzz slice (pushed as `50ee36a`):
 
 - AST node identity overlay: `NodeId`, `NodeIdMap`, and
   `Expr::node_ids()` assign deterministic pre-order IDs starting at `1`
@@ -153,22 +153,54 @@ positive/negative tests; AST represents all declared expression features;
 validator returns structured diagnostics. All four exit criteria are met
 within the documented scope; the optional hardening items above remain.
 
-## v0.2.0 — Algebra and symbolic manipulation
+## v0.2.0 — Algebra and symbolic manipulation (in progress)
 
-- Safe expression simplification with documented domains.
-- Reusable identity rules and recognition/application for square of sum,
-  square of difference, difference of squares, cube of sum/difference, sum
-  and difference of cubes, and other supported identities.
-- Factorization: common-factor extraction with content, univariate
-  factorization with verification by expansion, honest `Unsupported` for
-  multivariate/unavailable cases.
-- Radical simplification; symbolic powers; transformation rules with
-  explicit preconditions.
-- Expansion/simplification/factorization benchmarks.
+Status: branch `v0.2.0` started from pushed `v0.1.0` (`50ee36a`). Landed
+identity and factorization slice:
 
-Exit criteria: supported algebraic transformations verified; expansion and
-factorization tests pass; domain restrictions respected; performance
-baselines recorded.
+- Identity rules: `IdentityId`, `IdentityDirection`, `IdentityRule`, and
+  `IdentityMatch`. Seven identities are supported in both expand and factor
+  directions: square of sum, square of difference, difference of squares,
+  cube of sum, cube of difference, sum of cubes, and difference of cubes.
+  `Context::recognize_identities` tries every rule on the whole expression;
+  `Context::apply_identity` applies one rule. Matching is exact on canonical
+  expressions and does not use assumptions because the polynomial identities
+  hold for all commuting values. Tests and an expansion-preservation
+  property cover the rules.
+- Factorization with content: `Factorization` carries the leading
+  coefficient as content and monic factors repeated for multiplicity;
+  `Polynomial::factor_with_content` checks its product by polynomial
+  multiplication before returning, and `Factorization` exposes `product`,
+  `verify`, and `to_expr`. `Context::factor` returns a canonical factored
+  expression. Existing `Polynomial::factor` behavior is preserved. Zero
+  polynomials return `Domain`; multivariate and non-polynomial inputs return
+  `Unsupported`.
+- Benchmarks: added `symbolic::identity_apply` and `symbolic::poly_factor`.
+  Local release run archived at
+  `docs/engineering/benchmarks/v0.2.0-local.txt`
+  (`23,796.7 ns/op` and `93,625.5 ns/op` in that single run).
+
+Remaining for v0.2.0:
+
+- Partial radical extraction such as `sqrt(8) -> 2*sqrt(2)` and broader
+  symbolic radical simplification.
+- Apply identity rules recursively or automatically inside larger
+  expressions; the current API matches only a whole expression.
+- Factorization beyond rational linear factors is still partial: a remaining
+  factor of degree two or more is returned as one factor, multivariate
+  factorization returns `Unsupported`, and content is the leading
+  coefficient rather than a general multivariate content factor.
+- Further guarded simplification and symbolic-power rules with explicit
+  preconditions as new use cases arise.
+
+Exit criteria status for the declared v0.2.0 slice:
+
+| Criterion | Evidence |
+| --- | --- |
+| Supported algebraic transformations verified | Seven identity rules tested in both directions; expansion-preservation property passes |
+| Expansion and factorization tests pass | `tests/algebra.rs`, existing `tests/symbolic.rs` polynomial tests, and factorization verification by product |
+| Domain restrictions respected | Identity rules carry no assumptions because they are polynomial identities; existing guarded simplification unchanged; factorization returns honest `Unsupported` |
+| Performance baselines recorded | `docs/engineering/benchmarks/v0.2.0-local.txt` includes simplify, expand, identity, and factorization cases |
 
 ## v0.3.0 — Equations and solving engine
 
@@ -255,7 +287,7 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-The `v0.1.0` scope is implemented on the branch, with optional hardening
-and fuzz execution still open. Push the identity/fuzz slice, then either
-finish the optional hardening or start `v0.2.0` (algebra and symbolic
-manipulation) after the milestone branch is accepted and pushed.
+Continue branch `v0.2.0` with partial radical extraction and recursive
+identity application, then finish the remaining factorization limits and
+document the completion gate. `v0.1.0` is complete on its pushed branch;
+its optional hardening and fuzz execution remain open.

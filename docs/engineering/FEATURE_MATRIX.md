@@ -1,6 +1,6 @@
 # Feature implementation matrix
 
-- Status: updated for hesabgar v0.1.0 branch / Tusi 0.4.0
+- Status: updated for hesabgar v0.2.0 branch / Tusi 0.4.0
 - Date: 2026-12-30
 
 Legend:
@@ -28,9 +28,9 @@ A capability is not marked complete merely because a function exists.
 | M07 | Variables and assignments | Partial: Symbol type, eval `Assignment`, and `Scope`/`VariableDeclaration` for declared assumptions, validated assignments, inferred value assumptions, compatible merging, and conflict diagnostics; no declaration/assignment statement syntax in input text | Evaluation and scope tests (`tests/validation.rs`, `tests/symbolic.rs`) | Assignment validation, conflict, and scope-to-assignment export tested | Yes via eval benchmark | Yes, limitations stated | Partial |
 | M08 | Known and unknown variables | Partial: symbol assumptions, `Scope` declarations, undefined-symbol diagnostics in scope validation; solve takes a target variable; unassigned symbols fail eval with Domain; no domain-constrained solving | Assumption, scope, and validation tests | Assumption-guarded simplification and scope validation tested | No dedicated benchmark | Yes | Partial |
 | M09 | Expressions and mathematical problems | Partial: canonical `Expr`, `Relation`/`RelationOperator`, `Equation`, `SolutionSet`, `AllReals`/`AllRealsExcept`; `Context::parse_relation` and `parse_equation` read single relations; `parse` stays expression-only; no structured `Problem`; no multi-object/constraint/objective model | Parser/relation/solver tests | Relation parsing and equation solving tested for supported cases | Solve benchmarked (quadratic) | Yes | Partial |
-| M10 | Algebraic expressions and identities | Partial: like-term collection, canonical folding, distributive expansion via `expand`, substitution, basic simplify; no reusable identity rules or identity recognition API | Expansion, ring laws, derivative properties | Polynomial ring laws tested | Expand/poly benchmarked | Yes | Partial |
-| M11 | Multiple algebraic identities | Missing as identity rules; expansion can compute products/powers as polynomials, but no named rule recognition/application for square/cube identities or sum/difference of cubes | Only generic expansion tests | Not applicable to identity rules | No | Documented missing | Missing |
-| M12 | Factorization | Partial: univariate rational linear factors and x-powers, monic output, no content/leading coefficient returned, no multivariate, no API-level expansion verification | Monic factor tests | Test verifies product for monic examples only | Not benchmarked | Yes, limitations stated | Partial |
+| M10 | Algebraic expressions and identities | Partial: like-term collection, canonical folding, distributive expansion via `expand`, substitution, basic simplify, whole-expression identity rules via `IdentityRule`, and `Context::factor`; no automatic recursive identity traversal | Expansion, ring laws, algebra, derivative properties | Polynomial ring laws and identity expansion preservation tested | Expand/poly/identity benchmarked | Yes | Partial |
+| M11 | Multiple algebraic identities | Partial: seven named identities (square/difference of squares, cube sum/difference, sum/difference of cubes) recognized/applied in both expand and factor directions on whole expressions; no custom rule builder or subexpression rewriting | `tests/algebra.rs` and identity property | All seven rules tested in both directions; replacement expansion property tested | `symbolic::identity_apply` | Yes | Partial |
+| M12 | Factorization | Partial: `Polynomial::factor_with_content` and `Factorization` return leading-coefficient content and monic rational linear/x factors, repeated for multiplicity, with product verification and `Context::factor`; a remaining factor of degree two or more stays whole, no multivariate content or factorization (returns `Unsupported`) | `tests/algebra.rs` and existing polynomial tests | Content, repeated factors, negative leading coefficient, constants, product verification, and Unsupported cases tested | `symbolic::poly_factor` | Yes, limitations stated | Partial |
 | M13 | Root finding | Partial: rational roots, quadratic exact rational/sqrt roots, higher degree via rational-root reduction; real roots only; repeated roots deduplicated (multiplicity not reported); verification limited to denominator filtering | Solver and rational-root tests | Supported cases tested | Quadratic solve benchmarked | Yes | Partial |
 | M14 | Sets | Missing entirely | None | None | None | Documented missing | Missing |
 | M15 | Set difference | Missing entirely | None | None | None | Documented missing | Missing |
@@ -66,20 +66,22 @@ A capability is not marked complete merely because a function exists.
 | Fuzz testing | Partial | `fuzz/` has `cargo-fuzz` targets for expression parsing, relation parsing, and deserialization; excluded from workspace and not executed yet because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 | Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
 | Golden transformation tests | Missing | No step API |
-| Benchmarks | Partial | 3 custom benchmark binaries; archived v0.4.0 data, local v0.0.1 baseline, and local v0.0.2 run; v0.0.2 adds nth-root, rational-power, and display-format cases; no factor/set/step/serialization benchmarks |
+| Benchmarks | Partial | 3 custom benchmark binaries; archived v0.4.0 data, local v0.0.1, v0.0.2, and v0.2.0 symbolic runs; v0.2.0 adds identity-apply and polynomial-factorization cases; no set/step/serialization benchmarks |
 | CI | Configuration complete in v0.0.1 | Workflows at root for main/v0.* and MSRV 1.85; not executed by Actions in this session |
 | Security | Good baseline | No unsafe, no unresolved TODO markers, no runtime deps; RustSec `cargo audit` not run locally |
 
 ## Summary
 
-Tusi 0.4.0 with the v0.0.2 changes has a solid exact-arithmetic and basic
-symbolic foundation. Real nth roots, rational-exponent evaluation, and
-display precision/rounding are implemented and tested. On branch `v0.1.0`,
-the parser adds Unicode/Persian-digit normalization, implicit
-multiplication, and relation/equation parsing; the semantic slice adds a
-scope API, standalone validation, structured diagnostics, and parser
-property tests. The project is not yet a complete mathematical assistant:
-sets, step traces with cross-step node identity, complete type/operand
-validation, unexecuted fuzz targets, input declaration/assignment syntax,
-partial radical extraction, and the desktop workspace are still missing. The v0.0.1
-exponent simplification defect is fixed and covered by regression tests.
+Tusi 0.4.0 with the v0.1.0 and v0.2.0 changes has a solid exact-arithmetic
+and refined symbolic foundation. Real nth roots, rational-exponent evaluation, display
+precision/rounding, the parser/normalization layer, scope/validation
+diagnostics, and state-local node identity are implemented and tested. On
+branch `v0.2.0`, seven reusable algebraic identity rules apply in both
+directions, and univariate factorization now returns checked content and
+monic factors with a factored-expression API and benchmark baseline. The
+project is not yet a complete mathematical assistant: sets, step traces
+with cross-step node identity, complete type/operand validation, unexecuted
+fuzz targets, input declaration/assignment syntax, partial radical
+extraction, recursive identity application, and the desktop workspace are
+still missing. The v0.0.1 exponent simplification defect is fixed and
+covered by regression tests.

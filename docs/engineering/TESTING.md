@@ -1,6 +1,6 @@
 # Testing strategy and current results
 
-- Status: local verification on hesabgar v0.1.0 branch / Tusi 0.4.0
+- Status: local verification on hesabgar v0.2.0 branch / Tusi 0.4.0
 - Date: 2026-12-30
 - Environment: Linux 4.19.0-gvisor x86_64, 2 vCPU, 4 GiB RAM,
   rustc 1.101.0, cargo 1.101.0
@@ -36,13 +36,13 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 117 integration + 141 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 122 integration + 144 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | not re-run in this slice; examples build | build pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
 | Version policy | `bash crates/tusi/scripts/check-version.sh` | pass: tusi 0.4.0 < 1.0.0 |
 | Package | `cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify --list` | pass |
-| Benchmarks | `cargo bench --workspace` | pass, release output archived at `docs/engineering/benchmarks/v0.0.2-local.txt` |
+| Benchmarks | `cargo bench --locked --bench symbolic` | pass, release output archived at `docs/engineering/benchmarks/v0.2.0-local.txt` |
 
 The initial baseline run before packaging fixes was executed inside
 `crates/tusi` because the root manifest was misnamed; after fixes the same
@@ -55,6 +55,7 @@ Integration tests (`crates/tusi/tests/`):
 | File | Count | Covers |
 | --- | ---: | --- |
 | `about_tusi.rs` | 4 | biography content and stability |
+| `algebra.rs` | 4 | identity metadata/application, seven identities in both directions, coefficient/sign/non-match cases, factorization with content and verification |
 | `backend.rs` | 4 | CPU backend operations and mismatch errors |
 | `bignum.rs` | 16 | BigInt/BigRational arithmetic, parsing, limits |
 | `display.rs` | 4 | display policy defaults, rounding modes, exact/approximate formatting |
@@ -64,15 +65,15 @@ Integration tests (`crates/tusi/tests/`):
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
-| `properties.rs` | 17 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety) |
+| `properties.rs` | 18 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation) |
 | `symbolic.rs` | 18 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 117 integration tests and 141 doc tests.
+Total: 122 integration tests and 144 doc tests.
 
 Other:
 
-- 141 doctests on public items, including all major types and APIs.
+- 144 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
@@ -88,7 +89,7 @@ Other:
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
 | Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
-| Property-based testing | 17 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, and token-soup parser safety; no solver properties yet |
+| Property-based testing | 18 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, and identity expansion preservation; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | None for transformation steps (step API does not exist yet) |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
@@ -116,7 +117,9 @@ The property suite verifies, among others:
 - relation parse/print/reparse equality across all six relation operators;
 - token-soup input safety: accepted expressions round-trip through printing,
   serialization, node-ID mapping, and validation; accepted relations
-  round-trip through printing.
+  round-trip through printing;
+- identity expansion preservation: every recognized identity replacement
+  expands to the same polynomial as its input for small numeric parameters.
 
 Properties are only applied under stated preconditions (for example nonzero
 denominator). Further properties for sets, solving correctness, and
@@ -147,6 +150,11 @@ implemented.
   scopes are a Rust API only.
 - `NodeIdMap` is state-local; cross-step node-ID reconciliation and changed
   regions are not implemented yet.
+- Identity rules match whole expressions only; recursive matching and
+  partial radical extraction are not implemented.
+- Factorization returns a remaining factor of degree two or more as one
+  factor and rejects multivariate inputs; general factoring is not tested or
+  claimed.
 - Parser fuzz targets exist but have not been executed. Span-attached
   validator diagnostics and further regression cases remain open.
 - Sets (M14–M18) and step API: no tests because no implementation.

@@ -49,6 +49,17 @@ version at or above `1.0.0` is permitted during development.
   tests in `tests/node_ids.rs`.
 - `fuzz/` cargo-fuzz targets for expression parsing, relation parsing, and
   deserialization (outside the workspace; not run in this session).
+- Reusable algebraic identity rules: `IdentityId`, `IdentityDirection`,
+  `IdentityRule`, and `IdentityMatch`, covering square of sum/difference,
+  difference of squares, cube of sum/difference, and sum/difference of
+  cubes in both expand and factor directions; `Context::recognize_identities`
+  and `Context::apply_identity` try rules on the whole expression.
+- `Factorization`, `Polynomial::factor_with_content`, and `Context::factor`
+  with explicit leading-coefficient content, repeated monic rational
+  factors, product verification, and canonical factored expressions;
+  multivariate/non-polynomial cases return `MathError::Unsupported`.
+- Benchmark cases for identity application and polynomial factorization;
+  algebra integration tests and identity expansion-preservation property.
 
 ### Changed
 

@@ -183,25 +183,33 @@ public re-exports:
   `validate_with_scope`, `validate_relation`, and `validate_equation`.
 - `node_id`: `NodeId`, `NodeIdMap`, and `Expr::node_ids()` for a
   deterministic state-local pre-order ID overlay with child paths.
+- `identities`: `IdentityId`, `IdentityDirection`, `IdentityRule`, and
+  `IdentityMatch` for whole-expression identity recognition/application.
 - `eval`: `Value`, `Assignment`, exact rational evaluation and approximate
   evaluation with `Float` and `ErrorBound`.
 - `simplify`: guarded bottom-up rewriting with a pass limit.
-- `poly`: `Polynomial`, sparse multivariate polynomials over `BigRational`.
+- `poly`: `Polynomial` and `Factorization`, sparse multivariate polynomials
+  over `BigRational`, and checked univariate factorization with content.
 - `calculus`: differentiation, basic integration, substitution, and limits.
 - `solve`: `Equation`, `SolutionSet`, `LinearSystemSolution`, polynomial,
   rational, and linear-system solving.
 - `mod`: `Context`, `Limits`, re-exports, and the serialization prefix.
 
-hesabgar v0.1.0 branch extensions (recorded under `[Unreleased]`): Unicode
+hesabgar v0.1.0 and v0.2.0 branch extensions (recorded under `[Unreleased]`): Unicode
 normalization with original-byte error map, implicit multiplication,
 relation/equation parsing, scope/declaration/assignment API, conservative
 semantic validation, structured diagnostics, parser property tests, and
-state-local node identity via `NodeId`/`NodeIdMap`. `Context::parse` remains
-expression-only; `π` is the symbol `pi` with no built-in numeric
-approximation; validator diagnostics do not yet carry AST spans,
-`ParseError` has not migrated to `Diagnostic`, node IDs do not reconcile
-across steps, input text has no declaration/assignment statements, and
-`cargo-fuzz` targets exist under `fuzz/` but were not executed.
+state-local node identity via `NodeId`/`NodeIdMap`. hesabgar v0.2.0 branch
+extensions add seven whole-expression identity rules in both directions,
+checked factorization with content (`Factorization`, `factor_with_content`,
+`Context::factor`), and benchmark cases for identity application and
+polynomial factorization. `Context::parse` remains expression-only; `π` is
+the symbol `pi` with no built-in numeric approximation; validator
+diagnostics do not yet carry AST spans, `ParseError` has not migrated to
+`Diagnostic`, node IDs do not reconcile across steps, input text has no
+declaration/assignment statements, partial radical extraction and recursive
+identity application are not implemented, and `cargo-fuzz` targets exist
+under `fuzz/` but were not executed.
 
 Public API differences from the sketch in section 5:
 

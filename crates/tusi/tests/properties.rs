@@ -358,6 +358,46 @@ proptest! {
     }
 
     #[test]
+    fn identity_rules_preserve_polynomial_expansion(k in 1_i32..=8) {
+        let ctx = Context::new();
+        let cases = [
+            format!("(x + {k})^2"),
+            format!("(x - {k})^2"),
+            format!("(x + {k})^3"),
+            format!("(x - {k})^3"),
+            format!("x^2 - {}", k * k),
+            format!("x^3 + {}", k * k * k),
+            format!("x^3 - {}", k * k * k),
+            format!("(x + {k})*(x - {k})"),
+        ];
+        for text in cases {
+            let expr = ctx.parse(&text).expect("valid identity expression");
+            let expanded = ctx.expand(&expr).expect("polynomial");
+            for matched in ctx.recognize_identities(&expr) {
+                let replacement_expanded = ctx
+                    .expand(matched.replacement())
+                    .expect("identity replacement is polynomial");
+                prop_assert_eq!(
+                    replacement_expanded,
+                    expanded.clone(),
+                    "identity {:?} in direction {:?} for {}",
+                    matched.identity(),
+                    matched.direction(),
+                    text
+                );
+            }
+            let factor_rule = tusi::symbolic::IdentityId::DifferenceOfSquares
+                .rule(tusi::symbolic::IdentityDirection::Factor);
+            if let Some(replacement) = factor_rule.apply(&expr) {
+                prop_assert_eq!(
+                    ctx.expand(&replacement).expect("factored replacement"),
+                    expanded
+                );
+            }
+        }
+    }
+
+    #[test]
     fn derivative_linearity_and_product_rule(
         a in -5_i32..=5,
         b in -5_i32..=5,

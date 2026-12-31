@@ -58,6 +58,17 @@ at or above `1.0.0` are not permitted during this roadmap.
   parsing, and deserialization (`cargo-fuzz`; excluded from the workspace; not
   executed in this session).
 - Token-soup parser property test and node-ID integration tests.
+- Reusable algebraic identity rules (`IdentityId`, `IdentityDirection`,
+  `IdentityRule`, `IdentityMatch`) for square of sum, square of difference,
+  difference of squares, cube of sum, cube of difference, sum of cubes, and
+  difference of cubes in expand and factor directions; `Context` recognition
+  and application methods.
+- Checked polynomial factorization with content: `Factorization`,
+  `Polynomial::factor_with_content`, `product`, `verify`, `to_expr`, and
+  `Context::factor`; honest `Unsupported` for multivariate and
+  non-polynomial inputs.
+- Identity and factorization benchmark cases and archived local v0.2.0
+  symbolic benchmark run.
 
 ### Fixed
 

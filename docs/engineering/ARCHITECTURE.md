@@ -1,6 +1,6 @@
 # Architecture
 
-- Status: current state for v0.1.0 branch, with planned boundaries marked
+- Status: current state for v0.2.0 branch, with planned boundaries marked
 - Date: 2026-12-30
 - Scope: hesabgar workspace and the Tusi mathematical crate
 
@@ -48,10 +48,12 @@ tusi (lib.rs public façade)
     ├── diagnostics        Diagnostic, DiagnosticCode, DiagnosticSeverity, Span
     ├── scope              Scope, VariableDeclaration, assumption checks
     ├── validate           standalone expression/relation/equation checks
+    ├── identities         IdentityRule, IdentityId, identity matching
     ├── node_id            NodeId, NodeIdMap, deterministic overlay traversal
     ├── eval               Value, Assignment, exact/approximate evaluation
     ├── simplify           guarded canonical rewriting
-    ├── poly               sparse multivariate Polynomial over BigRational
+    ├── poly               sparse multivariate Polynomial over BigRational,
+    │                      Factorization with content and verification
     ├── calculus           differentiate, integrate, substitute, limits
     └── solve              Equation, SolutionSet, linear systems
 ```
@@ -87,7 +89,9 @@ Dependency rules in the current implementation:
   `validate_with_scope`, `validate_relation`, `validate_equation`, `Scope`,
   `VariableDeclaration`, `Diagnostic`, `DiagnosticCode`,
   `DiagnosticSeverity`, and `Span`. Node identity uses `Expr::node_ids()`,
-  `NodeId`, and `NodeIdMap` as a separate state-local overlay.
+  `NodeId`, and `NodeIdMap` as a separate state-local overlay. Algebra rules
+  use `IdentityId`, `IdentityDirection`, `IdentityRule`, `IdentityMatch`,
+  `Factorization`, `Polynomial::factor_with_content`, and `Context::factor`.
 - No API in Tusi accepts a window, canvas, or UI event type.
 
 ## 4. Planned architecture for upcoming milestones
@@ -156,7 +160,8 @@ Implemented:
   crate yet because Tusi has no runtime dependencies.
 - `Equation`, `SolutionSet`, `LinearSystemSolution`, `Value`, `Assignment`,
   `ParseError`, `Limits`, `Scope`, `VariableDeclaration`, `Diagnostic`,
-  `Span`, `NodeId`, and `NodeIdMap` are public Rust data types.
+  `Span`, `NodeId`, `NodeIdMap`, `IdentityRule`, `IdentityMatch`, and
+  `Factorization` are public Rust data types.
 
 Planned:
 
@@ -196,5 +201,8 @@ architectural gaps are:
 - no application-service crate or desktop workspace yet;
 - partial radical extraction (`sqrt(8) -> 2*sqrt(2)`) and general symbolic
   radical simplification remain limited; display precision and rounding
-  are now provided by `DisplayPolicy`, and the v0.0.1 exponent
-  simplification defect is fixed on branch `v0.0.2`.
+  are provided by `DisplayPolicy`, and the v0.0.1 exponent simplification
+  defect is fixed on branch `v0.0.2`;
+- identity rules match a whole expression only, and factorization beyond
+  monic rational linear/x factors returns a remaining factor or
+  `Unsupported` for multivariate inputs.

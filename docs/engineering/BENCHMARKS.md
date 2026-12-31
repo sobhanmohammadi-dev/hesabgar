@@ -1,9 +1,10 @@
 # Benchmarks
 
-- Status: baseline infrastructure and measured results at hesabgar v0.0.1
-  (Tusi 0.4.0)
+- Status: baseline infrastructure and measured results through hesabgar
+  v0.2.0 branch (Tusi 0.4.0)
 - Date: 2026-12-30
-- Raw local run: `docs/engineering/benchmarks/v0.0.1-local.txt`
+- Raw local runs: `docs/engineering/benchmarks/v0.0.1-local.txt`,
+  `v0.0.2-local.txt`, `v0.2.0-local.txt`
 - Existing archive: `crates/tusi/archives/benchmarks/`
 
 ## 1. Benchmark infrastructure
@@ -16,7 +17,7 @@ is no Criterion dependency and no statistical confidence interval.
 | --- | --- |
 | `baseline.rs` | rational new/add/mul/div; complex mul/div; static 4x4 and 8x8 matrix multiply; vector dot; 2x2/3x3 determinant; float add/mul/div; interval add/mul/div; dynamic 8x8 matrix multiply; BigInt add/mul/div; BigRational add/mul; dense vs skip-zero sparse 8x8 multiply |
 | `comparison.rs` | Tusi rational arithmetic vs `num-rational 0.4.2`; Tusi static matrix multiply vs `nalgebra 0.33.2` |
-| `symbolic.rs` | symbolic parse, print, simplify, exact eval, differentiate, integrate, expand, polynomial multiply, polynomial GCD, quadratic solve |
+| `symbolic.rs` | symbolic parse, print, simplify, identity apply, exact eval, differentiate, integrate, expand, polynomial multiply/GCD/factor, quadratic solve |
 
 Run from the repository root:
 
@@ -116,6 +117,22 @@ New v0.0.2 cases:
 The archive also contains the existing baseline, comparison, and symbolic
 cases from the same run. These numbers are not a general performance claim.
 
+## 2.2 Local v0.2.0 symbolic run
+
+Raw release output is archived at
+`docs/engineering/benchmarks/v0.2.0-local.txt`. It ran
+`cargo bench --locked --bench symbolic` in the same shared 2-vCPU
+environment and is a single run, not a sample. New v0.2.0 cases:
+
+| Case | ns/op |
+| --- | ---: |
+| `symbolic::identity_apply` | 23,796.7 |
+| `symbolic::poly_factor` | 93,625.5 |
+
+Existing simplification and expansion cases in the same run measured
+27,450.2 ns/op and 1,567,043.1 ns/op. These numbers are single-run local
+measurements, not general performance claims.
+
 ## 3. Existing archived baseline
 
 The v0.4.0 archive (`crates/tusi/archives/benchmarks/v0.4.0-benchmark-report.md`)
@@ -148,7 +165,8 @@ are cross-language comparisons only.
 | AST construction | Included in parse; no separate construction benchmark |
 | Symbolic simplification | Yes (`symbolic::simplify`) |
 | Polynomial expansion | Yes (`symbolic::expand`) |
-| Polynomial factorization | Not benchmarked |
+| Polynomial factorization | Yes (`symbolic::poly_factor`) |
+| Identity rule application | Yes (`symbolic::identity_apply`) |
 | Nth-root evaluation | Yes (`symbolic::eval_nth_root`) |
 | Rational exponent evaluation | Yes (`symbolic::eval_rational_power`) |
 | Numeric display formatting | Yes (`display::format_rational`) |
@@ -164,8 +182,8 @@ are cross-language comparisons only.
   large, especially for symbolic expand and BigInt division.
 - Simple timing harness with no confidence interval, no warm-up control, no
   allocation measurement, and no Criterion statistics.
-- Single-run local v0.0.1 and v0.0.2 baselines; earlier v0.3.1/v0.4.0
-  archives use five-run sampling.
+- Single-run local v0.0.1, v0.0.2, and v0.2.0 baselines; earlier
+  v0.3.1/v0.4.0 archives use five-run sampling.
 - Do not compare measurements from substantially different environments or
   profiles. Record the environment with any new result.
 - Optimization requires measurement before and after, with correctness tests
