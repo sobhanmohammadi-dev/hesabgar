@@ -1,6 +1,6 @@
 # Testing strategy and current results
 
-- Status: local verification on hesabgar v0.2.0 branch / Tusi 0.4.0
+- Status: local verification on hesabgar v0.3.0 branch / Tusi 0.4.0
 - Date: 2026-12-31
 - Environment: Linux 4.19.0-gvisor x86_64, 2 vCPU, 4 GiB RAM,
   rustc 1.101.0, cargo 1.101.0
@@ -36,7 +36,7 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 130 integration + 145 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 133 integration + 146 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | not re-run in this slice; examples build | build pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
@@ -66,14 +66,15 @@ Integration tests (`crates/tusi/tests/`):
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
 | `properties.rs` | 21 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation) |
+| `steps.rs` | 3 | deterministic linear step traces, before/after states, operations, conditions, changed-region node IDs, final verification, repeated-call stability, unsupported equations |
 | `symbolic.rs` | 21 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products/conjugates, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 130 integration tests and 145 doc tests.
+Total: 133 integration tests and 146 doc tests.
 
 Other:
 
-- 145 doctests on public items, including all major types and APIs.
+- 146 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
@@ -88,10 +89,10 @@ Other:
 | Method | Current state |
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; linear step traces and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
 | Property-based testing | 21 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, and checked factorization preservation; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
-| Golden tests | None for transformation steps (step API does not exist yet) |
+| Golden tests | Linear trace tests exist in `tests/steps.rs`; the four-step unevaluated arithmetic golden sequence for `2*x + 5 = 15` is not implemented yet |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
 | Fuzz testing | Targets added under `fuzz/` using `cargo-fuzz`; not executed because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 
@@ -165,8 +166,14 @@ be added when those features are implemented.
   and `ParseError` has not migrated to `Diagnostic`.
 - Input text has no variable declaration or assignment statement syntax;
   scopes are a Rust API only.
-- `NodeIdMap` is state-local; cross-step node-ID reconciliation and changed
-  regions are not implemented yet.
+- `NodeIdMap` is state-local; step changed regions exist for linear traces,
+  but cross-step node-ID reconciliation and parsed source spans are not
+  implemented yet.
+- Step traces cover rational linear equations in one target symbol only.
+  Non-linear equations, degenerate/identity equations, candidate checks,
+  deferred-arithmetic display states, explanation levels, solve requests,
+  cancellation, and step serialization/deserialization are not implemented
+  or tested yet.
 - Identity rules are built-in and support whole-expression and recursive
   rewriting; no custom rule builder or general algebraic search is
   implemented.

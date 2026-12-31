@@ -1,7 +1,7 @@
 # Feature implementation matrix
 
-- Status: updated for hesabgar v0.2.0 branch / Tusi 0.4.0
-- Date: 2026-12-30
+- Status: updated for hesabgar v0.3.0 branch / Tusi 0.4.0
+- Date: 2026-12-31
 
 Legend:
 
@@ -54,34 +54,37 @@ A capability is not marked complete merely because a function exists.
 | Semantic/domain validation stage | Partial | Standalone `Context::validate*` checks known domain errors, division by known zero, built-in arity, unsupported user functions, and undefined symbols in scope mode; validation is conservative and has no complete type/operand model or AST spans |
 | Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes; tests |
 | Structured diagnostics | Partial | `Diagnostic`, `DiagnosticCode` (`E001`–`E007`), `DiagnosticSeverity`, `Span`, and suggestion support for validation/scope; `ParseError` still uses position/reason without codes, end spans, or suggestions; validator diagnostics are not span-attached yet |
-| Step-by-step solving API | Missing | See `STEP_API.md` |
-| AST node IDs / changed regions | Partial | `Expr::node_ids()` returns deterministic state-local `NodeIdMap` with pre-order `NodeId`s, child paths, subtrees, and lookups; no cross-step reconciliation or changed-region type yet |
-| Equation solution verification against original | Partial | Denominator root filtering only; no general substitution verification or trace |
+| Step-by-step solving API | Partial | v0.3.0 first slice adds `Step`, `StepId`, `RuleId`, `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`, `FinalVerification`, `MathState`, `SolveResult`, and `Context::solve_with_steps` for rational linear equations in one target symbol; tests in `tests/steps.rs`; canonical arithmetic folding gives a two-step trace for `2*x + 5 = 15`; deferred arithmetic display, non-linear traces, serialization, and solve requests are missing |
+| AST node IDs / changed regions | Partial | `Expr::node_ids()` returns deterministic state-local `NodeIdMap` with pre-order `NodeId`s, child paths, subtrees, and lookups; linear step traces include `ChangedRegion` with state-local after-state root IDs and empty spans; no cross-step reconciliation or parsed spans yet |
+| Equation solution verification against original | Partial | Denominator root filtering plus linear-step root verification by substitution into the original equation in `Context::solve_with_steps`; general non-linear trace verification is still missing |
 | Finite set operations | Missing | No set module |
 | Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests |
-| Step/result serialization | Missing | Not defined yet |
+| Step/result serialization | Missing | Not defined yet; v0.3.0 first slice has deterministic step records but no serializer or deserializer |
 | Workspace document serialization | Missing | No desktop workspace |
 | Desktop application | Missing | No UI code or framework choice yet |
 | Cross-platform core | Implemented | Pure Rust std, no OS/UI deps, no unsafe; only Linux x86_64 run locally |
 | Fuzz testing | Partial | `fuzz/` has `cargo-fuzz` targets for expression parsing, relation parsing, and deserialization; excluded from workspace and not executed yet because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 | Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
-| Golden transformation tests | Missing | No step API |
+| Golden transformation tests | Partial | Linear trace tests exist in `tests/steps.rs`; the four-step unevaluated arithmetic `2*x + 5 = 15` golden sequence is not implemented yet |
 | Benchmarks | Partial | 3 custom benchmark binaries; archived v0.4.0 data, local v0.0.1, v0.0.2, and v0.2.0 symbolic runs; v0.2.0 adds identity-apply and polynomial-factorization cases; no set/step/serialization benchmarks |
 | CI | Configuration complete in v0.0.1 | Workflows at root for main/v0.* and MSRV 1.85; not executed by Actions in this session |
 | Security | Good baseline | No unsafe, no unresolved TODO markers, no runtime deps; RustSec `cargo audit` not run locally |
 
 ## Summary
 
-Tusi 0.4.0 with the v0.1.0 and v0.2.0 changes has a solid exact-arithmetic
+Tusi 0.4.0 with the v0.1.0 through v0.3.0 changes has a solid exact-arithmetic
 and refined symbolic foundation. Real nth roots, rational-exponent evaluation, display
 precision/rounding, the parser/normalization layer, scope/validation
-diagnostics, and state-local node identity are implemented and tested. On
-branch `v0.2.0`, seven reusable algebraic identity rules apply in both
-directions, and univariate factorization now returns checked content and
-monic factors with a factored-expression API and benchmark baseline. The project is not yet a complete mathematical assistant: sets, step traces
-with cross-step node identity, complete type/operand validation, unexecuted
-fuzz targets, input declaration/assignment syntax, general symbolic radical
-simplification, full multivariate and higher-degree irreducible
-factorization, and the desktop workspace are still missing. The
-v0.0.1 exponent simplification defect is fixed and covered by regression
-tests.
+diagnostics, and state-local node identity are implemented and tested.
+`v0.2.0` is complete: seven reusable algebraic identity rules apply in both
+directions, checked factorization extracts content, multivariate common
+monomials, and rational linear factors, and bounded radical extraction,
+rationalization, and products are implemented. Branch `v0.3.0` has started
+with a step data model and deterministic linear trace verified against the
+original equation. The project is not yet a complete mathematical assistant:
+sets, complete step traces with cross-step node identity and serialization,
+complete type/operand validation, unexecuted fuzz targets, input
+declaration/assignment syntax, general symbolic radical simplification, full
+multivariate and higher-degree irreducible factorization, and the desktop
+workspace are still missing. The v0.0.1 exponent simplification defect is
+fixed and covered by regression tests.

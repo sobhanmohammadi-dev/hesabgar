@@ -1,14 +1,13 @@
 # Step-by-step solving and transformation API
 
-- Status: specification and current-state record, **not implemented** in
-  v0.0.1
+- Status: specification and current-state record, partially implemented
+  on the v0.3.0 branch
 - Target milestone: v0.3.0 (Equations and Solving Engine)
-- Date: 2026-12-30
+- Date: 2026-12-31
 
-## 1. Current state (v0.0.1; v0.1.0 branch progress)
+## 1. Current state (v0.3.0 first slice)
 
-The engine does not generate transformation steps. Current APIs return only
-final results:
+Earlier APIs return only final results:
 
 - `Context::simplify(&Expr) -> Expr`
 - `Context::expand(&Expr) -> Result<Expr, MathError>`
@@ -17,14 +16,29 @@ final results:
 - `Context::limit(...) -> Result<LimitResult, MathError>`
 - `Context::solve(&Equation, &Symbol) -> Result<SolutionSet, MathError>`
 
-There are no step identifiers, no before/after state record, no
-changed-region data, no rule justification, no conditions, no verification
-result, and no serialized step format. On the v0.1.0 branch,
-`Expr::node_ids()` returns a state-local `NodeIdMap` with deterministic
-pre-order `NodeId`s, child paths, subtrees, and lookups; it is the identity
-overlay this step API can build on, but cross-step reconciliation is not
-implemented. The desktop application must not display invented steps; no
-step UI can exist until this API is implemented.
+The v0.3.0 first slice adds `Context::solve_with_steps` for rational linear
+equations in one target symbol plus public types `Step`, `StepId`, `RuleId`,
+`ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`,
+`FinalVerification`, `MathState`, and `SolveResult`. Every step carries the
+required fields, a canonical before/after equation state with state-local
+node ID maps, changed-side node IDs (spans are empty for generated states),
+operation data, a rule identifier and statement, explanation, conditions
+(nonzero divisor for division), verification, and `is_final`. The final root
+is checked by substitution into the original equation. Tests are in
+`tests/steps.rs`.
+
+Limits of the first slice:
+
+- Canonical `Expr` folds numeric arithmetic. For `2*x + 5 = 15`, step 1
+  subtracts 5 and canonicalizes both sides to `2*x = 10`; step 2 divides by 2
+  to give `x = 5`. The four-step target below with `15 - 5` shown before
+  evaluation needs a deferred display expression and is not implemented.
+- Node IDs are state-local and side selection is recorded in the changed
+  region description; cross-step reconciliation is not implemented.
+- Source spans are empty because parsed AST spans are not stored yet.
+- Step serialization/deserialization, explanation levels, solve requests,
+  cancellation, non-linear traces, and candidate-solution traces are not
+  implemented.
 
 ## 2. Target data model (proposed, v0.3.0)
 
@@ -126,7 +140,7 @@ Notes on identifiers:
 
 ## 3. Solver request and response
 
-Planned API shape (not implemented):
+Planned API shape (partially implemented on the v0.3.0 branch):
 
 ```rust
 pub struct SolveRequest {

@@ -58,6 +58,7 @@ mod poly;
 mod scope;
 mod simplify;
 mod solve;
+mod step;
 mod validate;
 
 use std::collections::BTreeMap;
@@ -75,6 +76,10 @@ pub use parse::{ParseError, Relation, RelationOperator};
 pub use poly::{Factorization, Polynomial};
 pub use scope::{Scope, VariableDeclaration};
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
+pub use step::{
+    ChangedRegion, Condition, FinalVerification, MathState, MathematicalRule, Operation, RuleId,
+    SolveResult, Step, StepId, Verification,
+};
 
 /// Prefix of the versioned expression serialization.
 pub const SERIALIZATION_PREFIX: &str = "tusi-expr-v1:";
@@ -483,6 +488,35 @@ impl Context {
     /// symbols, and [`MathError::Domain`] for an undefined equation.
     pub fn solve(&self, equation: &Equation, symbol: &Symbol) -> Result<SolutionSet, MathError> {
         solve::solve(equation, symbol, self)
+    }
+
+    /// Solves a linear equation and returns a deterministic step trace.
+    ///
+    /// The first trace slice supports rational linear equations in one target
+    /// symbol. Each step records its before and after states, state-local
+    /// node identifiers for changed sides, operation, rule, explanation,
+    /// conditions, and verification. The exact solution and display text are
+    /// separate. Non-linear and degenerate equations return
+    /// [`MathError::Unsupported`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tusi::symbolic::{Context, Symbol};
+    ///
+    /// let ctx = Context::new();
+    /// let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    /// let x = Symbol::new("x").unwrap();
+    /// let result = ctx.solve_with_steps(&equation, &x).unwrap();
+    /// assert_eq!(result.steps.len(), 2);
+    /// assert_eq!(result.display_solution, "x = 5");
+    /// ```
+    pub fn solve_with_steps(
+        &self,
+        equation: &Equation,
+        symbol: &Symbol,
+    ) -> Result<SolveResult, MathError> {
+        step::solve_with_steps(equation, symbol, self)
     }
 
     /// Solves a linear system over the rationals.

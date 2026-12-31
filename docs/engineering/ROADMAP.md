@@ -256,7 +256,19 @@ The milestone is closed. Work continues on branch `v0.3.0`.
 
 ## v0.3.0 — Equations and solving engine (in progress)
 
-Status: branch `v0.3.0` starts from completed `v0.2.0`.
+Status: branch `v0.3.0` starts from completed `v0.2.0`. First slice landed:
+step data model (`Step`, `StepId`, `RuleId`, `ChangedRegion`, `Operation`,
+`MathematicalRule`, `Condition`, `Verification`, `FinalVerification`,
+`MathState`, `SolveResult`) and deterministic linear trace through
+`Context::solve_with_steps`. The first trace supports rational linear
+equations in one target symbol, records required fields, state-local node
+IDs for changed sides, conditions for division, and verifies the root by
+substitution into the original equation. Because canonical `Expr` folds
+numeric arithmetic, `2*x + 5 = 15` currently produces a two-step trace
+(`2*x = 10`, then `x = 5`); the four-step unevaluated arithmetic golden
+sequence still needs a deferred display state. Step serialization,
+source spans, cross-step node reconciliation, non-linear traces, and
+candidate checks remain open.
 
 - Equation parsing and representation; solving over declared domains.
 - Linear and quadratic solving; supported higher-degree reduction;
@@ -341,8 +353,9 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Start branch `v0.3.0` from completed `v0.2.0`: build the step-by-step
-transformation API from `STEP_API.md`, starting with deterministic linear
-solving traces such as `2x + 5 = 15 -> x = 5`. `v0.1.0` and `v0.2.0` are
-complete on their pushed branches; v0.1.0 optional hardening and fuzz
-execution remain open.
+Continue branch `v0.3.0` from completed `v0.2.0`: add step serialization
+and round-trip tests, cross-step node identity or source spans, and
+non-linear solving traces. Resolve the deferred-arithmetic display state
+needed for the four-step `2x + 5 = 15` golden sequence. `v0.1.0` and
+`v0.2.0` are complete on their pushed branches; v0.1.0 optional hardening
+and fuzz execution remain open.

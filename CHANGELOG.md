@@ -88,6 +88,13 @@ at or above `1.0.0` are not permitted during this roadmap.
   -1 + sqrt(2)`, `1/(sqrt(3) - sqrt(2)) -> sqrt(2) + sqrt(3)`, and
   `1/(2*sqrt(2) + 1) -> -1/7 + 2/7*sqrt(2)`. Symbolic denominators stay
   unchanged.
+- First `v0.3.0` step-trace slice: `Step`, `StepId`, `RuleId`,
+  `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`,
+  `Verification`, `FinalVerification`, `MathState`, `SolveResult`, and
+  `Context::solve_with_steps` for rational linear equations in one target
+  symbol. Steps include required fields, state-local changed-side node IDs,
+  division conditions, rule statements, and original-equation verification;
+  tests are in `tests/steps.rs`.
 
 ### Fixed
 

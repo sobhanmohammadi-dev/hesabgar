@@ -216,7 +216,11 @@ declaration/assignment statements, odd-root rationalization, symbolic
 conjugate denominators or radicand extraction, custom identity rules, and
 full multivariate or higher-degree irreducible factorization are not
 implemented, and
-`cargo-fuzz` targets exist under `fuzz/` but were not executed.
+`cargo-fuzz` targets exist under `fuzz/` but were not executed. The
+hesabgar v0.3.0 branch adds the first step-trace slice: step records and a
+deterministic rational-linear solving trace with verification, while
+serialization, source spans, cross-step node identity, and non-linear
+traces remain future work.
 
 Public API differences from the sketch in section 5:
 

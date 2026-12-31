@@ -89,7 +89,8 @@ Implemented and tested:
   1/3*sqrt(6)`, `1/sqrt(2) -> 1/2*sqrt(2)`), square-root product
   combination (`sqrt(2)*sqrt(3) -> sqrt(6)`), and numeric conjugate
   rationalization (`1/(1 + sqrt(2)) -> -1 + sqrt(2)`) for rational
-  radicands up to `1_000_000_000`.
+  radicands up to `  1_000_000_000`; first `v0.3.0` slice adds the step data model and a
+  deterministic linear solving trace through `Context::solve_with_steps`.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -106,7 +107,9 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   combination (odd-root rationalization, symbolic conjugate denominators,
   and multi-term denominators are missing); full multivariate or
   higher-degree irreducible factorization; custom identity rules;
-- step-by-step transformation API with AST node IDs;
+- complete step-by-step transformation API (a linear trace slice exists;
+  deferred arithmetic display, non-linear traces, source spans, cross-step
+  node identity, and step serialization are missing);
 - application services and desktop workspace.
 
 The v0.0.1 audit defect `(x^2)^(1/2) -> x` is fixed on branch `v0.0.2`

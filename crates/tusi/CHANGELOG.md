@@ -76,6 +76,13 @@ version at or above `1.0.0` is permitted during development.
   numeric square-root products, and conjugate rationalization for numeric
   two-term denominators in simplification; rationalized-radical
   value-preservation property including conjugate denominators.
+- Step-by-step solving first slice: public `Step`, `StepId`, `RuleId`,
+  `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`,
+  `Verification`, `FinalVerification`, `MathState`, and `SolveResult` types,
+  plus `Context::solve_with_steps` for rational linear equations in one
+  target symbol with deterministic before/after states, changed-side
+  state-local node IDs, division conditions, and root verification against
+  the original equation; tests in `tests/steps.rs`.
 
 ### Changed
 
