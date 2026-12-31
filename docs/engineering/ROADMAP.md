@@ -1,7 +1,7 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.2.0 (in progress on branch `v0.2.0`; v0.1.0 is
+- Current milestone: v0.3.0 (in progress on branch `v0.3.0`; v0.2.0 is
   completed and pushed)
 - Current crate baseline: `tusi` 0.4.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
@@ -153,13 +153,20 @@ positive/negative tests; AST represents all declared expression features;
 validator returns structured diagnostics. All four exit criteria are met
 within the documented scope; the optional hardening items above remain.
 
-## v0.2.0 — Algebra and symbolic manipulation (in progress)
+## v0.2.0 — Algebra and symbolic manipulation (completed and pushed)
 
-Status: branch `v0.2.0` started from pushed `v0.1.0` (`50ee36a`). Landed
-identity and factorization slice (`2d6597e`, pushed), a recursive identity
-and radical slice (`fcaaeab`, pushed), a multivariate common-factor slice
-(`7d03c36`, pushed), a radical rationalization and product slice
-(`a368fad`, pushed), plus a conjugate rationalization slice:
+Status: branch `v0.2.0` started from pushed `v0.1.0` (`50ee36a`) and is
+complete. The completion gate passed on 2026-12-31: formatting, clippy with
+`-D warnings`, 130 integration tests, 145 doc tests, docs build,
+examples/benches build, version check, package listing, and the archived
+symbolic benchmark all pass. Latest pushed code commit is `a4ea428`. The
+remaining items below are documented scope limits, not gate failures.
+
+Landed identity and factorization slice (`2d6597e`, pushed), a recursive
+identity and radical slice (`fcaaeab`, pushed), a multivariate common-factor
+slice (`7d03c36`, pushed), a radical rationalization and product slice
+(`a368fad`, pushed), plus a conjugate rationalization slice (`a4ea428`,
+pushed):
 
 - Identity rules: `IdentityId`, `IdentityDirection`, `IdentityRule`, and
   `IdentityMatch`. Seven identities are supported in both expand and factor
@@ -174,10 +181,11 @@ and radical slice (`fcaaeab`, pushed), a multivariate common-factor slice
   coefficient as content and monic factors repeated for multiplicity;
   `Polynomial::factor_with_content` checks its product by polynomial
   multiplication before returning, and `Factorization` exposes `product`,
-  `verify`, and `to_expr`. `Context::factor` returns a canonical factored
+  `verify`, and `to_expr`.   `Context::factor` returns a canonical factored
   expression. Existing `Polynomial::factor` behavior is preserved. Zero
-  polynomials return `Domain`; multivariate and non-polynomial inputs return
-  `Unsupported`.
+  polynomials return `Domain`; multivariate inputs extract common monomials
+  with a univariate remainder factored recursively; non-polynomial inputs,
+  root-search bounds, and failed verification return `Unsupported`.
 - Recursive identity application: `IdentityRule::rewrite` rewrites matching
   subexpressions bottom-up and repeats until stable or `max_passes`;
   `Context::apply_identity_recursive` uses `max_simplify_passes`. Whole
@@ -188,8 +196,8 @@ and radical slice (`fcaaeab`, pushed), a multivariate common-factor slice
   example `sqrt(8) -> 2*sqrt(2)`, `sqrt(8/9) -> 2/3*sqrt(2)`,
   `root(72, 3) -> 2*root(9, 3)`, and `root(-16, 3) -> -2*root(2, 3)`. Odd
   roots handle negative radicands; even roots of negatives stay unchanged;
-  odd roots are not rationalized, and conjugate rationalization or symbolic
-  radicand extraction is not implemented.
+  odd roots are not rationalized, and symbolic radicand extraction is not
+  implemented.
 - Radical rationalization and products: numeric square-root denominators
   are rationalized (`sqrt(2/3) -> 1/3*sqrt(6)`, `sqrt(3/2) -> 1/2*sqrt(6)`),
   reciprocal numeric square roots are rationalized (`1/sqrt(2) ->
@@ -221,7 +229,7 @@ and radical slice (`fcaaeab`, pushed), a multivariate common-factor slice
   `docs/engineering/benchmarks/v0.2.0-local.txt`
   (`23,077.1 ns/op` and `89,068.9 ns/op` in the latest single run).
 
-Remaining for v0.2.0:
+Documented limits carried forward (not gate failures):
 
 - Factorization beyond rational linear factors is still partial: a remaining
   factor of degree two or more is returned as one factor, content is the
@@ -235,7 +243,7 @@ Remaining for v0.2.0:
 - Further guarded simplification and symbolic-power rules with explicit
   preconditions as new use cases arise.
 
-Exit criteria status for the declared v0.2.0 slice:
+Exit criteria status for the declared v0.2.0 slice (all met):
 
 | Criterion | Evidence |
 | --- | --- |
@@ -244,7 +252,11 @@ Exit criteria status for the declared v0.2.0 slice:
 | Domain restrictions respected | Identity rules carry no assumptions because they are polynomial identities; existing guarded simplification unchanged; factorization returns verified partial factors and honest `Unsupported` for non-polynomial inputs, root-search bounds, or failed verification |
 | Performance baselines recorded | `docs/engineering/benchmarks/v0.2.0-local.txt` includes simplify, expand, identity, and factorization cases |
 
-## v0.3.0 — Equations and solving engine
+The milestone is closed. Work continues on branch `v0.3.0`.
+
+## v0.3.0 — Equations and solving engine (in progress)
+
+Status: branch `v0.3.0` starts from completed `v0.2.0`.
 
 - Equation parsing and representation; solving over declared domains.
 - Linear and quadratic solving; supported higher-degree reduction;
@@ -329,7 +341,8 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Continue branch `v0.2.0` with general symbolic radical simplification or
-further factorization limits, then finish the milestone completion gate.
-`v0.1.0` is complete on its pushed branch; its optional hardening and fuzz
+Start branch `v0.3.0` from completed `v0.2.0`: build the step-by-step
+transformation API from `STEP_API.md`, starting with deterministic linear
+solving traces such as `2x + 5 = 15 -> x = 5`. `v0.1.0` and `v0.2.0` are
+complete on their pushed branches; v0.1.0 optional hardening and fuzz
 execution remain open.
