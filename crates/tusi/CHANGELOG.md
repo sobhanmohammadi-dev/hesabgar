@@ -60,6 +60,13 @@ version at or above `1.0.0` is permitted during development.
   multivariate/non-polynomial cases return `MathError::Unsupported`.
 - Benchmark cases for identity application and polynomial factorization;
   algebra integration tests and identity expansion-preservation property.
+- `IdentityRule::rewrite` and `Context::apply_identity_recursive` for
+  bounded bottom-up recursive identity application across subexpressions.
+- Partial numeric radical extraction in simplification for rational
+  radicands with numerator/denominator up to `1_000_000_000`, including
+  square roots, general roots, negative odd roots, and exact rational
+  coefficients outside the radical; value-preservation property for
+  `sqrt(n)`.
 
 ### Changed
 

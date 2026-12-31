@@ -69,6 +69,12 @@ at or above `1.0.0` are not permitted during this roadmap.
   non-polynomial inputs.
 - Identity and factorization benchmark cases and archived local v0.2.0
   symbolic benchmark run.
+- Recursive bottom-up identity application: `IdentityRule::rewrite` and
+  `Context::apply_identity_recursive`, bounded by a pass limit.
+- Partial numeric radical extraction in `Context::simplify`: perfect
+  `index`-th power factors move outside radicals, for example
+  `sqrt(8) -> 2*sqrt(2)`, `sqrt(8/9) -> 2/3*sqrt(2)`, and
+  `root(72, 3) -> 2*root(9, 3)`; odd roots handle negative radicands.
 
 ### Fixed
 

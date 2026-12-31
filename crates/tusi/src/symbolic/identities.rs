@@ -212,6 +212,62 @@ impl IdentityRule {
     pub fn apply(self, expr: &Expr) -> Option<Expr> {
         self.recognize(expr).map(|matched| matched.replacement)
     }
+
+    /// Applies the rule bottom-up across subexpressions and repeats until
+    /// stable or `max_passes` is reached.
+    ///
+    /// The rule is applied after its children are rewritten. This can factor
+    /// nested forms such as `x^4 - y^4` or expand every matching subexpression
+    /// in one call. The result is deterministic and bounded by `max_passes`.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tusi::symbolic::{Context, IdentityDirection, IdentityId};
+    ///
+    /// let ctx = Context::new();
+    /// let expr = ctx.parse("x^4 - 1").unwrap();
+    /// let rewritten = IdentityId::DifferenceOfSquares
+    ///     .rule(IdentityDirection::Factor)
+    ///     .rewrite(&expr, 8);
+    /// assert_eq!(ctx.expand(&rewritten).unwrap(), expr);
+    /// assert_ne!(rewritten, expr);
+    /// ```
+    pub fn rewrite(self, expr: &Expr, max_passes: usize) -> Expr {
+        let mut current = expr.clone();
+        for _ in 0..max_passes {
+            let next = rewrite_node(&current, self);
+            if next == current {
+                break;
+            }
+            current = next;
+        }
+        current
+    }
+}
+
+fn rewrite_node(expr: &Expr, rule: IdentityRule) -> Expr {
+    let rebuilt = match &expr.kind {
+        ExprKind::Integer(_) | ExprKind::Rational(_) | ExprKind::Symbol(_) => expr.clone(),
+        ExprKind::Add(terms) => {
+            make_add(terms.iter().map(|term| rewrite_node(term, rule)).collect())
+        }
+        ExprKind::Mul(factors) => make_mul(
+            factors
+                .iter()
+                .map(|factor| rewrite_node(factor, rule))
+                .collect(),
+        ),
+        ExprKind::Pow(base, exponent) => {
+            make_pow(rewrite_node(base, rule), rewrite_node(exponent, rule))
+        }
+        ExprKind::Root { radicand, index } => Expr::root(rewrite_node(radicand, rule), *index),
+        ExprKind::Function(function, args) => Expr::function(
+            function.clone(),
+            args.iter().map(|arg| rewrite_node(arg, rule)).collect(),
+        ),
+    };
+    rule.apply(&rebuilt).unwrap_or(rebuilt)
 }
 
 /// One successful identity recognition.

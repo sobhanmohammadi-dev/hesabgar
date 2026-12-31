@@ -156,7 +156,8 @@ within the documented scope; the optional hardening items above remain.
 ## v0.2.0 — Algebra and symbolic manipulation (in progress)
 
 Status: branch `v0.2.0` started from pushed `v0.1.0` (`50ee36a`). Landed
-identity and factorization slice:
+identity and factorization slice (`2d6597e`, pushed), plus a recursive
+identity and radical slice:
 
 - Identity rules: `IdentityId`, `IdentityDirection`, `IdentityRule`, and
   `IdentityMatch`. Seven identities are supported in both expand and factor
@@ -175,21 +176,33 @@ identity and factorization slice:
   expression. Existing `Polynomial::factor` behavior is preserved. Zero
   polynomials return `Domain`; multivariate and non-polynomial inputs return
   `Unsupported`.
+- Recursive identity application: `IdentityRule::rewrite` rewrites matching
+  subexpressions bottom-up and repeats until stable or `max_passes`;
+  `Context::apply_identity_recursive` uses `max_simplify_passes`. Whole
+  expression `recognize`/`apply` remain available.
+- Partial radical extraction in `Context::simplify`: numeric rational
+  radicands with numerator and denominator up to `1_000_000_000` have
+  perfect `index`-th power factors extracted by prime factorization. For
+  example `sqrt(8) -> 2*sqrt(2)`, `sqrt(8/9) -> 2/3*sqrt(2)`,
+  `root(72, 3) -> 2*root(9, 3)`, and `root(-16, 3) -> -2*root(2, 3)`. Odd
+  roots handle negative radicands; even roots of negatives stay unchanged;
+  no full rationalization or symbolic radical extraction is claimed.
+- Tests for recursive rewriting and partial radicals; value-preservation
+  property for `sqrt(n)` over `1..=400`.
 - Benchmarks: added `symbolic::identity_apply` and `symbolic::poly_factor`.
-  Local release run archived at
+  Refreshed local release run archived at
   `docs/engineering/benchmarks/v0.2.0-local.txt`
-  (`23,796.7 ns/op` and `93,625.5 ns/op` in that single run).
+  (`24,014.8 ns/op` and `84,993.4 ns/op` in that single run).
 
 Remaining for v0.2.0:
 
-- Partial radical extraction such as `sqrt(8) -> 2*sqrt(2)` and broader
-  symbolic radical simplification.
-- Apply identity rules recursively or automatically inside larger
-  expressions; the current API matches only a whole expression.
 - Factorization beyond rational linear factors is still partial: a remaining
   factor of degree two or more is returned as one factor, multivariate
   factorization returns `Unsupported`, and content is the leading
   coefficient rather than a general multivariate content factor.
+- General symbolic radical simplification beyond numeric rational
+  perfect-power extraction, including full rationalization and larger
+  radicands.
 - Further guarded simplification and symbolic-power rules with explicit
   preconditions as new use cases arise.
 
@@ -197,7 +210,7 @@ Exit criteria status for the declared v0.2.0 slice:
 
 | Criterion | Evidence |
 | --- | --- |
-| Supported algebraic transformations verified | Seven identity rules tested in both directions; expansion-preservation property passes |
+| Supported algebraic transformations verified | Seven identity rules tested in both directions; recursive rewrite and expansion-preservation properties pass; partial radical simplification preserves values in property tests |
 | Expansion and factorization tests pass | `tests/algebra.rs`, existing `tests/symbolic.rs` polynomial tests, and factorization verification by product |
 | Domain restrictions respected | Identity rules carry no assumptions because they are polynomial identities; existing guarded simplification unchanged; factorization returns honest `Unsupported` |
 | Performance baselines recorded | `docs/engineering/benchmarks/v0.2.0-local.txt` includes simplify, expand, identity, and factorization cases |
@@ -287,7 +300,8 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Continue branch `v0.2.0` with partial radical extraction and recursive
-identity application, then finish the remaining factorization limits and
-document the completion gate. `v0.1.0` is complete on its pushed branch;
-its optional hardening and fuzz execution remain open.
+Continue branch `v0.2.0` with the remaining factorization limits (such as
+common multivariate content extraction and honest unsupported status for
+unavailable cases), then evaluate general symbolic radical simplification
+and finish the milestone completion gate. `v0.1.0` is complete on its
+pushed branch; its optional hardening and fuzz execution remain open.

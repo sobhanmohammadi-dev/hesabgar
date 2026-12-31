@@ -81,8 +81,10 @@ Implemented and tested:
   `NodeIdMap`, with deterministic pre-order IDs and child-path lookup;
 - reusable algebraic identity rules for square/cube sums and differences,
   difference of squares, and sum/difference of cubes in expand and factor
-  directions; checked polynomial factorization with leading-coefficient
-  content and `Context::factor`.
+  directions, with whole-expression and recursive bottom-up application;
+  checked polynomial factorization with leading-coefficient content and
+  `Context::factor`; partial numeric radical extraction (`sqrt(8) ->
+  2*sqrt(2)`) for rational radicands up to `1_000_000_000`.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -94,9 +96,9 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 - cross-step node identity and changed regions for the step API;
 - execution of the `cargo-fuzz` parser targets (targets exist under `fuzz/`
   but were not run in this offline session);
-- automatic recursive identity application and partial radical extraction
-  (for example `sqrt(8) -> 2*sqrt(2)`), plus factorization beyond rational
-  linear factors or multivariate inputs;
+- general symbolic radical simplification beyond numeric rational
+  perfect-power extraction and full rationalization; factorization beyond
+  rational linear factors or multivariate inputs; custom identity rules;
 - step-by-step transformation API with AST node IDs;
 - application services and desktop workspace.
 

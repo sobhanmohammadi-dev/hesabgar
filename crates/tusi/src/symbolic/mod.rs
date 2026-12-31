@@ -411,6 +411,15 @@ impl Context {
         rule.apply(expr)
     }
 
+    /// Applies an identity rule bottom-up across subexpressions and repeats
+    /// until stable or the simplify pass limit is reached.
+    ///
+    /// This can expand or factor nested occurrences in one call. The result
+    /// is deterministic and bounded by [`Limits::max_simplify_passes`].
+    pub fn apply_identity_recursive(&self, expr: &Expr, rule: IdentityRule) -> Expr {
+        rule.rewrite(expr, self.limits.max_simplify_passes)
+    }
+
     /// Replaces a symbol by another expression.
     pub fn substitute(&self, expr: &Expr, symbol: &Symbol, replacement: &Expr) -> Expr {
         calculus::substitute(expr, symbol, replacement)

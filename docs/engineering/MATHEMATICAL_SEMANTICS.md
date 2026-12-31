@@ -132,9 +132,18 @@ Implemented:
   `root(1, n) -> 1`; `root(x^k, n) -> x^(k/n)` for odd `n` when `k` is a
   positive multiple of `n`; even `n` uses assumptions (`positive -> x^(k/n)`,
   `negative -> (-x)^(k/n)`, `real -> abs(x)^(k/n)`, unknown unchanged).
-  `sqrt(x^2)` keeps its assumption-aware rule. `sqrt(8)` is still not
-  simplified to `2*sqrt(2)`; partial squarefree extraction is not
-  implemented.
+  `sqrt(x^2)` keeps its assumption-aware rule.
+- Partial numeric radical extraction runs during simplification for a
+  rational radicand whose positive numerator and denominator are at most
+  `1_000_000_000`. Prime factorization extracts perfect `index`-th power
+  factors from numerator and denominator independently and places the exact
+  rational coefficient outside the radical. Examples: `sqrt(8) -> 2*sqrt(2)`,
+  `sqrt(72) -> 6*sqrt(2)`, `sqrt(8/9) -> 2/3*sqrt(2)`,
+  `root(72, 3) -> 2*root(9, 3)`, and `root(-16, 3) -> -2*root(2, 3)`.
+  Negative radicands are simplified only for odd indices; even roots of
+  negatives stay unchanged. No full denominator rationalization or
+  symbolic radicand extraction is implemented, and larger radicands stay
+  unchanged.
 - Exact rational-exponent evaluation uses the reduced exponent `p/q` with
   `2 <= q <= 4096` and `|p| <= 4096`. It computes the exact rational
   `q`-th root when one exists and raises that root to `p`. Examples:
@@ -163,13 +172,18 @@ Implemented:
   `IdentityRule` pairs an identity with `IdentityDirection::Expand` or
   `IdentityDirection::Factor`. `IdentityRule::recognize` returns an
   `IdentityMatch` with `input` and `replacement`; `apply` returns the
-  replacement. `Context::recognize_identities` tries every rule in both
+  replacement.   `Context::recognize_identities` tries every rule in both
   directions on the whole expression, and `Context::apply_identity` applies
-  one rule. Matching is exact on canonical expressions; rules do not search
-  subexpressions. The identities hold for all commuting values, so no
-  symbol assumptions are needed. Common coefficients that are exact squares
-  or cubes are recognized, for example `4*x^2 - 9` and `8*x^3 + 27`.
-  `Context::simplify` does not automatically apply these identity rules.
+  one rule. `IdentityRule::rewrite` applies one rule bottom-up across
+  subexpressions and repeats until stable or `max_passes`; the result is
+  deterministic and bounded. `Context::apply_identity_recursive` uses
+  `max_simplify_passes`. For example, factoring `x^4 - 1` recursively with
+  the difference-of-squares rule produces linear and quadratic factors.
+  Matching is exact on canonical expressions. The identities hold for all
+  commuting values, so no symbol assumptions are needed. Common coefficients
+  that are exact squares or cubes are recognized, for example `4*x^2 - 9`
+  and `8*x^3 + 27`. `Context::simplify` does not automatically apply these
+  identity rules.
 - `Polynomial::from_expr` and equation solving reject `root` expressions
   with `MathError::Unsupported`; differentiation and basic integration
   support `root` via the power rule.

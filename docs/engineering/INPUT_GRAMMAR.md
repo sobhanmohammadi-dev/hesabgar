@@ -304,8 +304,9 @@ preserves original byte offsets for parse errors.
 - Multiplication by a parenthesized expression immediately after a symbol
   without `*`: `x(x + 1)` is a function call, not multiplication.
 - Numeric constant evaluation for `π`/`pi`; `pi` is an ordinary symbol.
-- Partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
-  general symbolic radical simplification beyond guarded power rules.
+- General symbolic radical simplification beyond exact numeric
+  perfect-power extraction and guarded power rules (full rationalization is
+  not implemented).
 - Scientific notation, leading/trailing decimal points, and bar notation
   `|x|` (use `abs(x)`).
 - Variable declarations or assignments in input text.
@@ -325,7 +326,10 @@ positions, relations, equations, and set-token rejection in
 `crates/tusi/tests/display.rs`. Validation, scope, and structured diagnostic
 tests are in `crates/tusi/tests/validation.rs`. Parser property tests for
 round-trip, implicit multiplication, Persian digits, relations, and
-arbitrary token sequences are in `crates/tusi/tests/properties.rs`. Node-ID
+arbitrary token sequences, identity expansion preservation, and partial
+radical value preservation are in `crates/tusi/tests/properties.rs`.
+Algebra tests, including recursive identity rewriting and factorization with
+content, are in `crates/tusi/tests/algebra.rs`. Node-ID
 overlay tests are in `crates/tusi/tests/node_ids.rs`. Fuzz targets for
 expression parsing, relation parsing, and deserialization exist under
 `fuzz/` (excluded from the workspace); they were not executed because

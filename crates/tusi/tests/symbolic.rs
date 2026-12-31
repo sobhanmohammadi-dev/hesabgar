@@ -505,6 +505,52 @@ fn general_roots_parse_and_evaluate() {
 }
 
 #[test]
+fn partial_radical_extraction() {
+    let ctx = Context::new();
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "sqrt(8)")).to_string(),
+        "2*sqrt(2)"
+    );
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "sqrt(12)")).to_string(),
+        "2*sqrt(3)"
+    );
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "sqrt(32)")).to_string(),
+        "4*sqrt(2)"
+    );
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "sqrt(72)")).to_string(),
+        "6*sqrt(2)"
+    );
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "sqrt(8/9)")).to_string(),
+        "2/3*sqrt(2)"
+    );
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "root(72, 3)")).to_string(),
+        "2*root(9, 3)"
+    );
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "root(-16, 3)")).to_string(),
+        "-2*root(2, 3)"
+    );
+    assert_eq!(ctx.simplify(&parse(&ctx, "sqrt(2)")).to_string(), "sqrt(2)");
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "root(2, 3)")).to_string(),
+        "root(2, 3)"
+    );
+    assert_eq!(
+        ctx.simplify(&parse(&ctx, "sqrt(-8)")).to_string(),
+        "sqrt(-8)"
+    );
+    assert_eq!(ctx.simplify(&parse(&ctx, "sqrt(16)")), Expr::integer(4));
+    assert_eq!(ctx.simplify(&parse(&ctx, "root(16, 4)")), Expr::integer(2));
+    let simplified = ctx.simplify(&parse(&ctx, "sqrt(72)"));
+    assert_eq!(ctx.simplify(&simplified), simplified);
+}
+
+#[test]
 fn rational_exponents_evaluate() {
     let ctx = Context::new();
     let x = symbol("x");

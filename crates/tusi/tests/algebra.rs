@@ -179,6 +179,35 @@ fn identity_rules_handle_coefficients_signs_and_non_matches() {
 }
 
 #[test]
+fn identity_rules_apply_recursively() {
+    let ctx = Context::new();
+    let expanded = ctx.parse("x^4 - 1").unwrap();
+    let factor_rule = IdentityId::DifferenceOfSquares.rule(IdentityDirection::Factor);
+    let factored = factor_rule.rewrite(&expanded, 8);
+    assert_ne!(factored, expanded);
+    assert_eq!(ctx.expand(&factored).unwrap(), expanded);
+    assert_eq!(
+        ctx.apply_identity_recursive(&expanded, factor_rule),
+        factored
+    );
+    assert_eq!(factor_rule.rewrite(&expanded, 0), expanded);
+
+    let sum_square = ctx.parse("(x + 1)^2 + 3").unwrap();
+    let expanded_square = ctx.apply_identity_recursive(
+        &sum_square,
+        IdentityId::SquareOfSum.rule(IdentityDirection::Expand),
+    );
+    assert_eq!(expanded_square, ctx.expand(&sum_square).unwrap());
+
+    let nested = ctx.parse("(x + 1)^2 + (y + 1)^2").unwrap();
+    let rewritten = ctx.apply_identity_recursive(
+        &nested,
+        IdentityId::SquareOfSum.rule(IdentityDirection::Expand),
+    );
+    assert_eq!(rewritten, ctx.expand(&nested).unwrap());
+}
+
+#[test]
 fn factorization_with_content_and_context_factor() {
     let ctx = Context::new();
     let poly = Polynomial::from_expr(&ctx.parse("2*x^2 - 2").unwrap()).unwrap();

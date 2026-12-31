@@ -199,10 +199,12 @@ architectural gaps are:
 - parser fuzz targets exist under `fuzz/` but were not executed yet;
 - no sets module;
 - no application-service crate or desktop workspace yet;
-- partial radical extraction (`sqrt(8) -> 2*sqrt(2)`) and general symbolic
-  radical simplification remain limited; display precision and rounding
-  are provided by `DisplayPolicy`, and the v0.0.1 exponent simplification
-  defect is fixed on branch `v0.0.2`;
-- identity rules match a whole expression only, and factorization beyond
-  monic rational linear/x factors returns a remaining factor or
-  `Unsupported` for multivariate inputs.
+- radical simplification extracts numeric rational perfect-power factors up
+  to `1_000_000_000`; full rationalization and general symbolic radical
+  extraction are not implemented; display precision and rounding are
+  provided by `DisplayPolicy`, and the v0.0.1 exponent simplification defect
+  is fixed on branch `v0.0.2`;
+- identity rules are built-in whole-expression/recursive rules without a
+  custom rule builder, and factorization beyond monic rational linear/x
+  factors returns a remaining factor or `Unsupported` for multivariate
+  inputs.

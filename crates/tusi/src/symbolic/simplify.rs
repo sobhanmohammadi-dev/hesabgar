@@ -1,9 +1,9 @@
 //! Guarded canonical simplification rules.
 
-use crate::BigInt;
 use crate::symbolic::Context;
 use crate::symbolic::eval::{exact_nth_root, exact_sqrt, try_exact_rational_power};
 use crate::symbolic::expr::{Expr, ExprKind, Function, make_add, make_mul, make_pow, negate_expr};
+use crate::{BigInt, BigRational, Zero};
 
 pub(crate) fn simplify(expr: &Expr, ctx: &Context, max_passes: usize) -> Expr {
     let mut current = expr.clone();
@@ -45,6 +45,111 @@ fn simplify_node(expr: &Expr, ctx: &Context) -> Expr {
     }
 }
 
+const RADICAL_FACTOR_LIMIT: u64 = 1_000_000_000;
+
+fn bigint_positive_u64(value: &BigInt, limit: u64) -> Option<u64> {
+    let small = value.to_i128()?;
+    if small <= 0 {
+        return None;
+    }
+    let magnitude = small as u128;
+    if magnitude > limit as u128 {
+        return None;
+    }
+    Some(magnitude as u64)
+}
+
+/// Splits `value` into `root^index * rest` using prime factorization.
+fn extract_index_power(mut value: u64, index: u32) -> (u64, u64) {
+    if value <= 1 {
+        return (1, value);
+    }
+    let mut root_part = 1_u64;
+    let mut rest_part = 1_u64;
+    let mut divisor = 2_u64;
+    while divisor.saturating_mul(divisor) <= value {
+        if value % divisor == 0 {
+            let mut exponent = 0_u32;
+            while value % divisor == 0 {
+                value /= divisor;
+                exponent += 1;
+            }
+            let groups = exponent / index;
+            if groups > 0 {
+                root_part = root_part.saturating_mul(divisor.pow(groups));
+            }
+            let leftover = exponent % index;
+            if leftover > 0 {
+                rest_part = rest_part.saturating_mul(divisor.pow(leftover));
+            }
+        }
+        divisor = if divisor == 2 {
+            3
+        } else {
+            divisor.saturating_add(2)
+        };
+    }
+    if value > 1 {
+        rest_part = rest_part.saturating_mul(value);
+    }
+    (root_part, rest_part)
+}
+
+/// Extracts an exact rational coefficient from a numeric radical.
+///
+/// No full rationalization is attempted; perfect `index`-th power factors are
+/// removed from numerator and denominator independently.
+fn simplify_numeric_root(radicand: &BigRational, index: u32) -> Option<Expr> {
+    if index < 2 || radicand.is_zero() {
+        return None;
+    }
+    let negative = radicand.numerator().is_negative();
+    if negative && index % 2 == 0 {
+        return None;
+    }
+    let positive = if negative {
+        BigRational::new(
+            -radicand.numerator().clone(),
+            radicand.denominator().clone(),
+        )
+        .ok()?
+    } else {
+        radicand.clone()
+    };
+    let numerator = bigint_positive_u64(positive.numerator(), RADICAL_FACTOR_LIMIT)?;
+    let denominator = bigint_positive_u64(positive.denominator(), RADICAL_FACTOR_LIMIT)?;
+    let (numerator_root, numerator_rest) = extract_index_power(numerator, index);
+    let (denominator_root, denominator_rest) = extract_index_power(denominator, index);
+    if numerator_root == 1 && denominator_root == 1 {
+        return None;
+    }
+    let coefficient = BigRational::new(
+        BigInt::from_i128(numerator_root as i128),
+        BigInt::from_i128(denominator_root as i128),
+    )
+    .ok()?;
+    let remaining = BigRational::new(
+        BigInt::from_i128(numerator_rest as i128),
+        BigInt::from_i128(denominator_rest as i128),
+    )
+    .ok()?;
+    let mut result = if remaining == BigRational::ONE {
+        Expr::from_big_rational(coefficient)
+    } else {
+        let radicand_expr = Expr::from_big_rational(remaining);
+        let radical = if index == 2 {
+            Expr::function(Function::Sqrt, vec![radicand_expr])
+        } else {
+            Expr::root(radicand_expr, index)
+        };
+        make_mul(vec![Expr::from_big_rational(coefficient), radical])
+    };
+    if negative {
+        result = negate_expr(result);
+    }
+    Some(result)
+}
+
 fn simplify_root(radicand: Expr, index: u32, ctx: &Context) -> Expr {
     if index < 2 || radicand.is_zero() || radicand.is_one() {
         return radicand;
@@ -52,6 +157,9 @@ fn simplify_root(radicand: Expr, index: u32, ctx: &Context) -> Expr {
     if let Some(value) = radicand.as_number() {
         if let Some(root) = exact_nth_root(&value, index) {
             return Expr::from_big_rational(root);
+        }
+        if let Some(simplified) = simplify_numeric_root(&value, index) {
+            return simplified;
         }
         return Expr::root(radicand, index);
     }
@@ -251,6 +359,9 @@ fn simplify_function(function: &Function, args: Vec<Expr>, ctx: &Context) -> Exp
             if let Some(value) = arg.as_number() {
                 if let Some(root) = exact_sqrt(&value) {
                     return Expr::from_big_rational(root);
+                }
+                if let Some(simplified) = simplify_numeric_root(&value, 2) {
+                    return simplified;
                 }
             }
             if let ExprKind::Pow(base, exponent) = &arg.kind {

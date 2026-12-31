@@ -3,7 +3,7 @@
 use proptest::prelude::*;
 
 use tusi::numeric::{ErrorBound, Interval};
-use tusi::symbolic::{Context, Polynomial, Symbol};
+use tusi::symbolic::{Assignment, Context, Polynomial, Symbol};
 use tusi::{BigInt, BigRational, DMatrix, DVector, Rational, Zero};
 
 fn rational_strategy() -> impl Strategy<Value = Rational> {
@@ -395,6 +395,20 @@ proptest! {
                 );
             }
         }
+    }
+
+    #[test]
+    fn partial_radical_extraction_preserves_numeric_value(n in 1_i32..=400) {
+        let ctx = Context::new();
+        let empty = Assignment::new();
+        let expr = ctx.parse(&format!("sqrt({n})")).expect("valid sqrt");
+        let simplified = ctx.simplify(&expr);
+        let (original_value, _) = ctx.eval_approx(&expr, &empty).expect("evaluable");
+        let (simplified_value, _) = ctx
+            .eval_approx(&simplified, &empty)
+            .expect("evaluable");
+        prop_assert!((original_value.to_f64() - simplified_value.to_f64()).abs() < 1e-9);
+        prop_assert_eq!(ctx.simplify(&simplified), simplified);
     }
 
     #[test]
