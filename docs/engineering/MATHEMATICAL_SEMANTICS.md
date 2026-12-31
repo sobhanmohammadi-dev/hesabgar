@@ -141,9 +141,19 @@ Implemented:
   `sqrt(72) -> 6*sqrt(2)`, `sqrt(8/9) -> 2/3*sqrt(2)`,
   `root(72, 3) -> 2*root(9, 3)`, and `root(-16, 3) -> -2*root(2, 3)`.
   Negative radicands are simplified only for odd indices; even roots of
-  negatives stay unchanged. No full denominator rationalization or
-  symbolic radicand extraction is implemented, and larger radicands stay
-  unchanged.
+  negatives stay unchanged.
+- Numeric square roots also rationalize and combine within the same bound.
+  When the remaining denominator after extraction is greater than one and
+  `numerator * denominator <= 1_000_000_000`, simplification multiplies
+  numerator and denominator by it: `sqrt(2/3) -> 1/3*sqrt(6)` and
+  `sqrt(3/2) -> 1/2*sqrt(6)`. A reciprocal of a positive numeric square-root
+  factor is rationalized: `1/sqrt(2) -> 1/2*sqrt(2)` and `1/sqrt(8) ->
+  1/4*sqrt(2)`. In a product, positive numeric square-root factors combine
+  as `sqrt(a)*sqrt(b) = sqrt(a*b)` while the product stays in bounds:
+  `sqrt(2)*sqrt(3) -> sqrt(6)` and `sqrt(2)/sqrt(3) -> 1/3*sqrt(6)`.
+  Negative square roots are not combined, odd roots are not rationalized,
+  and conjugate rationalization such as `1/(1 + sqrt(2))` or symbolic
+  radicand extraction is not implemented. Larger radicands stay unchanged.
 - Exact rational-exponent evaluation uses the reduced exponent `p/q` with
   `2 <= q <= 4096` and `|p| <= 4096`. It computes the exact rational
   `q`-th root when one exists and raises that root to `p`. Examples:

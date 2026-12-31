@@ -71,6 +71,10 @@ version at or above `1.0.0` is permitted during development.
   `Polynomial::factor_with_content`, recursive factorization of a remaining
   univariate factor, and a checked factorization preservation property for
   small bivariate polynomials.
+- Bounded numeric square-root denominator rationalization, rationalization
+  of reciprocal numeric square-root factors, and combination of positive
+  numeric square-root products in simplification; rationalized-radical
+  value-preservation property.
 
 ### Changed
 

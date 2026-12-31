@@ -23,11 +23,12 @@ fn simplify_node(expr: &Expr, ctx: &Context) -> Expr {
         ExprKind::Add(terms) => {
             make_add(terms.iter().map(|term| simplify_node(term, ctx)).collect())
         }
-        ExprKind::Mul(factors) => make_mul(
+        ExprKind::Mul(factors) => simplify_mul(
             factors
                 .iter()
                 .map(|factor| simplify_node(factor, ctx))
                 .collect(),
+            ctx,
         ),
         ExprKind::Pow(base, exponent) => {
             let base = simplify_node(base, ctx);
@@ -95,10 +96,72 @@ fn extract_index_power(mut value: u64, index: u32) -> (u64, u64) {
     (root_part, rest_part)
 }
 
+fn within_radical_limit(value: &BigRational) -> bool {
+    !value.numerator().is_negative()
+        && bigint_positive_u64(value.numerator(), RADICAL_FACTOR_LIMIT).is_some()
+        && bigint_positive_u64(value.denominator(), RADICAL_FACTOR_LIMIT).is_some()
+}
+
+fn numeric_sqrt_radicand(expr: &Expr) -> Option<BigRational> {
+    let ExprKind::Function(Function::Sqrt, args) = &expr.kind else {
+        return None;
+    };
+    if args.len() != 1 {
+        return None;
+    }
+    let radicand = args[0].as_number()?;
+    if radicand.numerator().is_positive() {
+        Some(radicand)
+    } else {
+        None
+    }
+}
+
+/// Combines numeric square roots in a product.
+fn simplify_mul(simplified: Vec<Expr>, ctx: &Context) -> Expr {
+    let multiplied = make_mul(simplified);
+    let ExprKind::Mul(factors) = &multiplied.kind else {
+        return multiplied;
+    };
+    let mut kept = Vec::new();
+    let mut radical_product: Option<BigRational> = None;
+    let mut radical_count = 0_usize;
+    let mut single_radical = None;
+    for factor in factors {
+        if let Some(radicand) = numeric_sqrt_radicand(factor) {
+            let candidate = match &radical_product {
+                Some(current) => current.clone() * radicand,
+                None => radicand,
+            };
+            if within_radical_limit(&candidate) {
+                if radical_count == 0 {
+                    single_radical = Some(factor.clone());
+                }
+                radical_product = Some(candidate);
+                radical_count += 1;
+                continue;
+            }
+        }
+        kept.push(factor.clone());
+    }
+    if let Some(product) = radical_product {
+        if radical_count == 1 {
+            if let Some(original) = single_radical {
+                kept.push(original);
+            }
+        } else {
+            kept.push(simplify_root(Expr::from_big_rational(product), 2, ctx));
+        }
+    }
+    make_mul(kept)
+}
+
 /// Extracts an exact rational coefficient from a numeric radical.
 ///
-/// No full rationalization is attempted; perfect `index`-th power factors are
-/// removed from numerator and denominator independently.
+/// Perfect `index`-th power factors are removed from numerator and denominator.
+/// For square roots, a remaining denominator is rationalized by multiplying
+/// numerator and denominator by it when the product stays in bounds. Other
+/// indices are not rationalized.
 fn simplify_numeric_root(radicand: &BigRational, index: u32) -> Option<Expr> {
     if index < 2 || radicand.is_zero() {
         return None;
@@ -120,17 +183,34 @@ fn simplify_numeric_root(radicand: &BigRational, index: u32) -> Option<Expr> {
     let denominator = bigint_positive_u64(positive.denominator(), RADICAL_FACTOR_LIMIT)?;
     let (numerator_root, numerator_rest) = extract_index_power(numerator, index);
     let (denominator_root, denominator_rest) = extract_index_power(denominator, index);
-    if numerator_root == 1 && denominator_root == 1 {
+    let extracted = numerator_root != 1 || denominator_root != 1;
+    let mut coefficient_denominator = denominator_root;
+    let mut remaining_numerator = numerator_rest;
+    let mut remaining_denominator = denominator_rest;
+    let mut rationalized = false;
+    if index == 2 && denominator_rest > 1 {
+        if let Some(product) = numerator_rest.checked_mul(denominator_rest) {
+            if product <= RADICAL_FACTOR_LIMIT {
+                if let Some(scaled_denominator) = denominator_root.checked_mul(denominator_rest) {
+                    coefficient_denominator = scaled_denominator;
+                    remaining_numerator = product;
+                    remaining_denominator = 1;
+                    rationalized = true;
+                }
+            }
+        }
+    }
+    if !extracted && !rationalized {
         return None;
     }
     let coefficient = BigRational::new(
         BigInt::from_i128(numerator_root as i128),
-        BigInt::from_i128(denominator_root as i128),
+        BigInt::from_i128(coefficient_denominator as i128),
     )
     .ok()?;
     let remaining = BigRational::new(
-        BigInt::from_i128(numerator_rest as i128),
-        BigInt::from_i128(denominator_rest as i128),
+        BigInt::from_i128(remaining_numerator as i128),
+        BigInt::from_i128(remaining_denominator as i128),
     )
     .ok()?;
     let mut result = if remaining == BigRational::ONE {
@@ -246,6 +326,35 @@ fn strip_negative(expr: &Expr) -> Option<Expr> {
     }
 }
 
+fn split_coefficient_and_sqrt(expr: &Expr) -> Option<(BigRational, Expr, BigRational)> {
+    if let Some(radicand) = numeric_sqrt_radicand(expr) {
+        return Some((BigRational::ONE, expr.clone(), radicand));
+    }
+    let ExprKind::Mul(factors) = &expr.kind else {
+        return None;
+    };
+    let mut coefficient: Option<BigRational> = None;
+    let mut radical: Option<(Expr, BigRational)> = None;
+    for factor in factors {
+        if let Some(number) = factor.as_number() {
+            if coefficient.replace(number).is_some() {
+                return None;
+            }
+            continue;
+        }
+        let radicand = numeric_sqrt_radicand(factor)?;
+        if radical.replace((factor.clone(), radicand)).is_some() {
+            return None;
+        }
+    }
+    let coefficient = coefficient?;
+    if coefficient.is_zero() {
+        return None;
+    }
+    let (radical_expr, radicand) = radical?;
+    Some((coefficient, radical_expr, radicand))
+}
+
 fn simplify_pow(base: Expr, exponent: Expr, ctx: &Context) -> Expr {
     if let ExprKind::Pow(inner_base, inner_exponent) = &base.kind {
         if inner_exponent.is_number() && exponent.is_number() {
@@ -277,6 +386,14 @@ fn simplify_pow(base: Expr, exponent: Expr, ctx: &Context) -> Expr {
         if !exp_value.is_integer() {
             if let Some(result) = try_exact_rational_power(&value, &exp_value) {
                 return Expr::from_big_rational(result);
+            }
+        }
+    }
+    if matches!(exponent.as_integer(), Some(value) if *value == BigInt::from_i128(-1)) {
+        if let Some((coefficient, radical, radicand)) = split_coefficient_and_sqrt(&base) {
+            let denominator = coefficient * radicand;
+            if let Ok(inverse) = denominator.reciprocal() {
+                return make_mul(vec![Expr::from_big_rational(inverse), radical]);
             }
         }
     }

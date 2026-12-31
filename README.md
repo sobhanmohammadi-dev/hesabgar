@@ -85,7 +85,10 @@ Implemented and tested:
   checked polynomial factorization with leading-coefficient content,
   rational linear factors, and multivariate common monomials, plus
   `Context::factor`; partial numeric radical extraction (`sqrt(8) ->
-  2*sqrt(2)`) for rational radicands up to `1_000_000_000`.
+  2*sqrt(2)`), bounded square-root rationalization (`sqrt(2/3) ->
+  1/3*sqrt(6)`, `1/sqrt(2) -> 1/2*sqrt(2)`), and square-root product
+  combination (`sqrt(2)*sqrt(3) -> sqrt(6)`) for rational radicands up to
+  `1_000_000_000`.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -98,8 +101,10 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 - execution of the `cargo-fuzz` parser targets (targets exist under `fuzz/`
   but were not run in this offline session);
 - general symbolic radical simplification beyond numeric rational
-  perfect-power extraction and full rationalization; full multivariate or
-  higher-degree irreducible factorization; custom identity rules;
+  perfect-power extraction, bounded square-root rationalization and product
+  combination (conjugate and odd-root rationalization are missing); full
+  multivariate or higher-degree irreducible factorization; custom identity
+  rules;
 - step-by-step transformation API with AST node IDs;
 - application services and desktop workspace.
 

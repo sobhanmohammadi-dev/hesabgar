@@ -1,4 +1,4 @@
-date: 2026-12-31T07:06:26Z
+date: 2026-12-31T07:12:28Z
 uname: Linux 4.19.0-gvisor x86_64
 cpus: 2
 rustc: rustc 1.101.0 (4fe83d837 2026-12-22)
@@ -6,23 +6,23 @@ cargo: cargo 1.101.0 (6b5fa4792 2026-12-16)
 scope: cargo bench --bench symbolic
 
    Compiling tusi v0.4.0 (/workspace/chats/1528fe8d76f2777d82bbd270/crates/tusi)
-    Finished `bench` profile [optimized] target(s) in 8.39s
+    Finished `bench` profile [optimized] target(s) in 9.06s
      Running benches/symbolic.rs (target/release/build/tusi/253b04aba3256ec4/out/symbolic-253b04aba3256ec4)
 tusi v0.4.0 symbolic benchmark
 profile: release
 
-symbolic::parse                             20000 iterations       492049996 ns total     24602.5 ns/op  checksum=0
-symbolic::print                             20000 iterations        21331909 ns total      1066.6 ns/op  checksum=0
-symbolic::simplify                          10000 iterations       275079474 ns total     27507.9 ns/op  checksum=0
-symbolic::identity_apply                    10000 iterations       229295518 ns total     22929.6 ns/op  checksum=0
-symbolic::eval_exact                        20000 iterations       291605312 ns total     14580.3 ns/op  checksum=0
-symbolic::eval_nth_root                     10000 iterations        74053363 ns total      7405.3 ns/op  checksum=0
-symbolic::eval_rational_power               10000 iterations        69286885 ns total      6928.7 ns/op  checksum=0
-display::format_rational                    50000 iterations        29609581 ns total       592.2 ns/op  checksum=0
-symbolic::differentiate                      5000 iterations       689588710 ns total    137917.7 ns/op  checksum=0
-symbolic::integrate                          5000 iterations       307211852 ns total     61442.4 ns/op  checksum=0
-symbolic::expand                             2000 iterations      2765021698 ns total   1382510.8 ns/op  checksum=0
-symbolic::poly_mul                           2000 iterations      1476376479 ns total    738188.2 ns/op  checksum=0
-symbolic::poly_gcd                           2000 iterations        47698453 ns total     23849.2 ns/op  checksum=0
-symbolic::poly_factor                        2000 iterations       174561806 ns total     87280.9 ns/op  checksum=0
-symbolic::solve_quadratic                    5000 iterations       467428906 ns total     93485.8 ns/op  checksum=0
+symbolic::parse                             20000 iterations       498114629 ns total     24905.7 ns/op  checksum=0
+symbolic::print                             20000 iterations        30208870 ns total      1510.4 ns/op  checksum=0
+symbolic::simplify                          10000 iterations       370686884 ns total     37068.7 ns/op  checksum=0
+symbolic::identity_apply                    10000 iterations       256029559 ns total     25603.0 ns/op  checksum=0
+symbolic::eval_exact                        20000 iterations       292088173 ns total     14604.4 ns/op  checksum=0
+symbolic::eval_nth_root                     10000 iterations        98634119 ns total      9863.4 ns/op  checksum=0
+symbolic::eval_rational_power               10000 iterations        97257938 ns total      9725.8 ns/op  checksum=0
+display::format_rational                    50000 iterations        42114102 ns total       842.3 ns/op  checksum=0
+symbolic::differentiate                      5000 iterations       748294463 ns total    149658.9 ns/op  checksum=0
+symbolic::integrate                          5000 iterations       345235433 ns total     69047.1 ns/op  checksum=0
+symbolic::expand                             2000 iterations      3081495336 ns total   1540747.7 ns/op  checksum=0
+symbolic::poly_mul                           2000 iterations      1455176257 ns total    727588.1 ns/op  checksum=0
+symbolic::poly_gcd                           2000 iterations        72051702 ns total     36025.9 ns/op  checksum=0
+symbolic::poly_factor                        2000 iterations       214383209 ns total    107191.6 ns/op  checksum=0
+symbolic::solve_quadratic                    5000 iterations       513860284 ns total    102772.1 ns/op  checksum=0

@@ -36,7 +36,7 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 127 integration + 145 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 129 integration + 145 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | not re-run in this slice; examples build | build pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
@@ -65,11 +65,11 @@ Integration tests (`crates/tusi/tests/`):
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
-| `properties.rs` | 20 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, checked factorization preservation) |
-| `symbolic.rs` | 19 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
+| `properties.rs` | 21 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation) |
+| `symbolic.rs` | 20 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 127 integration tests and 145 doc tests.
+Total: 129 integration tests and 145 doc tests.
 
 Other:
 
@@ -89,7 +89,7 @@ Other:
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
 | Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
-| Property-based testing | 20 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, and checked factorization preservation; no solver properties yet |
+| Property-based testing | 21 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, and checked factorization preservation; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | None for transformation steps (step API does not exist yet) |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
@@ -122,6 +122,9 @@ The property suite verifies, among others:
   expands to the same polynomial as its input for small numeric parameters;
 - partial radical value preservation: simplified `sqrt(n)` stays numerically
   equivalent and idempotent for `n` in `1..=400`;
+- rationalized-radical value preservation: `sqrt(p/q)`, `1/sqrt(p)`, and
+  `sqrt(p)*sqrt(q)` stay numerically equivalent and idempotent for `p`, `q`
+  in `1..=100`;
 - checked factorization preservation: for small bivariate degree-two
   polynomials, content times factors equals the original polynomial, the
   factorization expands to the original expression, and `Context::factor`
@@ -137,10 +140,12 @@ be added when those features are implemented.
   and covered by `nested_power_identity_is_domain_guarded`; other nested
   power combinations with negative or unknown bases are intentionally left
   unchanged until domain-aware rules are extended.
-- Partial numeric radical extraction is bounded to rational radicands with
-  numerator and denominator up to `1_000_000_000`; full rationalization,
-  symbolic radicand extraction, and larger radicands are not tested or
-  implemented.
+- Numeric radical extraction, rationalization, and product combination are
+  bounded to rational radicands with numerator and denominator up to
+  `1_000_000_000`; for square roots, rationalization requires the remaining
+  numerator times denominator to stay within that limit. Conjugate
+  rationalization, odd-root rationalization, symbolic radicand extraction,
+  and larger radicands are not tested or implemented.
 - Display precision beyond 100 decimal places is rejected by policy; no
   test covers every value of `decimal_places` from 0 to 100.
 - Factorization with non-unit leading coefficient is tested for content

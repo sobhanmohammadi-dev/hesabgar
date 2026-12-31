@@ -551,6 +551,38 @@ fn partial_radical_extraction() {
 }
 
 #[test]
+fn radical_rationalization_and_products() {
+    let ctx = Context::new();
+    let cases = [
+        ("sqrt(2/3)", "1/3*sqrt(6)"),
+        ("sqrt(3/2)", "1/2*sqrt(6)"),
+        ("sqrt(8/3)", "2/3*sqrt(6)"),
+        ("1/sqrt(2)", "1/2*sqrt(2)"),
+        ("1/sqrt(8)", "1/4*sqrt(2)"),
+        ("sqrt(2)*sqrt(3)", "sqrt(6)"),
+        ("sqrt(2)*sqrt(8)", "4"),
+        ("sqrt(2)*sqrt(3)*sqrt(6)", "6"),
+        ("2*sqrt(2)*sqrt(3)", "2*sqrt(6)"),
+        ("sqrt(2)/sqrt(3)", "1/3*sqrt(6)"),
+        ("sqrt(2)/sqrt(8)", "1/2"),
+    ];
+    for (input, expected) in cases {
+        let expr = parse(&ctx, input);
+        let simplified = ctx.simplify(&expr);
+        assert_eq!(simplified.to_string(), expected, "input: {input}");
+        assert_eq!(
+            ctx.simplify(&simplified),
+            simplified,
+            "idempotence: {input}"
+        );
+    }
+    let negative_product = parse(&ctx, "sqrt(-2)*sqrt(3)");
+    assert_eq!(ctx.simplify(&negative_product), negative_product);
+    let large_denominator = parse(&ctx, "sqrt(2/999999937)");
+    assert_eq!(ctx.simplify(&large_denominator), large_denominator);
+}
+
+#[test]
 fn rational_exponents_evaluate() {
     let ctx = Context::new();
     let x = symbol("x");

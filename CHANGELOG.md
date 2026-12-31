@@ -79,6 +79,10 @@ at or above `1.0.0` are not permitted during this roadmap.
   `Polynomial::factor_with_content` and `Polynomial::factor` extract common
   monomial factors and recursively factor a remaining univariate factor;
   factorization preservation proptest and algebra tests cover the change.
+- Bounded numeric square-root rationalization and product combination in
+  simplification: `sqrt(2/3) -> 1/3*sqrt(6)`, `1/sqrt(2) -> 1/2*sqrt(2)`,
+  `sqrt(2)*sqrt(3) -> sqrt(6)`, and `sqrt(2)/sqrt(3) -> 1/3*sqrt(6)`;
+  rationalized-radical value-preservation proptest covers the change.
 
 ### Fixed
 

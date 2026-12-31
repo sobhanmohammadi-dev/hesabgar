@@ -412,6 +412,26 @@ proptest! {
     }
 
     #[test]
+    fn rationalized_radicals_preserve_numeric_value(p in 1_i32..=100, q in 1_i32..=100) {
+        let ctx = Context::new();
+        let empty = Assignment::new();
+        for text in [
+            format!("sqrt({p}/{q})"),
+            format!("1/sqrt({p})"),
+            format!("sqrt({p})*sqrt({q})"),
+        ] {
+            let expr = ctx.parse(&text).expect("valid radical");
+            let simplified = ctx.simplify(&expr);
+            let (original_value, _) = ctx.eval_approx(&expr, &empty).expect("evaluable");
+            let (simplified_value, _) = ctx
+                .eval_approx(&simplified, &empty)
+                .expect("evaluable");
+            prop_assert!((original_value.to_f64() - simplified_value.to_f64()).abs() < 1e-9);
+            prop_assert_eq!(ctx.simplify(&simplified), simplified);
+        }
+    }
+
+    #[test]
     fn checked_factorization_preserves_polynomial(
         a in -5_i32..=5,
         b in -5_i32..=5,
