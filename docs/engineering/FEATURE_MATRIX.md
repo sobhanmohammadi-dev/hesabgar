@@ -55,7 +55,7 @@ A capability is not marked complete merely because a function exists.
 | Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes; tests |
 | Structured diagnostics | Partial | `Diagnostic`, `DiagnosticCode` (`E001`–`E007`), `DiagnosticSeverity`, `Span`, and suggestion support for validation/scope; `ParseError` still uses position/reason without codes, end spans, or suggestions; validator diagnostics are not span-attached yet |
 | Step-by-step solving API | Missing | See `STEP_API.md` |
-| AST node IDs / changed regions | Missing | Required for step API |
+| AST node IDs / changed regions | Partial | `Expr::node_ids()` returns deterministic state-local `NodeIdMap` with pre-order `NodeId`s, child paths, subtrees, and lookups; no cross-step reconciliation or changed-region type yet |
 | Equation solution verification against original | Partial | Denominator root filtering only; no general substitution verification or trace |
 | Finite set operations | Missing | No set module |
 | Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests |
@@ -63,7 +63,7 @@ A capability is not marked complete merely because a function exists.
 | Workspace document serialization | Missing | No desktop workspace |
 | Desktop application | Missing | No UI code or framework choice yet |
 | Cross-platform core | Implemented | Pure Rust std, no OS/UI deps, no unsafe; only Linux x86_64 run locally |
-| Fuzz testing | Missing | No fuzz targets |
+| Fuzz testing | Partial | `fuzz/` has `cargo-fuzz` targets for expression parsing, relation parsing, and deserialization; excluded from workspace and not executed yet because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 | Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
 | Golden transformation tests | Missing | No step API |
 | Benchmarks | Partial | 3 custom benchmark binaries; archived v0.4.0 data, local v0.0.1 baseline, and local v0.0.2 run; v0.0.2 adds nth-root, rational-power, and display-format cases; no factor/set/step/serialization benchmarks |
@@ -79,7 +79,7 @@ the parser adds Unicode/Persian-digit normalization, implicit
 multiplication, and relation/equation parsing; the semantic slice adds a
 scope API, standalone validation, structured diagnostics, and parser
 property tests. The project is not yet a complete mathematical assistant:
-sets, step traces, AST node identity, parser fuzzing, complete type/operand
-validation, input declaration/assignment syntax, partial radical
-extraction, and the desktop workspace are still missing. The v0.0.1
+sets, step traces with cross-step node identity, complete type/operand
+validation, unexecuted fuzz targets, input declaration/assignment syntax,
+partial radical extraction, and the desktop workspace are still missing. The v0.0.1
 exponent simplification defect is fixed and covered by regression tests.

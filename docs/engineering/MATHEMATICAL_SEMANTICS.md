@@ -220,6 +220,14 @@ Implemented:
 ## 6. Expressions, equations, and problems
 
 - `Expr` is a mathematical expression without an equality relation.
+- `Expr::node_ids()` returns a `NodeIdMap` that assigns deterministic
+  pre-order `NodeId` values from `1` to a single expression state. Child
+  paths use zero-based indices in canonical child order: sorted sum terms
+  or product factors, `[base, exponent]` for powers, `[radicand]` for
+  roots, and stored arguments for functions. The map exposes root ID, all
+  IDs, path lookup, subtree lookup, and ID-at-path lookup. It is an
+  overlay: expression equality, hashing, printing, and serialization do not
+  change. IDs are state-local and do not yet track nodes across steps.
 - `Equation::new(lhs, rhs)` stores two expressions and exposes `lhs()`,
   `rhs()`, and `difference()` (`lhs - rhs`).
 - `Context::parse_relation` parses one relation into `Relation { lhs,

@@ -36,9 +36,9 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 113 integration + 138 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 117 integration + 141 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
-| Example runs | all 5 examples | pass |
+| Example runs | not re-run in this slice; examples build | build pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
 | Version policy | `bash crates/tusi/scripts/check-version.sh` | pass: tusi 0.4.0 < 1.0.0 |
 | Package | `cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify --list` | pass |
@@ -63,33 +63,36 @@ Integration tests (`crates/tusi/tests/`):
 | `linear.rs` | 10 | static vector/matrix operations |
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
-| `properties.rs` | 16 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip) |
+| `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
+| `properties.rs` | 17 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety) |
 | `symbolic.rs` | 18 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 113 integration tests and 138 doc tests.
+Total: 117 integration tests and 141 doc tests.
 
 Other:
 
-- 138 doctests on public items, including all major types and APIs.
+- 141 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
   `stage4`.
-- No fuzz targets, no differential test harness, no golden step tests, no
-  desktop tests.
+- Fuzz targets exist under `fuzz/` for expression parsing, relation parsing,
+  and deserialization, but they are excluded from the workspace and were not
+  executed because `cargo-fuzz` and nightly were unavailable. No differential
+  test harness, no golden step tests, and no desktop tests.
 
 ## 4. Coverage against verification methods
 
 | Method | Current state |
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs` |
-| Property-based testing | 16 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, and relation round-trip; no solver properties yet |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
+| Property-based testing | 17 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, and token-soup parser safety; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | None for transformation steps (step API does not exist yet) |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
-| Fuzz testing | Not implemented |
+| Fuzz testing | Targets added under `fuzz/` using `cargo-fuzz`; not executed because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 
 ## 5. Properties currently checked
 
@@ -110,7 +113,10 @@ The property suite verifies, among others:
 - symbolic expression parse/print/reparse equality and serialization prefix;
 - implicit multiplication equivalence with explicit `*`;
 - Persian-digit and ASCII expression equivalence;
-- relation parse/print/reparse equality across all six relation operators.
+- relation parse/print/reparse equality across all six relation operators;
+- token-soup input safety: accepted expressions round-trip through printing,
+  serialization, node-ID mapping, and validation; accepted relations
+  round-trip through printing.
 
 Properties are only applied under stated preconditions (for example nonzero
 denominator). Further properties for sets, solving correctness, and
@@ -139,8 +145,10 @@ implemented.
   and `ParseError` has not migrated to `Diagnostic`.
 - Input text has no variable declaration or assignment statement syntax;
   scopes are a Rust API only.
-- AST node identity, parser fuzz targets, and further validator/parser
-  regression cases are not implemented yet.
+- `NodeIdMap` is state-local; cross-step node-ID reconciliation and changed
+  regions are not implemented yet.
+- Parser fuzz targets exist but have not been executed. Span-attached
+  validator diagnostics and further regression cases remain open.
 - Sets (M14–M18) and step API: no tests because no implementation.
 - Cross-platform/CI execution: only local `x86_64-unknown-linux-gnu` with
   Rust 1.101.0 was run; MSRV 1.85 and other operating systems were not run

@@ -82,7 +82,7 @@ pub use numeric::{
 };
 pub use symbolic::{
     Assignment, Context, Diagnostic, DiagnosticCode, DiagnosticSeverity, Equation, Expr, Function,
-    LimitPoint, LimitResult, LinearSystemSolution, ParseError, Polynomial, Relation,
-    RelationOperator, Scope, SolutionSet, Span, Symbol, SymbolAssumptions, Value,
+    LimitPoint, LimitResult, LinearSystemSolution, NodeId, NodeIdMap, ParseError, Polynomial,
+    Relation, RelationOperator, Scope, SolutionSet, Span, Symbol, SymbolAssumptions, Value,
     VariableDeclaration,
 };

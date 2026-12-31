@@ -51,6 +51,13 @@ at or above `1.0.0` are not permitted during this roadmap.
   and validation integration tests in `tests/validation.rs`.
 - Constants policy documented: `π`/`pi` is an ordinary symbol with no
   built-in numeric approximation yet.
+- AST node identity overlay: `NodeId`, `NodeIdMap`, and `Expr::node_ids()`
+  provide deterministic pre-order IDs, child paths, subtrees, and lookups
+  for a single expression state without changing expression semantics.
+- Parser fuzz targets under `fuzz/` for expression parsing, relation
+  parsing, and deserialization (`cargo-fuzz`; excluded from the workspace; not
+  executed in this session).
+- Token-soup parser property test and node-ID integration tests.
 
 ### Fixed
 

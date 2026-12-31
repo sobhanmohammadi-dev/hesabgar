@@ -324,6 +324,10 @@ positions, relations, equations, and set-token rejection in
 `crates/tusi/tests/symbolic.rs`. Display precision and rounding tests are in
 `crates/tusi/tests/display.rs`. Validation, scope, and structured diagnostic
 tests are in `crates/tusi/tests/validation.rs`. Parser property tests for
-round-trip, implicit multiplication, Persian digits, and relations are in
-`crates/tusi/tests/properties.rs`. Fuzz targets, AST node identity, and
-span-attached validator diagnostics are not implemented yet.
+round-trip, implicit multiplication, Persian digits, relations, and
+arbitrary token sequences are in `crates/tusi/tests/properties.rs`. Node-ID
+overlay tests are in `crates/tusi/tests/node_ids.rs`. Fuzz targets for
+expression parsing, relation parsing, and deserialization exist under
+`fuzz/` (excluded from the workspace); they were not executed because
+`cargo-fuzz` and nightly were unavailable. Span-attached validator
+diagnostics remain unimplemented.

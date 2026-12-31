@@ -2,6 +2,9 @@
 members = [
     "crates/tusi",
 ]
+exclude = [
+    "fuzz",
+]
 resolver = "2"
 
 # hesabgar is a pre-1.0 project. The workspace root has no package version;

@@ -76,7 +76,9 @@ Implemented and tested:
 - variable scope API (`Scope`) with declarations, assumptions, validated
   assignments, and conflict checks; semantic validation through
   `Context::validate*` returning structured `Diagnostic` codes, severity,
-  optional spans, and suggestions; parser property tests.
+  optional spans, and suggestions; parser property tests;
+- state-local AST node identity through `Expr::node_ids()`, `NodeId`, and
+  `NodeIdMap`, with deterministic pre-order IDs and child-path lookup.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -85,7 +87,9 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   migration of `ParseError` to the structured diagnostic model;
 - variable declarations/assignments as input-text statements (scope is a
   Rust API only);
-- parser fuzz targets and AST node identity for the step API;
+- cross-step node identity and changed regions for the step API;
+- execution of the `cargo-fuzz` parser targets (targets exist under `fuzz/`
+  but were not run in this offline session);
 - partial radical extraction (for example `sqrt(8) -> 2*sqrt(2)`) and
   symbolic radical simplification beyond guarded power rules;
 - step-by-step transformation API with AST node IDs;

@@ -40,10 +40,11 @@ breadth, and careful reasoning.
 | `symbolic::Expr`, `Symbol`, assumptions | Implemented (v0.4.0) | Canonical expressions, guarded rules, declared symbol domains |
 | `symbolic::Context`, parser, serialization | Implemented (v0.4.0, extended v0.1.0 branch) | Bounded parser, `ParseError`, `tusi-expr-v1:` format, `Limits`; Unicode/Persian-digit normalization, implicit multiplication, `Relation`/`parse_relation`/`parse_equation` |
 | `symbolic::Scope`, validation, diagnostics | Implemented (hesabgar v0.1.0 branch) | `Scope`/`VariableDeclaration` declarations, assignments, assumptions, conflicts; `Context::validate*` semantic checks return `Diagnostic` with `DiagnosticCode` (`E001`–`E007`), severity, optional span, and suggestion |
+| `symbolic::NodeId`, `NodeIdMap` | Implemented (hesabgar v0.1.0 branch) | State-local deterministic node IDs and child paths through `Expr::node_ids()`; no cross-step reconciliation yet |
 | Symbolic evaluation | Implemented (v0.4.0, extended v0.0.2) | Exact `BigRational`; approximate `Float` with `ErrorBound`; general real roots and rational exponents |
 | `symbolic::Polynomial` | Implemented (v0.4.0) | Sparse multivariate polynomial ring; univariate GCD, roots, partial factorization |
 | Calculus and solvers | Implemented (v0.4.0) | Derivatives, basic integrals, basic limits, real polynomial/rational equations, linear systems |
-| `proptest` property tests | Implemented (v0.3.0, extended v0.4.0 and v0.1.0 branch) | Dev-dependency only; 16 properties, including parser and relation round-trips |
+| `proptest` property tests | Implemented (v0.3.0, extended v0.4.0 and v0.1.0 branch) | Dev-dependency only; 17 properties, including parser, relation, and token-soup checks |
 
 ## Installation
 

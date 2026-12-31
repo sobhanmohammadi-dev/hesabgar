@@ -1,0 +1,35 @@
+[package]
+name = "tusi-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+tusi = { path = "../crates/tusi" }
+
+[[bin]]
+name = "parse_expression"
+path = "fuzz_targets/parse_expression.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_relation"
+path = "fuzz_targets/parse_relation.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "deserialize_expression"
+path = "fuzz_targets/deserialize_expression.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]

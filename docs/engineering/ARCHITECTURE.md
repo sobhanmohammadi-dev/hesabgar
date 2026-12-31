@@ -19,6 +19,7 @@ hesabgar/
 ├── Cargo.lock                  workspace lockfile
 ├── .github/                    CI, security, issue and PR templates
 ├── docs/engineering/           project engineering documents
+├── fuzz/                       cargo-fuzz targets (excluded from workspace)
 └── crates/tusi/                mathematical library (version 0.4.0)
 ```
 
@@ -47,6 +48,7 @@ tusi (lib.rs public façade)
     ├── diagnostics        Diagnostic, DiagnosticCode, DiagnosticSeverity, Span
     ├── scope              Scope, VariableDeclaration, assumption checks
     ├── validate           standalone expression/relation/equation checks
+    ├── node_id            NodeId, NodeIdMap, deterministic overlay traversal
     ├── eval               Value, Assignment, exact/approximate evaluation
     ├── simplify           guarded canonical rewriting
     ├── poly               sparse multivariate Polynomial over BigRational
@@ -84,7 +86,8 @@ Dependency rules in the current implementation:
 - The public validation/scope API is `Context::validate`,
   `validate_with_scope`, `validate_relation`, `validate_equation`, `Scope`,
   `VariableDeclaration`, `Diagnostic`, `DiagnosticCode`,
-  `DiagnosticSeverity`, and `Span`.
+  `DiagnosticSeverity`, and `Span`. Node identity uses `Expr::node_ids()`,
+  `NodeId`, and `NodeIdMap` as a separate state-local overlay.
 - No API in Tusi accepts a window, canvas, or UI event type.
 
 ## 4. Planned architecture for upcoming milestones
@@ -152,8 +155,8 @@ Implemented:
   `Hash`, and `Ord` as appropriate; they are not wired to a serialization
   crate yet because Tusi has no runtime dependencies.
 - `Equation`, `SolutionSet`, `LinearSystemSolution`, `Value`, `Assignment`,
-  `ParseError`, `Limits`, `Scope`, `VariableDeclaration`, `Diagnostic`, and
-  `Span` are public Rust data types.
+  `ParseError`, `Limits`, `Scope`, `VariableDeclaration`, `Diagnostic`,
+  `Span`, `NodeId`, and `NodeIdMap` are public Rust data types.
 
 Planned:
 
@@ -179,7 +182,8 @@ Planned:
 See `FEATURE_MATRIX.md` and `REPOSITORY_AUDIT.md` for details. The main
 architectural gaps are:
 
-- no step/trace model or stable node identifiers;
+- no step/trace model or cross-step node reconciliation; `NodeIdMap` is
+  state-local and does not yet preserve IDs across transformations;
 - validation is conservative and returned diagnostics have no AST spans;
   `ParseError` still uses its own syntax/limit model instead of
   `Diagnostic`;
@@ -187,7 +191,7 @@ architectural gaps are:
   missing and `Context::parse` remains expression-only;
 - `Scope` exists as a Rust API, but input text has no declaration or
   assignment statements;
-- no parser fuzz targets;
+- parser fuzz targets exist under `fuzz/` but were not executed yet;
 - no sets module;
 - no application-service crate or desktop workspace yet;
 - partial radical extraction (`sqrt(8) -> 2*sqrt(2)`) and general symbolic

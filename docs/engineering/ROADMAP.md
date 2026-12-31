@@ -104,7 +104,7 @@ Status: branch `v0.1.0` started from pushed `v0.0.2`. Landed parser slice
   subset/superset tokens produce a clear unsupported error.
 - Parser tests and updated grammar documentation.
 
-Landed semantic slice (local branch, pending push):
+Landed semantic slice (pushed as `030ed2f`):
 
 - Constants policy documented: `π` maps to the ordinary symbol `pi` with
   no built-in numeric approximation; users may assign or constrain `pi`
@@ -124,19 +124,34 @@ Landed semantic slice (local branch, pending push):
   multiplication, Persian-digit normalization, and relation round-trip.
 - Tests in `tests/validation.rs` and expanded `tests/properties.rs`.
 
+Landed identity and fuzz slice (local branch, pending push):
+
+- AST node identity overlay: `NodeId`, `NodeIdMap`, and
+  `Expr::node_ids()` assign deterministic pre-order IDs starting at `1`
+  without changing expression equality, printing, or serialization. The
+  map exposes root ID, IDs, child-index paths, subtrees, ID lookup, and
+  path lookup. IDs are state-local; cross-step reconciliation belongs to
+  the future step trace layer.
+- Parser fuzz targets under `fuzz/` for expression parsing, relation
+  parsing, and deserialization. They use `cargo-fuzz` and stay outside the
+  workspace; they were created but not executed because `cargo-fuzz` and a
+  nightly toolchain are not available in this session.
+- Parser token-soup property test: accepted input round-trips through
+  printing, serialization, and node-ID mapping; relation output round-trips.
+- Tests in `tests/node_ids.rs`.
+
 Remaining for v0.1.0:
 
-- Add parser fuzz targets and further parser/validator regression tests.
-- Add AST node identity support for the step API without exposing unstable
-  internals.
-- Optional hardening: attach AST-independent spans to validator
+- Optional hardening only: attach AST-independent spans to validator
   diagnostics, and migrate `ParseError` to the structured diagnostic model
   or a shared code taxonomy. Input declaration/assignment statement syntax
   is still not implemented; scopes are a Rust API only.
+- Run the new fuzz targets in an environment with `cargo-fuzz` and nightly.
 
-Exit criteria remain: documented grammar implemented; parser has
-comprehensive positive/negative tests; AST represents all declared
-expression features; validator returns structured diagnostics.
+Exit criteria: documented grammar implemented; parser has comprehensive
+positive/negative tests; AST represents all declared expression features;
+validator returns structured diagnostics. All four exit criteria are met
+within the documented scope; the optional hardening items above remain.
 
 ## v0.2.0 — Algebra and symbolic manipulation
 
@@ -240,7 +255,7 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Continue branch `v0.1.0` with parser fuzz targets, remaining regression
-tests, and AST node identity. The parser, scope, validator, structured
-diagnostics, and parser property-test slices are landed locally on the
-branch; the parser slice is pushed and the semantic slice is pending push.
+The `v0.1.0` scope is implemented on the branch, with optional hardening
+and fuzz execution still open. Push the identity/fuzz slice, then either
+finish the optional hardening or start `v0.2.0` (algebra and symbolic
+manipulation) after the milestone branch is accepted and pushed.

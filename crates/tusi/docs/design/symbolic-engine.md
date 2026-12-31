@@ -181,6 +181,8 @@ public re-exports:
   validated assignments, inferred value assumptions, and conflict checks.
 - `validate`: standalone semantic checks behind `Context::validate`,
   `validate_with_scope`, `validate_relation`, and `validate_equation`.
+- `node_id`: `NodeId`, `NodeIdMap`, and `Expr::node_ids()` for a
+  deterministic state-local pre-order ID overlay with child paths.
 - `eval`: `Value`, `Assignment`, exact rational evaluation and approximate
   evaluation with `Float` and `ErrorBound`.
 - `simplify`: guarded bottom-up rewriting with a pass limit.
@@ -193,11 +195,13 @@ public re-exports:
 hesabgar v0.1.0 branch extensions (recorded under `[Unreleased]`): Unicode
 normalization with original-byte error map, implicit multiplication,
 relation/equation parsing, scope/declaration/assignment API, conservative
-semantic validation, structured diagnostics, and parser property tests.
-`Context::parse` remains expression-only; `π` is the symbol `pi` with no
-built-in numeric approximation; validator diagnostics do not yet carry AST
-spans, `ParseError` has not migrated to `Diagnostic`, and input text has no
-declaration/assignment statements.
+semantic validation, structured diagnostics, parser property tests, and
+state-local node identity via `NodeId`/`NodeIdMap`. `Context::parse` remains
+expression-only; `π` is the symbol `pi` with no built-in numeric
+approximation; validator diagnostics do not yet carry AST spans,
+`ParseError` has not migrated to `Diagnostic`, node IDs do not reconcile
+across steps, input text has no declaration/assignment statements, and
+`cargo-fuzz` targets exist under `fuzz/` but were not executed.
 
 Public API differences from the sketch in section 5:
 

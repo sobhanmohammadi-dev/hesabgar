@@ -5,7 +5,7 @@
 - Target milestone: v0.3.0 (Equations and Solving Engine)
 - Date: 2026-12-30
 
-## 1. Current state (v0.0.1)
+## 1. Current state (v0.0.1; v0.1.0 branch progress)
 
 The engine does not generate transformation steps. Current APIs return only
 final results:
@@ -17,11 +17,14 @@ final results:
 - `Context::limit(...) -> Result<LimitResult, MathError>`
 - `Context::solve(&Equation, &Symbol) -> Result<SolutionSet, MathError>`
 
-There are no step identifiers, no AST node identifiers, no before/after
-state record, no changed-region data, no rule justification, no conditions,
-no verification result, and no serialized step format. The desktop
-application must not display invented steps; no step UI can exist until this
-API is implemented.
+There are no step identifiers, no before/after state record, no
+changed-region data, no rule justification, no conditions, no verification
+result, and no serialized step format. On the v0.1.0 branch,
+`Expr::node_ids()` returns a state-local `NodeIdMap` with deterministic
+pre-order `NodeId`s, child paths, subtrees, and lookups; it is the identity
+overlay this step API can build on, but cross-step reconciliation is not
+implemented. The desktop application must not display invented steps; no
+step UI can exist until this API is implemented.
 
 ## 2. Target data model (proposed, v0.3.0)
 

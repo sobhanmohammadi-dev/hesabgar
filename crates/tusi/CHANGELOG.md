@@ -41,9 +41,14 @@ version at or above `1.0.0` is permitted during development.
   `DiagnosticSeverity`, `Span`, and optional suggestions; re-exported from
   `tusi::symbolic` and the crate root.
 - Parser property tests for parse/print round-trip, implicit multiplication,
-  Persian/Arabic-Indic digits, and relation round-trip; validation/scope
-  tests in `tests/validation.rs`; documentation for the `pi` constants
-  policy.
+  Persian/Arabic-Indic digits, relation round-trip, and token-soup safety;
+  validation/scope tests in `tests/validation.rs`; documentation for the
+  `pi` constants policy.
+- AST node identity overlay: `NodeId`, `NodeIdMap`, and `Expr::node_ids()`
+  with deterministic pre-order IDs, child paths, subtrees, and lookups;
+  tests in `tests/node_ids.rs`.
+- `fuzz/` cargo-fuzz targets for expression parsing, relation parsing, and
+  deserialization (outside the workspace; not run in this session).
 
 ### Changed
 

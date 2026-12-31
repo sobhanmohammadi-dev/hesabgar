@@ -318,6 +318,46 @@ proptest! {
     }
 
     #[test]
+    fn parser_token_soup_is_safe_and_round_trips(
+        tokens in prop::collection::vec(
+            prop::sample::select(vec![
+                "x", "y", "f", "sin", "sqrt", "root", "1", "2.5", "0", "+", "-", "*",
+                "/", "^", "(", ")", ",", "π", "√", "≠", "<", "=", "²", "۰", " ",
+            ]),
+            0..24,
+        ),
+    ) {
+        let text = tokens.concat();
+        let ctx = Context::new();
+        if let Ok(expr) = ctx.parse(&text) {
+            let printed = expr.to_string();
+            let reparsed = ctx
+                .parse(&printed)
+                .expect("canonical printed expression must parse");
+            prop_assert_eq!(reparsed.clone(), expr.clone());
+            prop_assert_eq!(reparsed.serialize(), expr.serialize());
+            let map = expr.node_ids();
+            prop_assert_eq!(map.len(), expr.node_count());
+            prop_assert_eq!(map.root_id().value(), 1);
+            for id in map.ids() {
+                prop_assert!(map.node(id).is_some());
+                prop_assert!(map.path(id).is_some());
+            }
+            let diagnostics = ctx.validate(&expr);
+            prop_assert_eq!(diagnostics.len(), ctx.validate(&reparsed).len());
+        }
+        if let Ok(relation) = ctx.parse_relation(&text) {
+            let printed = relation.to_string();
+            let reparsed = ctx
+                .parse_relation(&printed)
+                .expect("canonical relation text must parse");
+            prop_assert_eq!(reparsed, relation);
+        }
+        let _ = ctx.parse_equation(&text);
+        let _ = ctx.deserialize(&text);
+    }
+
+    #[test]
     fn derivative_linearity_and_product_rule(
         a in -5_i32..=5,
         b in -5_i32..=5,
