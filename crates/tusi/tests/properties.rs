@@ -412,6 +412,37 @@ proptest! {
     }
 
     #[test]
+    fn checked_factorization_preserves_polynomial(
+        a in -5_i32..=5,
+        b in -5_i32..=5,
+        c in -5_i32..=5,
+        d in -5_i32..=5,
+        e in -5_i32..=5,
+        f in -5_i32..=5,
+    ) {
+        if [a, b, c, d, e, f].iter().all(|coeff| *coeff == 0) {
+            return Ok(());
+        }
+        let ctx = Context::new();
+        let text = format!(
+            "{a}*x^2*y + {b}*x*y^2 + {c}*x^2 + {d}*x*y + {e}*y^2 + {f}*y"
+        );
+        let expr = ctx.parse(&text).expect("valid polynomial");
+        let poly = Polynomial::from_expr(&expr).expect("polynomial");
+        let factorization = poly.factor_with_content().expect("bounded factorization");
+        prop_assert!(factorization.verify(&poly));
+        prop_assert_eq!(factorization.product(), poly.clone());
+        prop_assert_eq!(
+            ctx.expand(&factorization.to_expr()).expect("expandable"),
+            poly.to_expr()
+        );
+        prop_assert_eq!(
+            ctx.factor(&expr).expect("factorable"),
+            factorization.to_expr()
+        );
+    }
+
+    #[test]
     fn derivative_linearity_and_product_rule(
         a in -5_i32..=5,
         b in -5_i32..=5,

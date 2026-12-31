@@ -205,6 +205,7 @@ architectural gaps are:
   provided by `DisplayPolicy`, and the v0.0.1 exponent simplification defect
   is fixed on branch `v0.0.2`;
 - identity rules are built-in whole-expression/recursive rules without a
-  custom rule builder, and factorization beyond monic rational linear/x
-  factors returns a remaining factor or `Unsupported` for multivariate
-  inputs.
+  custom rule builder, and partial factorization extracts leading-coefficient
+  content, rational linear/x factors, and multivariate common monomial
+  factors; a remaining reducible multivariate or higher-degree factor stays
+  whole.

@@ -156,8 +156,9 @@ within the documented scope; the optional hardening items above remain.
 ## v0.2.0 — Algebra and symbolic manipulation (in progress)
 
 Status: branch `v0.2.0` started from pushed `v0.1.0` (`50ee36a`). Landed
-identity and factorization slice (`2d6597e`, pushed), plus a recursive
-identity and radical slice:
+identity and factorization slice (`2d6597e`, pushed), a recursive identity
+and radical slice (`fcaaeab`, pushed), plus a multivariate common-factor
+slice:
 
 - Identity rules: `IdentityId`, `IdentityDirection`, `IdentityRule`, and
   `IdentityMatch`. Seven identities are supported in both expand and factor
@@ -189,17 +190,24 @@ identity and radical slice:
   no full rationalization or symbolic radical extraction is claimed.
 - Tests for recursive rewriting and partial radicals; value-preservation
   property for `sqrt(n)` over `1..=400`.
+- Multivariate common-factor extraction: `Polynomial::factor_with_content`
+  and `Polynomial::factor` extract common monomial factors from multivariate
+  polynomials (for example `2*x^2*y + 2*x*y^2 = 2*x*y*(x + y)`), and factor
+  a remaining univariate factor recursively. A remaining multivariate
+  factor of degree two or more stays whole. Content remains the leading
+  coefficient. Factorization product verification and a proptest property
+  cover these cases.
 - Benchmarks: added `symbolic::identity_apply` and `symbolic::poly_factor`.
   Refreshed local release run archived at
   `docs/engineering/benchmarks/v0.2.0-local.txt`
-  (`24,014.8 ns/op` and `84,993.4 ns/op` in that single run).
+  (`22,929.6 ns/op` and `87,280.9 ns/op` in the latest single run).
 
 Remaining for v0.2.0:
 
 - Factorization beyond rational linear factors is still partial: a remaining
-  factor of degree two or more is returned as one factor, multivariate
-  factorization returns `Unsupported`, and content is the leading
-  coefficient rather than a general multivariate content factor.
+  factor of degree two or more is returned as one factor, content is the
+  leading coefficient rather than a general rational or multivariate
+  content factor, and a reducible multivariate remainder is not split.
 - General symbolic radical simplification beyond numeric rational
   perfect-power extraction, including full rationalization and larger
   radicands.
@@ -212,7 +220,7 @@ Exit criteria status for the declared v0.2.0 slice:
 | --- | --- |
 | Supported algebraic transformations verified | Seven identity rules tested in both directions; recursive rewrite and expansion-preservation properties pass; partial radical simplification preserves values in property tests |
 | Expansion and factorization tests pass | `tests/algebra.rs`, existing `tests/symbolic.rs` polynomial tests, and factorization verification by product |
-| Domain restrictions respected | Identity rules carry no assumptions because they are polynomial identities; existing guarded simplification unchanged; factorization returns honest `Unsupported` |
+| Domain restrictions respected | Identity rules carry no assumptions because they are polynomial identities; existing guarded simplification unchanged; factorization returns verified partial factors and honest `Unsupported` for non-polynomial inputs, root-search bounds, or failed verification |
 | Performance baselines recorded | `docs/engineering/benchmarks/v0.2.0-local.txt` includes simplify, expand, identity, and factorization cases |
 
 ## v0.3.0 — Equations and solving engine
@@ -300,8 +308,7 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Continue branch `v0.2.0` with the remaining factorization limits (such as
-common multivariate content extraction and honest unsupported status for
-unavailable cases), then evaluate general symbolic radical simplification
-and finish the milestone completion gate. `v0.1.0` is complete on its
-pushed branch; its optional hardening and fuzz execution remain open.
+Continue branch `v0.2.0` with general symbolic radical simplification or
+further factorization limits, then finish the milestone completion gate.
+`v0.1.0` is complete on its pushed branch; its optional hardening and fuzz
+execution remain open.

@@ -75,6 +75,10 @@ at or above `1.0.0` are not permitted during this roadmap.
   `index`-th power factors move outside radicals, for example
   `sqrt(8) -> 2*sqrt(2)`, `sqrt(8/9) -> 2/3*sqrt(2)`, and
   `root(72, 3) -> 2*root(9, 3)`; odd roots handle negative radicands.
+- Multivariate common-factor extraction in checked factorization:
+  `Polynomial::factor_with_content` and `Polynomial::factor` extract common
+  monomial factors and recursively factor a remaining univariate factor;
+  factorization preservation proptest and algebra tests cover the change.
 
 ### Fixed
 

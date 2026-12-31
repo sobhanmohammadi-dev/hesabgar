@@ -370,16 +370,18 @@ impl Context {
 
     /// Factors an expression as a polynomial.
     ///
-    /// Extracts the leading-coefficient content and monic rational linear
-    /// factors. A remaining factor of degree two or more stays as one factor;
-    /// multivariate or unsupported cases return [`MathError::Unsupported`].
-    /// The result is a canonical expression whose expansion equals the input
-    /// polynomial.
+    /// Extracts the leading-coefficient content and factors with leading
+    /// coefficient one. Univariate inputs extract rational linear factors;
+    /// multivariate inputs extract common monomial factors and factor a
+    /// remaining univariate factor recursively. A remaining factor of degree
+    /// two or more stays as one factor. The result is a canonical expression
+    /// whose expansion equals the input polynomial.
     ///
     /// # Errors
     ///
-    /// Returns [`MathError::Unsupported`] for non-polynomial or multivariate
-    /// inputs, root-search bounds, or failed verification.
+    /// Returns [`MathError::Unsupported`] for non-polynomial inputs,
+    /// root-search bounds, or failed verification, and [`MathError::Domain`]
+    /// for the zero polynomial.
     pub fn factor(&self, expr: &Expr) -> Result<Expr, MathError> {
         let poly = Polynomial::from_expr_bounded(expr, self.limits.max_expansion_terms).map_err(
             |err| match err {

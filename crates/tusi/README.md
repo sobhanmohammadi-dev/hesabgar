@@ -43,12 +43,12 @@ breadth, and careful reasoning.
 | `symbolic::Scope`, validation, diagnostics | Implemented (hesabgar v0.1.0 branch) | `Scope`/`VariableDeclaration` declarations, assignments, assumptions, conflicts; `Context::validate*` semantic checks return `Diagnostic` with `DiagnosticCode` (`E001`–`E007`), severity, optional span, and suggestion |
 | `symbolic::NodeId`, `NodeIdMap` | Implemented (hesabgar v0.1.0 branch) | State-local deterministic node IDs and child paths through `Expr::node_ids()`; no cross-step reconciliation yet |
 | `symbolic::IdentityId`, `IdentityRule`, `IdentityMatch` | Implemented (hesabgar v0.2.0 branch) | Seven algebraic identities expanded or factored on whole expressions and recursively bottom-up; no custom rule builder |
-| `symbolic::Factorization`, factorization APIs | Implemented (hesabgar v0.2.0 branch) | Leading-coefficient content, repeated monic rational linear/x factors, product verification, and `Context::factor`; multivariate or non-polynomial cases return `Unsupported` |
+| `symbolic::Factorization`, factorization APIs | Implemented (hesabgar v0.2.0 branch) | Leading-coefficient content, repeated factors with leading coefficient one, rational linear/x factors, multivariate common monomial extraction, recursive univariate remainder factoring, product verification, and `Context::factor`; remaining multivariate or higher-degree factors stay whole, and non-polynomial cases return `Unsupported` |
 | Symbolic evaluation | Implemented (v0.4.0, extended v0.0.2) | Exact `BigRational`; approximate `Float` with `ErrorBound`; general real roots and rational exponents |
-| `symbolic::Polynomial` | Implemented (v0.4.0, extended v0.2.0 branch) | Sparse multivariate polynomial ring; univariate GCD, roots, checked partial factorization with content |
+| `symbolic::Polynomial` | Implemented (v0.4.0, extended v0.2.0 branch) | Sparse multivariate polynomial ring; univariate GCD, roots, checked partial factorization with content and multivariate common monomials |
 | Symbolic roots and radicals | Implemented (v0.4.0, extended v0.2.0 branch) | Exact real roots, general `root(radicand, index)`, bounded approximate roots, and partial numeric radical extraction such as `sqrt(8) -> 2*sqrt(2)` |
 | Calculus and solvers | Implemented (v0.4.0) | Derivatives, basic integrals, basic limits, real polynomial/rational equations, linear systems |
-| `proptest` property tests | Implemented (v0.3.0, extended v0.4.0 and v0.1.0/v0.2.0 branches) | Dev-dependency only; 19 properties, including parser, relation, token-soup, identity, and partial-radical checks |
+| `proptest` property tests | Implemented (v0.3.0, extended v0.4.0 and v0.1.0/v0.2.0 branches) | Dev-dependency only; 20 properties, including parser, relation, token-soup, identity, partial-radical, and factorization checks |
 
 ## Installation
 

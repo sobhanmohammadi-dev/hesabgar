@@ -82,7 +82,8 @@ Implemented and tested:
 - reusable algebraic identity rules for square/cube sums and differences,
   difference of squares, and sum/difference of cubes in expand and factor
   directions, with whole-expression and recursive bottom-up application;
-  checked polynomial factorization with leading-coefficient content and
+  checked polynomial factorization with leading-coefficient content,
+  rational linear factors, and multivariate common monomials, plus
   `Context::factor`; partial numeric radical extraction (`sqrt(8) ->
   2*sqrt(2)`) for rational radicands up to `1_000_000_000`.
 
@@ -97,8 +98,8 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 - execution of the `cargo-fuzz` parser targets (targets exist under `fuzz/`
   but were not run in this offline session);
 - general symbolic radical simplification beyond numeric rational
-  perfect-power extraction and full rationalization; factorization beyond
-  rational linear factors or multivariate inputs; custom identity rules;
+  perfect-power extraction and full rationalization; full multivariate or
+  higher-degree irreducible factorization; custom identity rules;
 - step-by-step transformation API with AST node IDs;
 - application services and desktop workspace.
 

@@ -782,7 +782,8 @@ fn polynomial_gcd_factor_and_rational_roots() {
             acc * factor.clone()
         });
     assert_eq!(product, repeated);
-    assert!(multivariate.factor().is_err());
+    let factors = multivariate.factor().unwrap();
+    assert_eq!(factors, vec![multivariate.clone()]);
 }
 
 #[test]

@@ -26,7 +26,7 @@ stage. The latest release is **v0.4.0**, which completes Stage 4.
 | Simplification and term rewriting | Done: guarded bottom-up passes with assumption checks and pass limit |
 | Assumptions about symbols | Done: complex, real, rational, integer, positive, negative, nonzero |
 | Resource limits | Done: input length, token count, depth, node count, expansion terms, simplification passes |
-| Polynomial algebra | Done: sparse multivariate polynomials, univariate GCD and exact division, rational roots, partial rational factorization; multivariate GCD/factorization and irreducible higher-degree factorization unsupported |
+| Polynomial algebra | Done: sparse multivariate polynomials, univariate GCD and exact division, rational roots, partial rational factorization with multivariate common monomial extraction; remaining reducible multivariate factors and irreducible higher-degree factorization unsupported |
 | Calculus | Done: differentiation, basic integration, finite/infinite rational limits, finite `0/0` L'Hopital; one-sided and general series limits unsupported |
 | Equation solvers | Done: polynomial and rational equations over the reals, exact rational roots, quadratic irrational roots, exact linear-system solver; higher-degree equations need reduction to degree at most two |
 | Benchmarks against SymPy and SymEngine | Done: `benches/symbolic.rs`, `scripts/benchmark_symbolic.py`, five-run medians/spread archived; SymEngine 0.16 exposes parse, differentiate, and expand only |

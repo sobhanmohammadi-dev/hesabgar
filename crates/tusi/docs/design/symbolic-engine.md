@@ -202,17 +202,18 @@ semantic validation, structured diagnostics, parser property tests, and
 state-local node identity via `NodeId`/`NodeIdMap`. hesabgar v0.2.0 branch
 extensions add seven identity rules in both directions with whole-expression
 and recursive bottom-up application, checked factorization with content
-(`Factorization`, `factor_with_content`, `Context::factor`), partial numeric
-radical extraction (`sqrt(8) -> 2*sqrt(2)`) for rational radicands up to
-`1_000_000_000`, and benchmark cases for identity application and polynomial
-factorization. `Context::parse` remains expression-only; `π` is
+(`Factorization`, `factor_with_content`,
+`Context::factor`) including multivariate common monomial extraction,
+partial numeric radical extraction (`sqrt(8) -> 2*sqrt(2)`) for rational
+radicands up to `1_000_000_000`, and benchmark cases for identity
+application and polynomial factorization. `Context::parse` remains expression-only; `π` is
 the symbol `pi` with no built-in numeric approximation; validator
 diagnostics do not yet carry AST spans, `ParseError` has not migrated to
 `Diagnostic`, node IDs do not reconcile across steps, input text has no
 declaration/assignment statements, full radical rationalization and
-symbolic radicand extraction, custom identity rules, and multivariate
-factorization are not implemented, and `cargo-fuzz` targets exist under
-`fuzz/` but were not executed.
+symbolic radicand extraction, custom identity rules, and full multivariate
+or higher-degree irreducible factorization are not implemented, and
+`cargo-fuzz` targets exist under `fuzz/` but were not executed.
 
 Public API differences from the sketch in section 5:
 

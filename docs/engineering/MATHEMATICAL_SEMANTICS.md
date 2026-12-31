@@ -298,25 +298,29 @@ Implemented:
 - Univariate only: monic `gcd`, exact `div_exact`, rational roots bound by
   coefficient magnitudes up to 10^9 and 50,000 candidates, division by
   `x - root`, and `factor`.
-- `Polynomial::factor` returns monic factors for a univariate polynomial:
-  powers of `x`, all rational linear factors, and one remaining factor of
-  degree two or more. The product of the returned factors equals the monic
-  form, not necessarily the original polynomial; the leading coefficient
-  (content) is not returned. For example `factor(2*x^2 - 2)` returns
-  `[x + 1, x - 1]`. Multivariate factorization returns
-  `MathError::Unsupported`.
+- `Polynomial::factor` returns factors with leading coefficient one for a
+  univariate polynomial: powers of `x`, all rational linear factors, and one
+  remaining factor of degree two or more. The product of the returned
+  factors equals the monic form, not necessarily the original polynomial;
+  the leading coefficient (content) is not returned. For example
+  `factor(2*x^2 - 2)` returns `[x + 1, x - 1]`. For a multivariate
+  polynomial it extracts common monomial factors, then factors a remaining
+  univariate factor recursively; a remaining multivariate factor stays
+  whole.
 - `Polynomial::factor_with_content` returns a `Factorization` with an
-  explicit content (the leading coefficient), monic factors repeated for
-  multiplicity, and an empty factor list for a nonzero constant. It checks
-  `content * product(factors) == self` by polynomial multiplication before
-  returning. `Factorization::product`, `verify`, and `to_expr` expose the
-  checked result. For example `2*x^2 - 2` has content `2` and two monic
-  linear factors; `6*x^2 + 12*x + 6` has content `6` and two `x + 1`
-  factors. `Context::factor` converts a polynomial expression to a
-  canonical factored expression and returns `MathError::Unsupported` for
-  non-polynomial or multivariate inputs. A remaining factor of degree two
-  or more stays as one factor; irreducible factorization beyond rational
-  linear factors is not implemented. The zero polynomial returns
+  explicit content (the leading coefficient), factors with leading
+  coefficient one repeated for multiplicity, and an empty factor list for a
+  nonzero constant. It checks `content * product(factors) == self` by
+  polynomial multiplication before returning. `Factorization::product`,
+  `verify`, and `to_expr` expose the checked result. For example
+  `2*x^2 - 2` has content `2` and two linear factors; `6*x^2 + 12*x + 6`
+  has content `6` and two `x + 1` factors; `2*x^2*y + 2*x*y^2` has content
+  `2` and factors `x`, `y`, and `x + y`; `x^3*y - x*y` factors into `x`, `y`,
+  `x - 1`, and `x + 1`. `Context::factor` converts a polynomial expression
+  to a canonical factored expression and returns `MathError::Unsupported`
+  for non-polynomial inputs, root-search bounds, or failed verification. A
+  remaining factor of degree two or more stays as one factor; further
+  irreducible factorization is not implemented. The zero polynomial returns
   `MathError::Domain`.
 
 ## 8. Evaluation
@@ -454,7 +458,7 @@ Implemented:
 | Semantic validation findings | `Diagnostic` with `DiagnosticCode`, severity, message, optional `Span`, optional suggestion |
 | Scope conflict or invalid assignment | `Diagnostic` with code `DeclarationConflict` |
 | Unsupported identity match | `IdentityRule::recognize` returns `None` |
-| Unsupported factorization case | `MathError::Unsupported` for multivariate/non-polynomial inputs; `Domain` for zero polynomial |
+| Unsupported factorization case | `MathError::Unsupported` for non-polynomial inputs, root-search bounds, or failed verification; `Domain` for zero polynomial; remaining multivariate or higher-degree factor stays whole |
 
 Error payloads contain static operation names and short static details;
 `ParseError` carries a byte position and a reason string. `Diagnostic`

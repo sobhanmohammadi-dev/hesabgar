@@ -126,11 +126,11 @@ environment and is a single run, not a sample. New v0.2.0 cases:
 
 | Case | ns/op |
 | --- | ---: |
-| `symbolic::identity_apply` | 24,014.8 |
-| `symbolic::poly_factor` | 84,993.4 |
+| `symbolic::identity_apply` | 22,929.6 |
+| `symbolic::poly_factor` | 87,280.9 |
 
 Existing simplification and expansion cases in the refreshed run measured
-32,105.2 ns/op and 1,452,300.8 ns/op. These numbers are single-run local
+27,507.9 ns/op and 1,382,510.8 ns/op. These numbers are single-run local
 measurements, not general performance claims.
 
 ## 3. Existing archived baseline

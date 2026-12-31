@@ -208,6 +208,47 @@ fn identity_rules_apply_recursively() {
 }
 
 #[test]
+fn multivariate_factorization_extracts_common_monomials() {
+    let ctx = Context::new();
+
+    let common = ctx.parse("2*x^2*y + 2*x*y^2").unwrap();
+    let poly = Polynomial::from_expr(&common).unwrap();
+    let factorization = poly.factor_with_content().unwrap();
+    assert_eq!(factorization.content(), &BigRational::from_integer(2));
+    assert_eq!(factorization.factors().len(), 3);
+    assert!(factorization.verify(&poly));
+    let factored = factorization.to_expr();
+    assert_eq!(ctx.expand(&factored).unwrap(), common);
+    assert_eq!(ctx.factor(&common).unwrap(), factored);
+
+    let reducible_remainder = ctx.parse("x^3*y - x*y").unwrap();
+    let poly = Polynomial::from_expr(&reducible_remainder).unwrap();
+    let factorization = poly.factor_with_content().unwrap();
+    assert_eq!(factorization.content(), &BigRational::ONE);
+    assert_eq!(factorization.factors().len(), 4);
+    assert!(factorization.verify(&poly));
+    assert_eq!(
+        ctx.expand(&factorization.to_expr()).unwrap(),
+        reducible_remainder
+    );
+
+    let no_common = ctx.parse("2*x^2 + 4*y").unwrap();
+    let poly = Polynomial::from_expr(&no_common).unwrap();
+    let factorization = poly.factor_with_content().unwrap();
+    assert_eq!(factorization.content(), &BigRational::from_integer(2));
+    assert_eq!(factorization.factors().len(), 1);
+    assert!(factorization.verify(&poly));
+    assert_eq!(ctx.expand(&factorization.to_expr()).unwrap(), no_common);
+
+    let sum_of_squares = ctx.parse("x^2 + y^2").unwrap();
+    let poly = Polynomial::from_expr(&sum_of_squares).unwrap();
+    let factorization = poly.factor_with_content().unwrap();
+    assert_eq!(factorization.content(), &BigRational::ONE);
+    assert_eq!(factorization.factors().len(), 1);
+    assert!(factorization.verify(&poly));
+}
+
+#[test]
 fn factorization_with_content_and_context_factor() {
     let ctx = Context::new();
     let poly = Polynomial::from_expr(&ctx.parse("2*x^2 - 2").unwrap()).unwrap();
@@ -267,12 +308,11 @@ fn factorization_with_content_and_context_factor() {
         Err(MathError::Domain { .. })
     ));
     let multivariate = Polynomial::from_expr(&ctx.parse("x + y").unwrap()).unwrap();
-    assert!(matches!(
-        multivariate.factor_with_content(),
-        Err(MathError::Unsupported {
-            operation: "Polynomial::factor_with_content"
-        })
-    ));
+    let factorization = multivariate.factor_with_content().unwrap();
+    assert_eq!(factorization.content(), &BigRational::ONE);
+    assert_eq!(factorization.factors().len(), 1);
+    assert!(factorization.verify(&multivariate));
+    assert_eq!(factorization.to_expr().to_string(), "x + y");
     assert!(matches!(
         ctx.factor(&ctx.parse("sin(x)").unwrap()),
         Err(MathError::Unsupported {

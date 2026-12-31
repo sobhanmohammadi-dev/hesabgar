@@ -67,6 +67,10 @@ version at or above `1.0.0` is permitted during development.
   square roots, general roots, negative odd roots, and exact rational
   coefficients outside the radical; value-preservation property for
   `sqrt(n)`.
+- Multivariate common monomial extraction in `Polynomial::factor` and
+  `Polynomial::factor_with_content`, recursive factorization of a remaining
+  univariate factor, and a checked factorization preservation property for
+  small bivariate polynomials.
 
 ### Changed
 

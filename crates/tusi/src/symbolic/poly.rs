@@ -750,21 +750,24 @@ impl Polynomial {
         Ok(Self::from_dense(var, quotient))
     }
 
-    /// Extracts a content factor and rational linear factors from a polynomial.
+    /// Extracts a content factor, common monomial factors, and rational
+    /// linear factors from a polynomial.
     ///
     /// `content` is the leading coefficient of the polynomial. All returned
-    /// factors are monic and are repeated for multiplicity. The product
-    /// `content * product(factors)` equals `self`; the method checks this by
-    /// polynomial multiplication before returning. A remaining factor of
-    /// degree two or more is returned as one factor; irreducible
-    /// factorization beyond rational linear factors is not implemented.
+    /// factors have leading coefficient one and repeated factors appear for
+    /// multiplicity. The product `content * product(factors)` equals `self`;
+    /// the method checks this by polynomial multiplication before returning.
+    /// For univariate inputs, every rational root is extracted. For
+    /// multivariate inputs, a common monomial factor is extracted first; if
+    /// the remaining factor is univariate, it is factored recursively.
+    /// A remaining factor of degree two or more is returned as one factor;
+    /// irreducible factorization beyond these steps is not implemented.
     ///
     /// # Errors
     ///
     /// Returns [`MathError::Domain`] for the zero polynomial and
-    /// [`MathError::Unsupported`] for multivariate inputs, coefficient
-    /// magnitudes above the root-search bounds, or a failed internal
-    /// verification.
+    /// [`MathError::Unsupported`] for coefficient magnitudes above the
+    /// root-search bounds or a failed internal verification.
     pub fn factor_with_content(&self) -> Result<Factorization, MathError> {
         let factorization = self.factor_internal("Polynomial::factor_with_content")?;
         if factorization.product() != *self {
@@ -781,6 +784,9 @@ impl Polynomial {
                 operation,
                 detail: "zero polynomial has no factorization",
             });
+        }
+        if self.vars.len() > 1 {
+            return self.factor_multivariate_internal(operation);
         }
         let (var, mut coeffs) = self.to_dense_univariate(operation)?;
         if coeffs.len() <= 1 {
@@ -827,18 +833,81 @@ impl Polynomial {
         Ok(Factorization { content, factors })
     }
 
-    /// Extracts rational linear factors from a univariate polynomial.
+    fn factor_multivariate_internal(
+        &self,
+        operation: &'static str,
+    ) -> Result<Factorization, MathError> {
+        let content = self
+            .terms
+            .values()
+            .next_back()
+            .cloned()
+            .unwrap_or(BigRational::ONE);
+        let mut normalized_terms = BTreeMap::new();
+        for (key, coeff) in &self.terms {
+            normalized_terms.insert(key.clone(), coeff.clone() / content.clone());
+        }
+        let variable_count = self.vars.len();
+        let mut minimum_exponents = vec![u32::MAX; variable_count];
+        for key in normalized_terms.keys() {
+            for (index, minimum) in minimum_exponents.iter_mut().enumerate() {
+                let exponent = key.get(index).copied().unwrap_or(0);
+                if exponent < *minimum {
+                    *minimum = exponent;
+                }
+            }
+        }
+        let mut factors = Vec::new();
+        for (index, exponent) in minimum_exponents.iter().enumerate() {
+            for _ in 0..*exponent {
+                factors.push(Polynomial::variable(self.vars[index].clone()));
+            }
+        }
+        let mut remaining_terms = BTreeMap::new();
+        for (key, coeff) in normalized_terms {
+            let new_key: Vec<u32> = key
+                .iter()
+                .enumerate()
+                .map(|(index, exponent)| exponent - minimum_exponents[index])
+                .collect();
+            remaining_terms.insert(new_key, coeff);
+        }
+        let remaining = Polynomial::from_parts(self.vars.clone(), remaining_terms);
+        if remaining.is_constant_polynomial() {
+            if remaining.constant_term() != BigRational::ONE {
+                return Err(MathError::Unsupported { operation });
+            }
+        } else if remaining.vars.len() > 1 {
+            factors.push(remaining);
+        } else {
+            let nested = remaining.factor_internal(operation)?;
+            if nested.content != BigRational::ONE {
+                return Err(MathError::Unsupported { operation });
+            }
+            factors.extend(nested.factors);
+        }
+        if factors.is_empty() {
+            factors.push(Polynomial::constant(BigRational::ONE));
+        }
+        Ok(Factorization { content, factors })
+    }
+
+    /// Extracts the leading coefficient and rational linear factors from a
+    /// univariate polynomial, or common monomial factors from a multivariate
+    /// polynomial.
     ///
-    /// The product of the returned monic factors equals the monic form of
-    /// `self`. Every rational root and factor `x` is extracted. A remaining
-    /// factor of degree two or more is returned as one factor; irreducible
-    /// factorization beyond rational linear factors is not implemented.
+    /// The product of the returned factors with leading coefficient one
+    /// equals the monic form of `self`. For univariate inputs, every rational
+    /// root and factor `x` is extracted. For multivariate inputs, common
+    /// monomial factors are extracted and a univariate remainder is factored
+    /// recursively. A remaining factor of degree two or more is returned as
+    /// one factor; further irreducible factorization is not implemented.
     ///
     /// # Errors
     ///
     /// Returns [`MathError::Domain`] for the zero polynomial and
-    /// [`MathError::Unsupported`] for multivariate inputs or coefficient
-    /// magnitudes above the root-search bounds.
+    /// [`MathError::Unsupported`] for coefficient magnitudes above the
+    /// root-search bounds.
     pub fn factor(&self) -> Result<Vec<Self>, MathError> {
         let factorization = self.factor_internal("Polynomial::factor")?;
         if factorization.factors.is_empty() {
@@ -852,9 +921,10 @@ impl Polynomial {
 /// A checked polynomial factorization with an explicit content factor.
 ///
 /// The content is the leading coefficient of the original polynomial. Each
-/// factor is monic and repeated factors appear once per multiplicity. For a
-/// nonzero constant polynomial the content is that constant and the factor
-/// list is empty.
+/// factor has leading coefficient one and repeated factors appear once per
+/// multiplicity. Multivariate inputs first extract common monomial factors;
+/// a remaining multivariate factor is returned whole. For a nonzero constant
+/// polynomial the content is that constant and the factor list is empty.
 ///
 /// # Examples
 ///

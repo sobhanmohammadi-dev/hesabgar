@@ -329,7 +329,8 @@ round-trip, implicit multiplication, Persian digits, relations, and
 arbitrary token sequences, identity expansion preservation, and partial
 radical value preservation are in `crates/tusi/tests/properties.rs`.
 Algebra tests, including recursive identity rewriting and factorization with
-content, are in `crates/tusi/tests/algebra.rs`. Node-ID
+content and multivariate common monomials, are in
+`crates/tusi/tests/algebra.rs`. Node-ID
 overlay tests are in `crates/tusi/tests/node_ids.rs`. Fuzz targets for
 expression parsing, relation parsing, and deserialization exist under
 `fuzz/` (excluded from the workspace); they were not executed because
