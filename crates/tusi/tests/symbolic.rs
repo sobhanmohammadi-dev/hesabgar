@@ -583,6 +583,29 @@ fn radical_rationalization_and_products() {
 }
 
 #[test]
+fn conjugate_radical_rationalization() {
+    let ctx = Context::new();
+    let cases = [
+        ("1/(1 + sqrt(2))", "-1 + sqrt(2)"),
+        ("1/(sqrt(3) - sqrt(2))", "sqrt(2) + sqrt(3)"),
+        ("1/(2*sqrt(2) + 1)", "-1/7 + 2/7*sqrt(2)"),
+        ("1/(sqrt(2) + sqrt(3))", "-sqrt(2) + sqrt(3)"),
+    ];
+    for (input, expected) in cases {
+        let expr = parse(&ctx, input);
+        let simplified = ctx.simplify(&expr);
+        assert_eq!(simplified.to_string(), expected, "input: {input}");
+        assert_eq!(
+            ctx.simplify(&simplified),
+            simplified,
+            "idempotence: {input}"
+        );
+    }
+    let symbolic = parse(&ctx, "1/(x + sqrt(2))");
+    assert_eq!(ctx.simplify(&symbolic), symbolic);
+}
+
+#[test]
 fn rational_exponents_evaluate() {
     let ctx = Context::new();
     let x = symbol("x");

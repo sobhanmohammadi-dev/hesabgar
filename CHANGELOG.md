@@ -83,6 +83,11 @@ at or above `1.0.0` are not permitted during this roadmap.
   simplification: `sqrt(2/3) -> 1/3*sqrt(6)`, `1/sqrt(2) -> 1/2*sqrt(2)`,
   `sqrt(2)*sqrt(3) -> sqrt(6)`, and `sqrt(2)/sqrt(3) -> 1/3*sqrt(6)`;
   rationalized-radical value-preservation proptest covers the change.
+- Bounded numeric conjugate rationalization for two-term denominators of
+  rationals and positive numeric square roots: `1/(1 + sqrt(2)) ->
+  -1 + sqrt(2)`, `1/(sqrt(3) - sqrt(2)) -> sqrt(2) + sqrt(3)`, and
+  `1/(2*sqrt(2) + 1) -> -1/7 + 2/7*sqrt(2)`. Symbolic denominators stay
+  unchanged.
 
 ### Fixed
 

@@ -305,9 +305,10 @@ preserves original byte offsets for parse errors.
   without `*`: `x(x + 1)` is a function call, not multiplication.
 - Numeric constant evaluation for `π`/`pi`; `pi` is an ordinary symbol.
 - General symbolic radical simplification beyond exact numeric
-  perfect-power extraction, bounded numeric square-root rationalization and
-  product combination, and guarded power rules (conjugate rationalization,
-  odd-root rationalization, and symbolic radicands are not implemented).
+  perfect-power extraction, bounded numeric square-root rationalization
+  (including two-term numeric conjugates) and product combination, and
+  guarded power rules (odd-root rationalization, symbolic radicands, and
+  multi-term denominators are not implemented).
 - Scientific notation, leading/trailing decimal points, and bar notation
   `|x|` (use `abs(x)`).
 - Variable declarations or assignments in input text.

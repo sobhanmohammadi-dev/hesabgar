@@ -158,7 +158,8 @@ within the documented scope; the optional hardening items above remain.
 Status: branch `v0.2.0` started from pushed `v0.1.0` (`50ee36a`). Landed
 identity and factorization slice (`2d6597e`, pushed), a recursive identity
 and radical slice (`fcaaeab`, pushed), a multivariate common-factor slice
-(`7d03c36`, pushed), plus a radical rationalization and product slice:
+(`7d03c36`, pushed), a radical rationalization and product slice
+(`a368fad`, pushed), plus a conjugate rationalization slice:
 
 - Identity rules: `IdentityId`, `IdentityDirection`, `IdentityRule`, and
   `IdentityMatch`. Seven identities are supported in both expand and factor
@@ -195,11 +196,19 @@ and radical slice (`fcaaeab`, pushed), a multivariate common-factor slice
   1/2*sqrt(2)`, `1/sqrt(8) -> 1/4*sqrt(2)`), and numeric square-root products
   combine when the product stays within bounds (`sqrt(2)*sqrt(3) ->
   sqrt(6)`, `sqrt(2)/sqrt(3) -> 1/3*sqrt(6)`). Odd roots still only extract
-  perfect factors; negative square roots are not combined; conjugate
-  rationalization and symbolic radicands are not implemented.
-- Tests for recursive rewriting, partial radicals, rationalization, and
-  products; value-preservation properties for `sqrt(n)` over `1..=400` and
-  rationalized radicals over `1..=100`.
+  perfect factors; negative square roots are not combined; symbolic
+  radicands are not implemented.
+- Conjugate rationalization: a reciprocal of a numeric two-term denominator
+  whose terms are rational numbers or rational multiples of positive numeric
+  square roots is rationalized. Examples: `1/(1 + sqrt(2)) -> -1 + sqrt(2)`,
+  `1/(sqrt(3) - sqrt(2)) -> sqrt(2) + sqrt(3)`, and `1/(2*sqrt(2) + 1) ->
+  -1/7 + 2/7*sqrt(2)`. Denominators with symbols stay unchanged to preserve
+  their domain; multi-term denominators and odd-root conjugates are not
+  implemented.
+- Tests for recursive rewriting, partial radicals, rationalization,
+  products, and numeric conjugate rationalization; value-preservation
+  properties for `sqrt(n)` over `1..=400` and rationalized radicals
+  including conjugate denominators over `1..=100`.
 - Multivariate common-factor extraction: `Polynomial::factor_with_content`
   and `Polynomial::factor` extract common monomial factors from multivariate
   polynomials (for example `2*x^2*y + 2*x*y^2 = 2*x*y*(x + y)`), and factor
@@ -210,7 +219,7 @@ and radical slice (`fcaaeab`, pushed), a multivariate common-factor slice
 - Benchmarks: added `symbolic::identity_apply` and `symbolic::poly_factor`.
   Refreshed local release run archived at
   `docs/engineering/benchmarks/v0.2.0-local.txt`
-  (`25,603.0 ns/op` and `107,191.6 ns/op` in the latest single run).
+  (`23,077.1 ns/op` and `89,068.9 ns/op` in the latest single run).
 
 Remaining for v0.2.0:
 
@@ -219,10 +228,10 @@ Remaining for v0.2.0:
   leading coefficient rather than a general rational or multivariate
   content factor, and a reducible multivariate remainder is not split.
 - General symbolic radical simplification beyond bounded numeric
-  perfect-power extraction, square-root denominator rationalization, and
-  numeric square-root product combination; conjugate rationalization,
-  odd-root rationalization, symbolic radicands, and larger radicands remain
-  unimplemented.
+  perfect-power extraction, square-root rationalization (including numeric
+  two-term conjugates), and product combination; odd-root rationalization,
+  symbolic radicands or conjugate denominators, multi-term denominators, and
+  larger radicands remain unimplemented.
 - Further guarded simplification and symbolic-power rules with explicit
   preconditions as new use cases arise.
 

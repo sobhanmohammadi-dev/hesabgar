@@ -36,7 +36,7 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 129 integration + 145 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 130 integration + 145 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | not re-run in this slice; examples build | build pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
@@ -66,10 +66,10 @@ Integration tests (`crates/tusi/tests/`):
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
 | `properties.rs` | 21 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation) |
-| `symbolic.rs` | 20 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
+| `symbolic.rs` | 21 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products/conjugates, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 129 integration tests and 145 doc tests.
+Total: 130 integration tests and 145 doc tests.
 
 Other:
 
@@ -122,9 +122,9 @@ The property suite verifies, among others:
   expands to the same polynomial as its input for small numeric parameters;
 - partial radical value preservation: simplified `sqrt(n)` stays numerically
   equivalent and idempotent for `n` in `1..=400`;
-- rationalized-radical value preservation: `sqrt(p/q)`, `1/sqrt(p)`, and
-  `sqrt(p)*sqrt(q)` stay numerically equivalent and idempotent for `p`, `q`
-  in `1..=100`;
+- rationalized-radical value preservation: `sqrt(p/q)`, `1/sqrt(p)`,
+  `sqrt(p)*sqrt(q)`, `1/(1 + sqrt(p))`, and `1/(sqrt(p) + sqrt(q))` stay
+  numerically equivalent and idempotent for `p`, `q` in `1..=100`;
 - checked factorization preservation: for small bivariate degree-two
   polynomials, content times factors equals the original polynomial, the
   factorization expands to the original expression, and `Context::factor`
@@ -144,8 +144,11 @@ be added when those features are implemented.
   bounded to rational radicands with numerator and denominator up to
   `1_000_000_000`; for square roots, rationalization requires the remaining
   numerator times denominator to stay within that limit. Conjugate
-  rationalization, odd-root rationalization, symbolic radicand extraction,
-  and larger radicands are not tested or implemented.
+  rationalization applies only to numeric two-term denominators whose terms
+  are rational numbers or rational multiples of positive numeric square
+  roots. Odd-root rationalization, symbolic radicand extraction, symbolic
+  conjugate denominators, multi-term denominators, and larger radicands are
+  not tested or implemented.
 - Display precision beyond 100 decimal places is rejected by policy; no
   test covers every value of `decimal_places` from 0 to 100.
 - Factorization with non-unit leading coefficient is tested for content

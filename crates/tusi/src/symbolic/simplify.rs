@@ -355,6 +355,66 @@ fn split_coefficient_and_sqrt(expr: &Expr) -> Option<(BigRational, Expr, BigRati
     Some((coefficient, radical_expr, radicand))
 }
 
+enum NumericDenominatorTerm {
+    Rational(BigRational),
+    Radical {
+        coefficient: BigRational,
+        radicand: BigRational,
+    },
+}
+
+fn numeric_denominator_term(expr: &Expr) -> Option<NumericDenominatorTerm> {
+    if let Some(value) = expr.as_number() {
+        return Some(NumericDenominatorTerm::Rational(value));
+    }
+    let (coefficient, _, radicand) = split_coefficient_and_sqrt(expr)?;
+    Some(NumericDenominatorTerm::Radical {
+        coefficient,
+        radicand,
+    })
+}
+
+impl NumericDenominatorTerm {
+    fn square(&self) -> BigRational {
+        match self {
+            Self::Rational(value) => value.clone() * value.clone(),
+            Self::Radical {
+                coefficient,
+                radicand,
+            } => coefficient.clone() * coefficient.clone() * radicand.clone(),
+        }
+    }
+
+    fn is_radical(&self) -> bool {
+        matches!(self, Self::Radical { .. })
+    }
+}
+
+fn conjugate_reciprocal(base: &Expr) -> Option<Expr> {
+    let ExprKind::Add(terms) = &base.kind else {
+        return None;
+    };
+    if terms.len() != 2 {
+        return None;
+    }
+    let left = numeric_denominator_term(&terms[0])?;
+    let right = numeric_denominator_term(&terms[1])?;
+    if !left.is_radical() && !right.is_radical() {
+        return None;
+    }
+    let denominator = left.square() - right.square();
+    if denominator.is_zero() {
+        return None;
+    }
+    let inverse = denominator.reciprocal().ok()?;
+    let left_term = make_mul(vec![
+        Expr::from_big_rational(inverse.clone()),
+        terms[0].clone(),
+    ]);
+    let right_term = make_mul(vec![Expr::from_big_rational(-inverse), terms[1].clone()]);
+    Some(make_add(vec![left_term, right_term]))
+}
+
 fn simplify_pow(base: Expr, exponent: Expr, ctx: &Context) -> Expr {
     if let ExprKind::Pow(inner_base, inner_exponent) = &base.kind {
         if inner_exponent.is_number() && exponent.is_number() {
@@ -395,6 +455,9 @@ fn simplify_pow(base: Expr, exponent: Expr, ctx: &Context) -> Expr {
             if let Ok(inverse) = denominator.reciprocal() {
                 return make_mul(vec![Expr::from_big_rational(inverse), radical]);
             }
+        }
+        if let Some(rationalized) = conjugate_reciprocal(&base) {
+            return rationalized;
         }
     }
     make_pow(base, exponent)

@@ -151,9 +151,16 @@ Implemented:
   1/4*sqrt(2)`. In a product, positive numeric square-root factors combine
   as `sqrt(a)*sqrt(b) = sqrt(a*b)` while the product stays in bounds:
   `sqrt(2)*sqrt(3) -> sqrt(6)` and `sqrt(2)/sqrt(3) -> 1/3*sqrt(6)`.
-  Negative square roots are not combined, odd roots are not rationalized,
-  and conjugate rationalization such as `1/(1 + sqrt(2))` or symbolic
-  radicand extraction is not implemented. Larger radicands stay unchanged.
+  Negative square roots are not combined and odd roots are not rationalized.
+- A reciprocal of a numeric two-term denominator is rationalized by its
+  conjugate when each term is a rational number or a rational multiple of a
+  positive numeric square root: `(a + b) * (a - b) = a^2 - b^2` removes the
+  radicals. Examples: `1/(1 + sqrt(2)) -> -1 + sqrt(2)`,
+  `1/(sqrt(3) - sqrt(2)) -> sqrt(2) + sqrt(3)`, and `1/(2*sqrt(2) + 1) ->
+  -1/7 + 2/7*sqrt(2)`. Denominators with symbols stay unchanged because
+  multiplying by a conjugate could add excluded values to the domain.
+  Multi-term denominators, odd-root conjugates, symbolic radicand
+  extraction, and larger radicands stay unchanged.
 - Exact rational-exponent evaluation uses the reduced exponent `p/q` with
   `2 <= q <= 4096` and `|p| <= 4096`. It computes the exact rational
   `q`-th root when one exists and raises that root to `p`. Examples:

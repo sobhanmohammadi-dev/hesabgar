@@ -200,10 +200,11 @@ architectural gaps are:
 - no sets module;
 - no application-service crate or desktop workspace yet;
 - radical simplification extracts numeric rational perfect-power factors,
-  rationalizes numeric square-root denominators, and combines numeric
-  square-root products within `1_000_000_000` bounds; conjugate
-  rationalization, odd-root rationalization, and general symbolic radical
-  extraction are not implemented; display precision and rounding are
+  rationalizes numeric square-root denominators and numeric two-term
+  square-root conjugates, and combines numeric square-root products within
+  `1_000_000_000` bounds; odd-root rationalization, symbolic conjugate
+  denominators, and general symbolic radical extraction are not implemented;
+  display precision and rounding are
   provided by `DisplayPolicy`, and the v0.0.1 exponent simplification defect
   is fixed on branch `v0.0.2`;
 - identity rules are built-in whole-expression/recursive rules without a

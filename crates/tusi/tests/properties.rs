@@ -419,6 +419,8 @@ proptest! {
             format!("sqrt({p}/{q})"),
             format!("1/sqrt({p})"),
             format!("sqrt({p})*sqrt({q})"),
+            format!("1/(1 + sqrt({p}))"),
+            format!("1/(sqrt({p}) + sqrt({q}))"),
         ] {
             let expr = ctx.parse(&text).expect("valid radical");
             let simplified = ctx.simplify(&expr);
