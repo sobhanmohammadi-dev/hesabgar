@@ -9,6 +9,11 @@ version at or above `1.0.0` is permitted during development.
 
 ### Added
 
+- Public `Context::simplify_once(&Expr) -> Expr` exposing one simplification
+  pass without changing the repeated-call behavior of `Context::simplify`;
+  broader trace coverage in `tests/trace_coverage.rs` (2 tests) for
+  single-pass simplification and linear/nonlinear/repeated-root/irrational
+  solve traces with serialization round-trips.
 - General real roots in the symbolic engine: `ExprKind::Root` represents a
   radicand and index; parser syntax `root(radicand, index)` accepts integer
   indices 2 to 4096 and `cbrt(x)` is an alias for `root(x, 3)`. Index 2

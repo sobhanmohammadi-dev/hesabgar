@@ -1,6 +1,6 @@
-# Application service API (v0.5.0, extended in v0.7.0)
+# Application service API (v0.5.0, extended in v0.7.0 and v0.8.0)
 
-- Status: implemented in `crates/hesabgar-core` 0.7.0; contract unchanged
+- Status: implemented in `crates/hesabgar-core` 0.8.0; contract unchanged
 - Contract version: `hesabgar-service-v1`
 - Serialization prefix: `hesabgar-service-v1:`
 - Mathematical engine: `tusi` 0.4.0 public API only
@@ -89,6 +89,24 @@ A corrupted or malformed embedded result document returns
 `SolveOutput` to inspect; callers handle the `ServiceError` and diagnostics as
 before. Tests are in `crates/hesabgar-core/tests/trace.rs` (2 tests), in
 addition to the existing service and property tests.
+
+### Expression trace (additive, v0.8.0)
+
+`Service::trace_expression(&self, expression: &str) -> Result<ExpressionTraceResult, ServiceError>`
+runs Tusi public `Context::parse`, `validate`, and repeated
+`Context::simplify_once` until stable or a bounded pass limit is reached. It
+returns `ExpressionTraceResult { trace, diagnostics }`; `ExpressionTrace` has
+`input`, `result` (canonical final text), and `steps`. Each `ExpressionStep`
+has `step_id`, `sequence_number`, `before`, `after`, `operation`, `rule_id`,
+`rule_statement`, `explanation`, `verification` (`"equivalent"`), and
+`is_final`. The trace records an input-normalization step when parsing changes
+the text, then one step per changing simplification pass.
+
+Stable input returns zero steps and a result equal to the canonical input.
+Empty/invalid input returns a parse `ServiceError`; validation diagnostics are
+returned with the trace. This API does not change `ServiceRequest`,
+`ServiceResponse`, or the service JSON contract. Tests are in
+`crates/hesabgar-core/tests/expression_trace.rs` (3 tests).
 
 ## 3. Diagnostics and errors
 

@@ -7,6 +7,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The crate follows the workspace policy: stay in the `0.x.y` series and do
 not create `1.0.0`.
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- Additive `Service::trace_expression(expression)` returning
+  `ExpressionTraceResult { trace, diagnostics }` with `ExpressionTrace`
+  (`input`, `result`, `steps`) and `ExpressionStep` (`step_id`,
+  `sequence_number`, `before`, `after`, `operation`, `rule_id`,
+  `rule_statement`, `explanation`, `verification`, `is_final`). It records
+  input normalization when needed and one step per changing pass, uses only
+  public Tusi API (`Context::simplify_once`), and leaves the
+  `hesabgar-service-v1:` contract unchanged.
+- Three integration tests in `tests/expression_trace.rs` covering multi-pass
+  simplification, stable input, step fields, canonical/display result, and
+  parse/validation errors.
+
+### Limits
+
+- Expression traces follow Tusi simplification passes and do not add new
+  algebraic rules. Stable expressions report no steps.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added

@@ -14,6 +14,51 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project follows Semantic Versioning within the `0.x.y` series; versions
 at or above `1.0.0` are not permitted during this roadmap.
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- `v0.8.0` testable desktop workflows and expression step-by-step:
+  Tusi 0.4.0 adds public `Context::simplify_once`; `hesabgar-core` 0.8.0
+  adds `Service::trace_expression` with `ExpressionTrace`, `ExpressionStep`,
+  and `ExpressionTraceResult` (tests in `tests/expression_trace.rs`, 3);
+  `hesabgar-workspace` 0.8.0 adds `ExpressionSession` and error types,
+  optional `Wire` records, wire add/remove/validation/cleanup, `auto_layout`,
+  `WorkspaceSession` (`hesabgar-session-v1:`) with viewport/selection/
+  language/motion/symbol/step persistence and validation, and optional
+  `"wires"` workspace JSON that still loads legacy documents (tests in
+  `tests/v08.rs`, 5).
+- `apps/hesabgar-desktop` 0.8.0 is split into a library and binary. All
+  application state and workflows live in headless `DesktopController`
+  (`controller.rs`); `app.rs` only renders and forwards input. Added
+  English/Persian localization (`i18n.rs`) using the bundled Vazirmatn
+  Regular font and OFL license, right-aligned Persian panels, a language
+  selector, AccessKit via eframe feature, accessibility summary, keyboard
+  shortcuts, automatic reduced motion from `HESABGAR_REDUCE_MOTION`, solve
+  symbol selector, localized error guidance, four guided examples, wire/
+  layout controls, result copy/copy-steps/export/insert, bounded atomic
+  workspace/session/export writes (8 MiB workspace, 1 MiB session), and
+  session sidecar restore that keeps state on load failure. Tests: 5 unit
+  tests in `app.rs` and 10 full workflow tests in `tests/workflows.rs`
+  covering solving, stepping, expression steps, undo/redo, dragging,
+  save/load, symbols, copy/export/insert, examples/wires/layout, shortcuts/
+  accessibility/motion, and headless egui frames in both languages.
+- Tusi trace coverage test `crates/tusi/tests/trace_coverage.rs` (2 tests)
+  for `simplify_once` and linear/nonlinear/repeated-root/irrational traces.
+- New `docs/engineering/V08_APPLICATION_WORKFLOWS.md`; manual real-display
+  smoke script `apps/hesabgar-desktop/scripts/smoke-real-display.sh`; updated
+  service/step/desktop/architecture/testing/roadmap/feature-matrix docs,
+  READMEs, and changelogs.
+
+### Limits
+
+- The GUI was rendered with headless egui frames and tested through the
+  headless controller, but not visually inspected in a real display. Persian
+  text is translated and right-aligned; egui lacks full Arabic-script shaping/
+  bidi. Native file dialogs and real screen-reader end-to-end checks remain
+  later work. Deferred-arithmetic highlights still fall back to the changed
+  side when canonical target text is absent from the display.
+
 ## [Unreleased]
 
 ### Added
@@ -205,8 +250,8 @@ at or above `1.0.0` are not permitted during this roadmap.
   GUI/model layers but did not visually inspect the solve panel, highlighted
   text, animation, focus, or toolbar; desktop solve target symbol is fixed
   to `x`.
-- Version check script now validates `tusi` 0.4.0, `hesabgar-core` 0.7.0,
-  `hesabgar-workspace` 0.7.0, and `hesabgar-desktop` 0.7.0 against the
+- Version check script now validates `tusi` 0.4.0, `hesabgar-core` 0.8.0,
+  `hesabgar-workspace` 0.8.0, and `hesabgar-desktop` 0.8.0 against the
   `< 1.0.0` policy and `Cargo.lock`.
 
 ### Fixed

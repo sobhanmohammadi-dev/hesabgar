@@ -12,5 +12,5 @@ resolver = "2"
 
 # hesabgar is a pre-1.0 project. The workspace root has no package version;
 # each crate keeps its own version. Tusi is currently at 0.4.0, the
-# application service crate is at 0.7.0, and the workspace document crate is
-# at 0.7.0 and the desktop app is at 0.7.0.
+# application service crate is at 0.8.0, the workspace document crate is
+# at 0.8.0, and the desktop app is at 0.8.0.

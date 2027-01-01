@@ -431,6 +431,26 @@ impl Context {
         simplify::simplify(expr, self, self.limits.max_simplify_passes)
     }
 
+    /// Applies one guarded simplification pass.
+    ///
+    /// A pass simplifies each subexpression once. Repeated calls reach the
+    /// same result as [`Context::simplify`] up to the pass limit. This helper
+    /// lets callers record each engine-generated expression change as a
+    /// separate step without exposing internal rewrite details.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tusi::symbolic::Context;
+    ///
+    /// let ctx = Context::new();
+    /// let expr = ctx.parse("sqrt(8)").unwrap();
+    /// assert_eq!(ctx.simplify_once(&expr).to_string(), "2*sqrt(2)");
+    /// ```
+    pub fn simplify_once(&self, expr: &Expr) -> Expr {
+        simplify::simplify(expr, self, 1)
+    }
+
     /// Expands an expression as a polynomial.
     ///
     /// # Errors

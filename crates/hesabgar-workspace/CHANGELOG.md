@@ -8,6 +8,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The crate follows the workspace policy: stay in the `0.x.y` series and do not
 create `1.0.0`.
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- `ExpressionSession` and `ExpressionSessionError` in `expression.rs`,
+  mirroring solve-session navigation and highlighting for expression
+  simplification traces.
+- Optional `Wire` records with stable IDs, optional labels, endpoint
+  validation, add/remove methods, object-removal cleanup, and workspace
+  validation; workspace JSON gains an optional `"wires"` field while
+  legacy documents still load.
+- `Workspace::auto_layout` non-overlapping arrangement.
+- `WorkspaceSession` in `session.rs` with `hesabgar-session-v1:`
+  serialization/deserialization and validation of viewport, selection,
+  language, motion preference, solve symbol, and step indices.
+- Five integration tests in `tests/v08.rs` for expression sessions, wires,
+  auto layout, and session documents.
+
+### Limits
+
+- Wires do not evaluate or pass values between objects; auto layout is a
+  simple grid. Session state is a separate sidecar file, not part of
+  `hesabgar-workspace-v1:`. Highlights still fall back to the changed side
+  when canonical target text is absent from deferred display.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added

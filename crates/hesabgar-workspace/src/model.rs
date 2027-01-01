@@ -68,6 +68,33 @@ impl fmt::Display for ObjectId {
     }
 }
 
+/// Visual connection between two workspace objects.
+///
+/// Wires are presentation and navigation aids. They do not change
+/// mathematical meaning. A wire joins two distinct existing objects and the
+/// workspace does not allow duplicate wires.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Wire {
+    from: ObjectId,
+    to: ObjectId,
+}
+
+impl Wire {
+    pub(crate) const fn from_parts(from: ObjectId, to: ObjectId) -> Self {
+        Self { from, to }
+    }
+
+    /// Returns the source object ID.
+    pub const fn from(self) -> ObjectId {
+        self.from
+    }
+
+    /// Returns the target object ID.
+    pub const fn to(self) -> ObjectId {
+        self.to
+    }
+}
+
 /// A point in world or screen coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
@@ -355,6 +382,7 @@ impl std::error::Error for WorkspaceError {}
 pub struct Workspace {
     pub(crate) next_id: u64,
     pub(crate) objects: Vec<WorkspaceObject>,
+    pub(crate) wires: Vec<Wire>,
 }
 
 impl Default for Workspace {
@@ -369,11 +397,20 @@ impl Workspace {
         Self {
             next_id: 1,
             objects: Vec::new(),
+            wires: Vec::new(),
         }
     }
 
-    pub(crate) fn from_parts(next_id: u64, objects: Vec<WorkspaceObject>) -> Self {
-        Self { next_id, objects }
+    pub(crate) fn from_parts(
+        next_id: u64,
+        objects: Vec<WorkspaceObject>,
+        wires: Vec<Wire>,
+    ) -> Self {
+        Self {
+            next_id,
+            objects,
+            wires,
+        }
     }
 
     /// Returns the number of objects.
@@ -438,9 +475,88 @@ impl Workspace {
     }
 
     /// Removes an object by ID and returns it when found.
+    ///
+    /// Wires connected to the removed object are removed too.
     pub fn remove_object(&mut self, id: ObjectId) -> Option<WorkspaceObject> {
         let index = self.objects.iter().position(|object| object.id == id)?;
+        self.wires.retain(|wire| wire.from != id && wire.to != id);
         Some(self.objects.remove(index))
+    }
+
+    /// Returns all visual wires in insertion order.
+    pub fn wires(&self) -> &[Wire] {
+        &self.wires
+    }
+
+    /// Adds a wire between two distinct existing objects.
+    ///
+    /// Returns `Ok(true)` when the wire was added, or `Ok(false)` when the same
+    /// wire already exists. A missing endpoint returns an unknown-object error
+    /// and a self-wire returns a validation error.
+    pub fn add_wire(&mut self, from: ObjectId, to: ObjectId) -> Result<bool, WorkspaceError> {
+        if from == to {
+            return Err(WorkspaceError::validation(
+                "a wire must connect two different objects",
+            ));
+        }
+        for id in [from, to] {
+            if self.object(id).is_none() {
+                return Err(WorkspaceError::unknown_object(id));
+            }
+        }
+        let wire = Wire::from_parts(from, to);
+        if self.wires.contains(&wire) {
+            return Ok(false);
+        }
+        self.wires.push(wire);
+        Ok(true)
+    }
+
+    /// Removes a wire. Returns `true` when a matching wire existed.
+    pub fn remove_wire(&mut self, from: ObjectId, to: ObjectId) -> bool {
+        let wire = Wire::from_parts(from, to);
+        let before = self.wires.len();
+        self.wires.retain(|item| *item != wire);
+        self.wires.len() != before
+    }
+
+    /// Returns `true` when a wire connects `from` to `to`.
+    pub fn has_wire(&self, from: ObjectId, to: ObjectId) -> bool {
+        self.wires.contains(&Wire::from_parts(from, to))
+    }
+
+    /// Arranges objects in a deterministic grid without overlap.
+    ///
+    /// The grid has `ceil(sqrt(n))` columns, 48 world units between cards, and
+    /// starts at `(0, 0)`. Returns `true` when any position changed.
+    pub fn auto_layout(&mut self) -> bool {
+        if self.objects.is_empty() {
+            return false;
+        }
+        let columns = (self.objects.len() as f64).sqrt().ceil().max(1.0) as usize;
+        let cell_width = self
+            .objects
+            .iter()
+            .map(|object| object.size.width)
+            .fold(0.0_f64, f64::max)
+            + 48.0;
+        let cell_height = self
+            .objects
+            .iter()
+            .map(|object| object.size.height)
+            .fold(0.0_f64, f64::max)
+            + 48.0;
+        let mut changed = false;
+        for (index, object) in self.objects.iter_mut().enumerate() {
+            let column = index % columns;
+            let row = index / columns;
+            let position = Point::new(column as f64 * cell_width, row as f64 * cell_height);
+            if object.position != position {
+                object.position = position;
+                changed = true;
+            }
+        }
+        changed
     }
 
     /// Moves an object to a new top-left world position.
@@ -602,6 +718,27 @@ impl Workspace {
                 return Err(WorkspaceError::validation(format!(
                     "object {} size {} x {} is outside the allowed card size range",
                     object.id, object.size.width, object.size.height
+                )));
+            }
+        }
+        let mut seen_wires = BTreeSet::new();
+        for wire in &self.wires {
+            if wire.from == wire.to {
+                return Err(WorkspaceError::validation(
+                    "a wire must connect two different objects",
+                ));
+            }
+            for endpoint in [wire.from, wire.to] {
+                if self.object(endpoint).is_none() {
+                    return Err(WorkspaceError::validation(format!(
+                        "wire endpoint {endpoint} does not exist"
+                    )));
+                }
+            }
+            if !seen_wires.insert((wire.from, wire.to)) {
+                return Err(WorkspaceError::validation(format!(
+                    "duplicate wire {} -> {}",
+                    wire.from, wire.to
                 )));
             }
         }

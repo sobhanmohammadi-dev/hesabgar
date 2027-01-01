@@ -1,10 +1,8 @@
-//! Entry point for the hesabgar desktop workspace foundation.
+//! Entry point for the hesabgar desktop workspace.
 
 #![forbid(unsafe_code)]
 
-mod app;
-
-use app::HesabgarApp;
+use hesabgar_desktop::app::HesabgarApp;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = eframe::NativeOptions {

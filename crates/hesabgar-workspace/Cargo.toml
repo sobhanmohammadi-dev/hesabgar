@@ -1,6 +1,6 @@
 [package]
 name = "hesabgar-workspace"
-version = "0.7.0"
+version = "0.8.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Visual workspace document model, layout helpers, and versioned serialization for hesabgar."
@@ -12,7 +12,7 @@ keywords = ["workspace", "desktop", "model", "serialization"]
 categories = ["gui"]
 
 [dependencies]
-hesabgar-core = { version = "=0.7.0", path = "../hesabgar-core" }
+hesabgar-core = { version = "=0.8.0", path = "../hesabgar-core" }
 
 [dev-dependencies]
 proptest = "=1.6.0"

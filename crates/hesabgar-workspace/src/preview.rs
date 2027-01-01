@@ -70,7 +70,7 @@ impl Workspace {
 ///   canonical form is shown.
 /// - Equations use `Solve` with target symbol `x` and show the display
 ///   solution or the service error. This is a validation preview only; the
-///   interactive step interface belongs to v0.7.0.
+///   interactive step interfaces live in `solve.rs` and `expression.rs`.
 /// - Sets use the set request and show canonical text with cardinality.
 /// - Notes are plain text and are not parsed.
 pub fn preview_object(object: &WorkspaceObject, service: &Service) -> ObjectPreview {

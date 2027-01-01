@@ -1,8 +1,9 @@
-# Interactive solving, highlighting, and animation (v0.7.0)
+# Interactive solving, highlighting, and animation (v0.7.0, extended in v0.8.0)
 
-- Status: implemented on branch `v0.7.0`
-- Crates: `hesabgar-core` 0.7.0, `hesabgar-workspace` 0.7.0,
-  `apps/hesabgar-desktop` 0.7.0
+- Status: implemented on branch `v0.7.0`; extended with expression steps
+  and desktop workflows on branch `v0.8.0`
+- Crates: `hesabgar-core` 0.8.0, `hesabgar-workspace` 0.8.0,
+  `apps/hesabgar-desktop` 0.8.0
 - Engine boundary: `tusi` 0.4.0 public API through `hesabgar-core`
 - Serialized contracts: `hesabgar-service-v1:` and `tusi-step-v1:` unchanged
 
@@ -213,7 +214,7 @@ Desktop edit behavior:
   truncation, highlight color blending, and solve error formatting.
 - Existing workspace, service, Tusi, and property tests continue to run.
 
-## 10. Limits
+## 10. Limits (v0.7.0 baseline; see section 11 for v0.8.0 changes)
 
 - The cloud environment is headless. The GUI compiled and all pure model and
   helper tests passed, but the inspector solve panel, highlighted text,
@@ -232,3 +233,41 @@ Desktop edit behavior:
   not saved.
 - Connection wires, automatic graph layout, accessibility, native file
   dialogs, and a desktop GUI visual check remain for later work.
+
+## 11. v0.8.0 additions
+
+- **Expression step-by-step.** `hesabgar-core` 0.8.0 exposes
+  `Service::trace_expression` over Tusi public `Context::simplify_once`.
+  `hesabgar-workspace` 0.8.0 mirrors `SolveSession` with
+  `ExpressionSession`: index `0..=step_count`, current display, highlight
+  segments, next/previous/go-to/reset/end, final result, and clear errors.
+  The desktop expression inspector and canvas show the same controls,
+  before/after text, rule text, copy/export/insert result, animation, focus,
+  and error guidance as solving.
+- **Controller and headless tests.** All desktop state and actions moved to
+  `DesktopController`; `app.rs` is a rendering shell. Ten workflow tests in
+  `apps/hesabgar-desktop/tests/workflows.rs` cover solving, stepping,
+  expression steps, undo/redo, dragging, save/load, symbols, guidance,
+  result actions, examples, wires/layout, shortcuts, accessibility, motion,
+  and headless egui frames in English and Persian. A manual real-display
+  smoke script exists at
+  `apps/hesabgar-desktop/scripts/smoke-real-display.sh` (not run headlessly).
+- **Solve symbol selection and guidance.** The inspector exposes a solve
+  target-symbol field; errors show localized diagnostics and actionable
+  guidance (for example unsupported equation or missing/unknown symbol).
+- **Result actions and full step list.** Solve and expression panels list
+  all steps with before/after display text and provide copy result, copy
+  steps, export steps to a text file, and insert result card.
+- **Shortcuts, accessibility, motion.** Keyboard step/undo/save/load/new/
+  auto-layout/escape shortcuts, AccessKit via eframe feature, text
+  accessibility summary, toolbar motion preference, and automatic initial
+  reduced motion from `HESABGAR_REDUCE_MOTION`.
+- **Persistence.** Separate `hesabgar-session-v1:` sidecar stores viewport,
+  selection, language, motion preference, solve symbol, and solve/expression
+  step indices; workspace writes are bounded and atomic.
+- **Still limited.** Headless rendering and controller tests do not replace a
+  real display check. Persian text is translated and right-aligned without
+  full Arabic-script shaping/bidi. Highlights still fall back to the exact
+  changed side when canonical target text is absent from a deferred display.
+  Native dialogs, screen-reader end-to-end validation, and moved-node identity
+  remain later work.

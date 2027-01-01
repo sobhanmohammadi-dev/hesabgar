@@ -8,6 +8,39 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The crate follows the workspace policy: stay in the `0.x.y` series and do not
 create `1.0.0`.
 
+## [0.8.0] - 2027-01-01
+
+### Added
+
+- Library crate split (`src/lib.rs`); `DesktopController` in `controller.rs`
+  holds all app logic without a window or egui types, and `app.rs` renders
+  and forwards input while keeping the existing layout and behavior.
+- Full headless workflow tests in `tests/workflows.rs` (10 tests): solving,
+  stepping, expression step-by-step, undo/redo, dragging, save/load and
+  session restore, error handling, symbol selection, guidance, copy/export/
+  insert result, examples, wires/layout, shortcuts, accessibility, motion,
+  and headless egui frames in English and Persian.
+- English/Persian localization with `Language`, translated strings, toolbar
+  selector, right-aligned Persian panels, and bundled Vazirmatn Regular TTF
+  plus OFL license.
+- Expression step-by-step inspector and controller session, matching solve
+  navigation/highlight/animation behavior.
+- Guided examples, wire add/remove, auto layout, step export, insert-result
+  card, copy result/copy steps, solve target-symbol selector, and localized
+  error guidance.
+- Safe file workflow: 8 MiB workspace and 1 MiB session limits, temp-file +
+  sync + rename writes, load failure keeps current state, session sidecar
+  `hesabgar-session-v1:` restore.
+- Keyboard shortcuts, AccessKit feature, accessibility summary, automatic
+  reduced motion from `HESABGAR_REDUCE_MOTION`, and manual real-display smoke
+  script.
+
+### Limits
+
+- GUI was exercised only through headless egui frames and not visually
+  inspected; Persian shaping/bidi remains an egui limitation. Native file
+  dialogs and real screen-reader checks are still missing.
+
 ## [0.7.0] - 2027-01-01
 
 ### Added

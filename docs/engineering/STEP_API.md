@@ -1,6 +1,6 @@
 # Step-by-step solving and transformation API
 
-- Status: implemented on the v0.3.0 branch; completion gate passed; frontend consumption added in v0.7.0
+- Status: implemented on the v0.3.0 branch; completion gate passed; frontend consumption added in v0.7.0; expression step traces added in v0.8.0
 - Target milestone: v0.3.0 (Equations and Solving Engine, complete)
 - Date: 2027-01-01
 
@@ -107,6 +107,20 @@ node IDs/spans, and animation progress for the selected equation. The trace
 view does not change the step serialization format, node IDs, spans, or
 solver scope described here. See
 [INTERACTIVE_SOLVING.md](INTERACTIVE_SOLVING.md).
+
+### Expression step traces (v0.8.0)
+
+Tusi 0.4.0 adds public `Context::simplify_once(&Expr) -> Expr`, one
+simplification pass. `hesabgar-core` 0.8.0 builds an additive read-only
+`ExpressionTrace`/`ExpressionStep` view with `Service::trace_expression`:
+input normalization when needed, one step per changing simplification pass,
+before/after canonical text, operation, rule ID/statement, explanation,
+verification text, final flag, result, and diagnostics.
+`hesabgar-workspace` 0.8.0 wraps it in `ExpressionSession` with step
+navigation and display highlights computed by `ExpressionSession`, and
+`apps/hesabgar-desktop` 0.8.0 exposes the expression step-by-step inspector and
+canvas display. See
+[V08_APPLICATION_WORKFLOWS.md](V08_APPLICATION_WORKFLOWS.md).
 
 ## 2. Target data model (proposed, v0.3.0)
 

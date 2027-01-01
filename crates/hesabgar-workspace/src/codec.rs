@@ -3,9 +3,10 @@
 use std::collections::BTreeMap;
 
 use crate::model::{
-    ObjectId, ObjectKind, Point, Size, WORKSPACE_SERIALIZATION_PREFIX, Workspace, WorkspaceError,
-    WorkspaceObject,
+    ObjectId, ObjectKind, Point, Size, WORKSPACE_SERIALIZATION_PREFIX, Wire, Workspace,
+    WorkspaceError, WorkspaceObject,
 };
+use crate::session::{SESSION_SERIALIZATION_PREFIX, WorkspaceSession};
 
 #[derive(Clone, Debug, PartialEq)]
 enum Json {
@@ -84,7 +85,11 @@ fn write_json_string(value: &str, out: &mut String) {
 }
 
 fn encode(value: &Json) -> String {
-    let mut out = String::from(WORKSPACE_SERIALIZATION_PREFIX);
+    encode_with_prefix(WORKSPACE_SERIALIZATION_PREFIX, value)
+}
+
+fn encode_with_prefix(prefix: &str, value: &Json) -> String {
+    let mut out = String::from(prefix);
     write_json(value, &mut out);
     out
 }
@@ -442,20 +447,32 @@ fn object_json(item: &WorkspaceObject) -> Json {
     ])
 }
 
+fn wire_json(wire: &Wire) -> Json {
+    object([
+        ("from", Json::Integer(wire.from().get())),
+        ("to", Json::Integer(wire.to().get())),
+    ])
+}
+
 pub(crate) fn serialize(workspace: &Workspace) -> Result<String, WorkspaceError> {
     workspace.validate()?;
     let objects = workspace.objects().iter().map(object_json).collect();
-    let root = object([
-        ("next_id", Json::Integer(workspace.next_id())),
-        ("objects", Json::Array(objects)),
-    ]);
-    Ok(encode(&root))
+    let mut root = BTreeMap::new();
+    root.insert("next_id".to_string(), Json::Integer(workspace.next_id()));
+    root.insert("objects".to_string(), Json::Array(objects));
+    if !workspace.wires().is_empty() {
+        root.insert(
+            "wires".to_string(),
+            Json::Array(workspace.wires().iter().map(wire_json).collect()),
+        );
+    }
+    Ok(encode(&Json::Object(root)))
 }
 
 pub(crate) fn deserialize(text: &str) -> Result<Workspace, WorkspaceError> {
     let value = parse_document(text)?;
     let entries = expect_object(&value, "workspace")?;
-    no_extra_fields(entries, &["next_id", "objects"], "workspace")?;
+    no_extra_fields(entries, &["next_id", "objects", "wires"], "workspace")?;
     let next_id = expect_u64(
         required(entries, "next_id", "workspace")?,
         "workspace.next_id",
@@ -510,7 +527,229 @@ pub(crate) fn deserialize(text: &str) -> Result<Workspace, WorkspaceError> {
             Size::new(width, height),
         ));
     }
-    let workspace = Workspace::from_parts(next_id, objects);
+    let mut wires = Vec::new();
+    if let Some(wire_values) = entries.get("wires") {
+        for (index, value) in expect_array(wire_values, "workspace.wires")?
+            .iter()
+            .enumerate()
+        {
+            let context = format!("workspace.wires[{index}]");
+            let wire_entries = expect_object(value, &context)?;
+            no_extra_fields(wire_entries, &["from", "to"], &context)?;
+            let from = expect_u64(
+                required(wire_entries, "from", &context)?,
+                &format!("{context}.from"),
+            )?;
+            let to = expect_u64(
+                required(wire_entries, "to", &context)?,
+                &format!("{context}.to"),
+            )?;
+            wires.push(Wire::from_parts(ObjectId::new(from), ObjectId::new(to)));
+        }
+    }
+    let workspace = Workspace::from_parts(next_id, objects, wires);
     workspace.validate()?;
     Ok(workspace)
+}
+
+fn parse_session_document(text: &str) -> Result<Json, WorkspaceError> {
+    let Some(rest) = text.strip_prefix(SESSION_SERIALIZATION_PREFIX) else {
+        return Err(WorkspaceError::serialization_at(
+            0,
+            format!("missing serialization version prefix '{SESSION_SERIALIZATION_PREFIX}'"),
+        ));
+    };
+    let mut parser = JsonParser::new(rest, SESSION_SERIALIZATION_PREFIX.len());
+    let value = parser.parse_value()?;
+    parser.finish()?;
+    Ok(value)
+}
+
+pub(crate) fn serialize_session(session: &WorkspaceSession) -> Result<String, WorkspaceError> {
+    session.validate()?;
+    let pan = session.pan;
+    let mut root = BTreeMap::new();
+    root.insert("pan_x".to_string(), Json::Number(pan.x));
+    root.insert("pan_y".to_string(), Json::Number(pan.y));
+    root.insert("zoom".to_string(), Json::Number(session.zoom));
+    root.insert(
+        "selected".to_string(),
+        session
+            .selected
+            .map(|id| Json::Integer(id.get()))
+            .unwrap_or(Json::Null),
+    );
+    root.insert(
+        "reduced_motion".to_string(),
+        Json::Bool(session.reduced_motion),
+    );
+    root.insert(
+        "follow_system_motion".to_string(),
+        Json::Bool(session.follow_system_motion),
+    );
+    root.insert("language".to_string(), string(session.language.clone()));
+    root.insert(
+        "solve_symbol".to_string(),
+        string(session.solve_symbol.clone()),
+    );
+    root.insert(
+        "solve_steps".to_string(),
+        Json::Array(
+            session
+                .solve_steps
+                .iter()
+                .map(|(id, step)| {
+                    object([
+                        ("id", Json::Integer(*id)),
+                        ("step", Json::Integer(*step as u64)),
+                    ])
+                })
+                .collect(),
+        ),
+    );
+    root.insert(
+        "expression_steps".to_string(),
+        Json::Array(
+            session
+                .expression_steps
+                .iter()
+                .map(|(id, step)| {
+                    object([
+                        ("id", Json::Integer(*id)),
+                        ("step", Json::Integer(*step as u64)),
+                    ])
+                })
+                .collect(),
+        ),
+    );
+    Ok(encode_with_prefix(
+        SESSION_SERIALIZATION_PREFIX,
+        &Json::Object(root),
+    ))
+}
+
+pub(crate) fn deserialize_session(text: &str) -> Result<WorkspaceSession, WorkspaceError> {
+    let value = parse_session_document(text)?;
+    let entries = expect_object(&value, "session")?;
+    no_extra_fields(
+        entries,
+        &[
+            "pan_x",
+            "pan_y",
+            "zoom",
+            "selected",
+            "reduced_motion",
+            "follow_system_motion",
+            "language",
+            "solve_symbol",
+            "solve_steps",
+            "expression_steps",
+        ],
+        "session",
+    )?;
+    let pan_x = expect_f64(required(entries, "pan_x", "session")?, "session.pan_x")?;
+    let pan_y = expect_f64(required(entries, "pan_y", "session")?, "session.pan_y")?;
+    let zoom = expect_f64(required(entries, "zoom", "session")?, "session.zoom")?;
+    let selected = match required(entries, "selected", "session")? {
+        Json::Null => None,
+        Json::Integer(id) => {
+            if *id == 0 {
+                return Err(schema_error("session.selected must be greater than zero"));
+            }
+            Some(ObjectId::new(*id))
+        }
+        _ => {
+            return Err(schema_error(
+                "session.selected must be a positive integer or null",
+            ));
+        }
+    };
+    let reduced_motion = expect_bool(
+        required(entries, "reduced_motion", "session")?,
+        "session.reduced_motion",
+    )?;
+    let follow_system_motion = expect_bool(
+        required(entries, "follow_system_motion", "session")?,
+        "session.follow_system_motion",
+    )?;
+    let language = expect_string(
+        required(entries, "language", "session")?,
+        "session.language",
+    )?;
+    let solve_symbol = expect_string(
+        required(entries, "solve_symbol", "session")?,
+        "session.solve_symbol",
+    )?;
+    let solve_steps = parse_step_map(
+        expect_array(
+            required(entries, "solve_steps", "session")?,
+            "session.solve_steps",
+        )?,
+        "session.solve_steps",
+    )?;
+    let expression_steps = parse_step_map(
+        expect_array(
+            required(entries, "expression_steps", "session")?,
+            "session.expression_steps",
+        )?,
+        "session.expression_steps",
+    )?;
+    let session = WorkspaceSession {
+        pan: Point::new(pan_x, pan_y),
+        zoom,
+        selected,
+        reduced_motion,
+        follow_system_motion,
+        language,
+        solve_symbol,
+        solve_steps,
+        expression_steps,
+    };
+    session.validate()?;
+    Ok(session)
+}
+
+fn parse_step_map(values: &[Json], context: &str) -> Result<BTreeMap<u64, usize>, WorkspaceError> {
+    if values.len() > 512 {
+        return Err(WorkspaceError::limit(format!(
+            "{context} has more than 512 entries"
+        )));
+    }
+    let mut map = BTreeMap::new();
+    for (index, value) in values.iter().enumerate() {
+        let item_context = format!("{context}[{index}]");
+        let item = expect_object(value, &item_context)?;
+        no_extra_fields(item, &["id", "step"], &item_context)?;
+        let id = expect_u64(
+            required(item, "id", &item_context)?,
+            &format!("{item_context}.id"),
+        )?;
+        if id == 0 {
+            return Err(schema_error(format!(
+                "{item_context}.id must be greater than zero"
+            )));
+        }
+        let step = expect_u64(
+            required(item, "step", &item_context)?,
+            &format!("{item_context}.step"),
+        )?;
+        if step > 100_000 {
+            return Err(WorkspaceError::limit(format!(
+                "{item_context}.step exceeds 100000"
+            )));
+        }
+        if map.insert(id, step as usize).is_some() {
+            return Err(schema_error(format!(
+                "{item_context} duplicates object id {id}"
+            )));
+        }
+    }
+    Ok(map)
+}
+
+fn expect_bool(value: &Json, context: &str) -> Result<bool, WorkspaceError> {
+    match value {
+        Json::Bool(value) => Ok(*value),
+        _ => Err(schema_error(format!("{context} must be a boolean"))),
+    }
 }

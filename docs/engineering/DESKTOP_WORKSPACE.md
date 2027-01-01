@@ -1,9 +1,10 @@
-# Desktop workspace and interactive solving (v0.7.0)
+# Desktop workspace and interactive solving (v0.7.0, extended in v0.8.0)
 
-- Status: implemented on branch `v0.7.0`
-- Crates: `hesabgar-workspace` 0.7.0 and `apps/hesabgar-desktop` 0.7.0
+- Status: implemented on branch `v0.7.0`; extended on branch `v0.8.0`
+- Crates: `hesabgar-workspace` 0.8.0 and `apps/hesabgar-desktop` 0.8.0
 - Framework decision: [ADR-0011](../adr/0011-desktop-framework-egui-eframe.md)
-- Engine boundary: `hesabgar-core` 0.7.0 only
+- Engine boundary: `hesabgar-core` 0.8.0 only
+- v0.8 workflows: [V08_APPLICATION_WORKFLOWS.md](V08_APPLICATION_WORKFLOWS.md)
 - Interactive solving contract: [INTERACTIVE_SOLVING.md](INTERACTIVE_SOLVING.md)
 
 ## 1. Layering
@@ -297,5 +298,37 @@ the light theme.
 - Object dragging snaps to the grid; arbitrary free positioning is not kept.
 - The workspace file does not store viewport camera, selection, preview
   caches, solve sessions, reduced-motion preference, or undo history.
+
+## 9. v0.8.0 additions (current limits supersede section 8)
+
+- `DesktopController` in `apps/hesabgar-desktop/src/controller.rs` owns all
+  app state and workflows without a window; `app.rs` only renders and forwards
+  input. The app is both a library and binary.
+- Workspace documents gained optional `wires` (`Wire` with stable ID,
+  source/target objects, optional labels); legacy workspaces without wires
+  still load. `auto_layout` arranges cards without overlap. Desktop wire/
+  layout edits go through undo/redo.
+- `ExpressionSession` mirrors solve sessions for expression simplification
+  through `Service::trace_expression` and Tusi `Context::simplify_once`.
+  The inspector and canvas expose expression step navigation, highlights,
+  before/after text, rules, and results.
+- Session sidecar `hesabgar-session-v1:` stores viewport, selection,
+  language, motion preference, solve symbol, and solve/expression step
+  indices. Workspace and session files use size limits and atomic
+  temp-file/sync/rename writes; failed loads keep current state.
+- English/Persian localization with a toolbar selector, right-aligned Iranian
+  layout, and bundled Vazirmatn Regular font/OFL license. `egui` still lacks
+  full Arabic-script shaping/bidi.
+- Guided examples, solve symbol selector, localized error guidance, result
+  copy/copy-steps/export/insert, keyboard shortcuts, AccessKit, accessibility
+  summary, and automatic reduced motion from `HESABGAR_REDUCE_MOTION`.
+- Verification: 10 desktop workflow tests in `tests/workflows.rs` and 5 unit
+  tests in `app.rs`, including headless egui frames in both languages. The
+  GUI still was not visually inspected in a real display; use
+  `apps/hesabgar-desktop/scripts/smoke-real-display.sh` on a desktop machine.
+  No native file dialogs, full Persian shaping, or real screen-reader
+  end-to-end verification yet. History remains in-memory; session sidecar
+  does not store undo stacks. Highlights still fall back to the changed side
+  when canonical target text is absent from deferred display.
 - Package/security audit (`cargo audit`) for the desktop dependency tree is
   not run in this environment.

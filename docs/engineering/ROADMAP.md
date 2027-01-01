@@ -1,8 +1,8 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.7.0 (complete on branch `v0.7.0`; v0.8.0 not started)
-- Current crate baselines: `tusi` 0.4.0, `hesabgar-core` 0.7.0, `hesabgar-workspace` 0.7.0, `hesabgar-desktop` 0.7.0
+- Current milestone: v0.8.0 (complete on branch `v0.8.0`; v0.9.0 not started)
+- Current crate baselines: `tusi` 0.4.0, `hesabgar-core` 0.8.0, `hesabgar-workspace` 0.8.0, `hesabgar-desktop` 0.8.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
 - Branch policy: version branch per milestone (`v0.0.1`, `v0.0.2`,
@@ -594,15 +594,45 @@ Exit criteria status (met for the documented v0.7.0 scope):
 | Undo/redo where appropriate | `WorkspaceHistory` tests cover commit, undo, redo, coalescing, redo clearing, limits, and reset; desktop toolbar exposes Undo/Redo for workspace edits. |
 | Expression region highlighting using engine node IDs/spans | `SolveRegion` carries side-qualified node IDs, target texts, and spans; `TextHighlight`/`highlight_segments` map node targets into current display ranges; inspector shows highlighted segments plus node IDs, targets, and spans. GUI appearance was not visually inspected. |
 
-## v0.8.0 — Application integration and usability
+## v0.8.0 — Application integration and usability (complete on branch `v0.8.0`)
 
-- Unified workflows, workspace serialization, error presentation, keyboard
-  interaction, usability and measured performance work, cross-platform
-  desktop validation.
+- `tusi` stays at 0.4.0 and adds public `Context::simplify_once` plus broader
+  trace coverage tests (`tests/trace_coverage.rs`, 2).
+- `hesabgar-core` 0.8.0 adds additive `Service::trace_expression` and
+  `ExpressionTrace`/`ExpressionStep` views without changing the
+  `hesabgar-service-v1:` contract; tests in `tests/expression_trace.rs` (3).
+- `hesabgar-workspace` 0.8.0 adds `ExpressionSession`, optional `Wire`
+  connections with validation/cleanup and legacy-compatible JSON,
+  `auto_layout`, and `WorkspaceSession` (`hesabgar-session-v1:`); tests in
+  `tests/v08.rs` (5).
+- `apps/hesabgar-desktop` 0.8.0 is a library plus binary with all logic in
+  headless `DesktopController`; adds expression step-by-step inspector,
+  Persian localization with bundled Vazirmatn font and right-aligned panels,
+  guided examples, solve symbol selector, localized error guidance, result
+  copy/copy-steps/export/insert, bounded atomic file/session/export writes,
+  session sidecar restore, wires/auto-layout controls, keyboard shortcuts,
+  AccessKit, accessibility summary, automatic `HESABGAR_REDUCE_MOTION`, and
+  10 full headless workflow tests plus 5 unit tests. Headless egui frames in
+  both languages verify shape generation, not pixels.
+- Documentation: `V08_APPLICATION_WORKFLOWS.md`; updated service, step,
+  desktop, interactive solving, architecture, feature matrix, testing,
+  README, changelogs, and version check. Manual real-display smoke script
+  `apps/hesabgar-desktop/scripts/smoke-real-display.sh`.
 
-Exit criteria: principal workflows operate together; malformed input is
-handled safely; desktop integration does not add platform dependencies to
-Tusi.
+Exit criteria status (met for the documented v0.8.0 scope):
+
+| Criterion | Evidence |
+| --- | --- |
+| Principal workflows operate together | Headless controller integration tests cover solve/expression stepping, undo/redo, drag, save/load/session, wires/layout, examples, symbol selection, result actions, shortcuts, and localization; `cargo test --workspace --locked` passes (203 integration, 5 desktop unit, 159 doc tests). |
+| Malformed input is handled safely | Workspace/session deserialization validates strictly; file limits 8 MiB workspace and 1 MiB session; atomic writes; failed loads keep current state; localized errors; tests cover oversized/invalid files and invalid sessions. |
+| Desktop logic testable without a window | `DesktopController` owns all logic with no egui/window dependency; only `app.rs` renders; workflow and unit tests run headless, including real egui frame runs in English and Persian. |
+| Desktop integration adds no platform dependencies to Tusi | `tusi`, `hesabgar-core`, and `hesabgar-workspace` remain portable with no GUI/OS runtime dependency and no `unsafe`; desktop GUI deps are confined to `apps/hesabgar-desktop`. |
+| Requested usability additions | Expression step-by-step, Persian UI, wires/auto layout, session persistence, examples, result actions, shortcuts, accessibility summary/AccessKit, automatic reduced motion, and safer file workflow are implemented and tested headlessly. |
+
+Documented limits carried forward: real-display GUI visual check, full
+Persian shaping/bidi, native dialogs, real screen-reader end-to-end check,
+undo-history persistence, moved-node identity, and mid-trace concurrent
+cancellation remain open.
 
 ## v0.9.0 — Pre-release hardening
 
@@ -617,9 +647,8 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-v0.7.0 is complete on branch `v0.7.0`; push it and start branch `v0.8.0`
-for application integration and usability. `v0.1.0`, `v0.2.0`, `v0.3.0`,
-`v0.4.0`, `v0.5.0`, and `v0.6.0` are complete. A desktop visual check of
-the v0.6.0/v0.7.0 shell, keyboard shortcuts, persistence of undo/session
-state where useful, v0.1.0 optional hardening, and fuzz execution remain open
-maintenance items.
+v0.8.0 is complete on branch `v0.8.0`; push it and start branch `v0.9.0`
+for pre-release hardening. `v0.1.0` through `v0.7.0` are complete. A real
+ desktop visual check of the v0.8.0 shell (including Persian shaping),
+native dialogs, real screen-reader check, fuzz execution, and remaining
+v0.1.0 optional hardening remain open maintenance items.

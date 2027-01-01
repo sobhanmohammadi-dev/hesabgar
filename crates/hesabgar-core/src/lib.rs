@@ -33,10 +33,12 @@
 #![warn(missing_docs)]
 
 mod codec;
+mod expression;
 mod model;
 mod service;
 mod trace;
 
+pub use expression::{ExpressionStep, ExpressionTrace, ExpressionTraceResult};
 pub use model::{
     Explanation, ExpressionOperation, ExpressionOutput, SERVICE_CONTRACT_VERSION,
     SERVICE_SERIALIZATION_PREFIX, ServiceDiagnostic, ServiceError, ServiceErrorKind,

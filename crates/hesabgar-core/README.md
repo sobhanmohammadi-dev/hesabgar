@@ -2,12 +2,13 @@
 
 Application services and versioned request/response contracts for hesabgar.
 
-`hesabgar-core` 0.7.0 is a small service boundary over the public API of
+`hesabgar-core` 0.8.0 is a small service boundary over the public API of
 [Tusi](../tusi/README.md) 0.4.0. It gives frontends one typed request model for
 evaluation, expression operations, equation solving, finite sets, and set
 relations. It collects Tusi validation diagnostics, embeds Tusi's
 versioned expression, set, and transformation serialization, and exposes
 additive typed read-only solve trace views through `SolveOutput::trace()`
+and expression simplification traces through `Service::trace_expression()`
 without changing the `hesabgar-service-v1:` contract.
 
 ## Properties
@@ -50,6 +51,10 @@ assert_eq!(decoded, response);
   typed `SolveTrace`/`SolveStep`/`SolveRegion` views with display and
   canonical states, changed node IDs, target texts, source spans, rules,
   explanations, conditions, and verification.
+- `Service::trace_expression`: additive read-only expression simplification
+  trace (`ExpressionTrace`, `ExpressionStep`, `ExpressionTraceResult`) over
+  public Tusi `simplify_once` passes, with before/after text, changed display
+  range, rule text, final result, and diagnostics.
 - `Set`: parse and normalize finite set literals and set operations.
 - `SetRelation`: membership, equality, or inclusion relation evaluation.
 
