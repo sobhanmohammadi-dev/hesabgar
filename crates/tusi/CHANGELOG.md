@@ -90,7 +90,11 @@ version at or above `1.0.0` is permitted during development.
   `Context::solve_request` with request limits and error reporting in
   `SolveResult::error`; `DisplayEquation`, `DisplayExpr`, and `DisplayOp`
   provide deferred-arithmetic display states and the four-step golden trace
-  for `2*x + 5 = 15`; tests in `tests/steps.rs`.
+  for `2*x + 5 = 15`; nonlinear traces factor rational-linear polynomials,
+  emit `CandidateSolution` steps with candidate checks, and verify roots by
+  substitution into the original equation; `Step::shared_nodes` and
+  `SharedNode` link unchanged subtrees across a step; tests in
+  `tests/steps.rs`.
 
 ### Changed
 

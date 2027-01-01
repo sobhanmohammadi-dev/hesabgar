@@ -664,6 +664,10 @@ fn operation_json(operation: &Operation) -> Json {
         Operation::Rewrite { target } => {
             object([("kind", string("rewrite")), ("target", region_json(target))])
         }
+        Operation::CandidateSolution { value } => object([
+            ("kind", string("candidate_solution")),
+            ("value", expr_json(value)),
+        ]),
     }
 }
 
@@ -710,6 +714,12 @@ fn operation_from_json(
                 "factor" => Operation::Factor { target },
                 "expand" => Operation::Expand { target },
                 _ => Operation::Rewrite { target },
+            }
+        }
+        "candidate_solution" => {
+            no_extra_fields(entries, &["kind", "value"], context)?;
+            Operation::CandidateSolution {
+                value: parse_expr(ctx, required(entries, "value", context)?, "Operation.value")?,
             }
         }
         "substitute" => {

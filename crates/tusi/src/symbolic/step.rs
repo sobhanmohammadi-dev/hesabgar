@@ -11,7 +11,7 @@ use crate::symbolic::display_state::{DisplayEquation, DisplayExpr, DisplayOp};
 use crate::symbolic::expr::{Expr, Symbol, make_add, make_mul, negate_expr};
 use crate::symbolic::node_id::{NodeId, NodeIdMap};
 use crate::symbolic::poly::Polynomial;
-use crate::symbolic::solve::{Equation, SolutionSet, rational_function};
+use crate::symbolic::solve::{Equation, SolutionSet, rational_function, solve as solve_equation};
 use crate::{BigRational, MathError, Zero};
 
 /// Stable identifier of one transformation step.
@@ -165,6 +165,12 @@ pub enum Operation {
         /// Region that was rewritten.
         target: ChangedRegion,
     },
+    /// Records a candidate solution from a branch such as a zero-product
+    /// factor. The candidate still needs a check in the original equation.
+    CandidateSolution {
+        /// Candidate value for the target symbol.
+        value: Expr,
+    },
 }
 
 /// A rule or mathematical justification for one step.
@@ -272,6 +278,22 @@ impl MathState {
     }
 }
 
+/// A node that keeps its identity across one transformation step.
+///
+/// Matching uses the equation side, child-index path, and canonical subtree
+/// value. Nodes that move to another path or side are not linked yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SharedNode {
+    /// Equation side containing the node.
+    pub side: EquationSide,
+    /// Node identifier in the before state.
+    pub before: NodeId,
+    /// Node identifier in the after state.
+    pub after: NodeId,
+    /// Child-index path from the side root.
+    pub path: Vec<usize>,
+}
+
 /// One complete mathematical transformation step.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
@@ -297,6 +319,55 @@ pub struct Step {
     pub verification: Verification,
     /// Whether this is the final step of the trace.
     pub is_final: bool,
+}
+
+impl Step {
+    /// Returns node links for subtrees that stay the same across this step.
+    ///
+    /// Two nodes share identity when they have the same equation side, the
+    /// same child-index path, and an equal canonical subtree in the before
+    /// and after states. The result is deterministic and ordered by left
+    /// side first, then pre-order within each side.
+    pub fn shared_nodes(&self) -> Vec<SharedNode> {
+        let mut shared = Vec::new();
+        shared_side_nodes(
+            EquationSide::Left,
+            &self.before.lhs_node_ids,
+            &self.after.lhs_node_ids,
+            &mut shared,
+        );
+        shared_side_nodes(
+            EquationSide::Right,
+            &self.before.rhs_node_ids,
+            &self.after.rhs_node_ids,
+            &mut shared,
+        );
+        shared
+    }
+}
+
+fn shared_side_nodes(
+    side: EquationSide,
+    before: &NodeIdMap,
+    after: &NodeIdMap,
+    shared: &mut Vec<SharedNode>,
+) {
+    for before_id in before.ids() {
+        let Some(path) = before.path(before_id) else {
+            continue;
+        };
+        let Some(after_id) = after.id_at(path) else {
+            continue;
+        };
+        if before.node(before_id) == after.node(after_id) {
+            shared.push(SharedNode {
+                side,
+                before: before_id,
+                after: after_id,
+                path: path.to_vec(),
+            });
+        }
+    }
 }
 
 /// Verification status for the final solution.
@@ -516,6 +587,22 @@ fn evaluate_rule() -> MathematicalRule {
     }
 }
 
+fn factorization_rule() -> MathematicalRule {
+    MathematicalRule {
+        id: RuleId::new("polynomial-factorization"),
+        statement:
+            "Factoring a polynomial replaces it with a product equal to the original polynomial."
+                .to_string(),
+    }
+}
+
+fn candidate_rule() -> MathematicalRule {
+    MathematicalRule {
+        id: RuleId::new("zero-product-property"),
+        statement: "If a product is zero, then at least one factor is zero.".to_string(),
+    }
+}
+
 fn subtract_rule() -> MathematicalRule {
     MathematicalRule {
         id: RuleId::new("equality-subtract-both-sides"),
@@ -539,6 +626,213 @@ fn divide_rule() -> MathematicalRule {
 }
 
 pub(crate) fn solve_with_steps(
+    equation: &Equation,
+    symbol: &Symbol,
+    ctx: &Context,
+) -> Result<SolveResult, MathError> {
+    match linear_solve_with_steps(equation, symbol, ctx) {
+        Ok(result) => Ok(result),
+        Err(MathError::Unsupported {
+            operation: "Context::solve_with_steps",
+        }) => non_linear_solve_with_steps(equation, symbol, ctx),
+        Err(other) => Err(other),
+    }
+}
+
+fn linear_factor_for_root(
+    factors: &[Polynomial],
+    root: &Expr,
+    operation: &'static str,
+) -> Option<String> {
+    for factor in factors {
+        let Ok((_, coefficients)) = factor.to_dense_univariate(operation) else {
+            continue;
+        };
+        if coefficients.len() == 2 {
+            let candidate = -coefficients[0].clone() / coefficients[1].clone();
+            if Expr::from_big_rational(candidate) == *root {
+                return Some(factor.to_expr().to_string());
+            }
+        }
+    }
+    None
+}
+
+fn verify_candidate(equation: &Equation, symbol: &Symbol, root: &Expr, ctx: &Context) -> bool {
+    let substituted = substitute(&equation.difference(), symbol, root);
+    ctx.simplify(&substituted).is_zero()
+}
+
+fn non_linear_solve_with_steps(
+    equation: &Equation,
+    symbol: &Symbol,
+    ctx: &Context,
+) -> Result<SolveResult, MathError> {
+    let operation = "Context::solve_with_steps";
+    let difference = equation.difference();
+    let polynomial = Polynomial::from_expr_bounded(&difference, ctx.limits().max_expansion_terms)
+        .map_err(|_| MathError::Unsupported { operation })?;
+    if polynomial
+        .variables()
+        .iter()
+        .any(|variable| variable != symbol)
+    {
+        return Err(MathError::Unsupported { operation });
+    }
+    let Some(degree) = polynomial.degree() else {
+        return Err(MathError::Unsupported { operation });
+    };
+    if degree < 2 {
+        return Err(MathError::Unsupported { operation });
+    }
+    let factorization = polynomial
+        .factor_with_content()
+        .map_err(|_| MathError::Unsupported { operation })?;
+    if factorization.factors().is_empty()
+        || factorization
+            .factors()
+            .iter()
+            .any(|factor| factor.degree().unwrap_or(0) > 1)
+    {
+        return Err(MathError::Unsupported { operation });
+    }
+    let solution = solve_equation(equation, symbol, ctx)?;
+    let SolutionSet::Finite(candidates) = solution else {
+        return Err(MathError::Unsupported { operation });
+    };
+    if candidates.is_empty() {
+        return Err(MathError::Unsupported { operation });
+    }
+
+    let variable = Expr::symbol(symbol.clone());
+    let mut current = equation.clone();
+    let mut current_display = DisplayEquation::canonical(&current);
+    let mut steps = Vec::new();
+    let mut sequence = 1_u32;
+
+    if !equation.rhs().is_zero() {
+        let after = Equation::new(difference.clone(), Expr::zero());
+        let after_display = DisplayEquation::canonical(&after);
+        let before = MathState::with_display(current.clone(), current_display.clone());
+        let after_state = MathState::with_display(after.clone(), after_display.clone());
+        steps.push(record_step(
+            sequence,
+            before,
+            after_state,
+            StepDetails {
+                operation: Operation::SubtractBothSides {
+                    value: equation.rhs().clone(),
+                },
+                mathematical_rule: subtract_rule(),
+                explanation: format!("Subtract {} from both sides.", equation.rhs()),
+                conditions: Vec::new(),
+                verification: Verification::Equivalent,
+                changed_region: None,
+            },
+        ));
+        current = after;
+        current_display = after_display;
+        sequence += 1;
+    }
+
+    let factored_expr = factorization.to_expr();
+    if *current.lhs() != factored_expr || !current.rhs().is_zero() {
+        let after = Equation::new(factored_expr.clone(), Expr::zero());
+        let after_display = DisplayEquation::canonical(&after);
+        let after_state = MathState::with_display(after.clone(), after_display.clone());
+        let explanation = format!("Factor the left side as {factored_expr}.");
+        let target = ChangedRegion {
+            node_ids: vec![after_state.left_root_id()],
+            spans: Vec::new(),
+            description: explanation.clone(),
+        };
+        let before = MathState::with_display(current.clone(), current_display.clone());
+        steps.push(record_step(
+            sequence,
+            before,
+            after_state,
+            StepDetails {
+                operation: Operation::Factor {
+                    target: target.clone(),
+                },
+                mathematical_rule: factorization_rule(),
+                explanation,
+                conditions: Vec::new(),
+                verification: Verification::Equivalent,
+                changed_region: Some(target),
+            },
+        ));
+        current = after;
+        current_display = after_display;
+        sequence += 1;
+    }
+
+    let branch_before = MathState::with_display(current.clone(), current_display.clone());
+    for root in &candidates {
+        let factor_text = linear_factor_for_root(factorization.factors(), root, operation);
+        let explanation = match factor_text {
+            Some(factor) => format!(
+                "Set {factor} = 0 to get candidate {} = {root}.",
+                symbol.name()
+            ),
+            None => format!(
+                "The zero-product property gives candidate {} = {root}.",
+                symbol.name()
+            ),
+        };
+        let after_equation = Equation::new(variable.clone(), root.clone());
+        let after_display = DisplayEquation::canonical(&after_equation);
+        let after_state = MathState::with_display(after_equation, after_display);
+        steps.push(record_step(
+            sequence,
+            branch_before.clone(),
+            after_state,
+            StepDetails {
+                operation: Operation::CandidateSolution {
+                    value: root.clone(),
+                },
+                mathematical_rule: candidate_rule(),
+                explanation,
+                conditions: Vec::new(),
+                verification: Verification::CandidateNeedsCheck {
+                    reason: "the candidate must be checked in the original equation".to_string(),
+                },
+                changed_region: None,
+            },
+        ));
+        sequence += 1;
+    }
+
+    if let Some(last) = steps.last_mut() {
+        last.is_final = true;
+    }
+
+    let all_verified = candidates
+        .iter()
+        .all(|root| verify_candidate(equation, symbol, root, ctx));
+    let verification = if all_verified {
+        FinalVerification::VerifiedAgainstOriginal
+    } else {
+        FinalVerification::PartiallyVerified {
+            reason: "one or more candidates did not simplify to zero in the original equation"
+                .to_string(),
+        }
+    };
+    let solutions_text = candidates
+        .iter()
+        .map(|root| format!("{} = {root}", symbol.name()))
+        .collect::<Vec<_>>()
+        .join(" or ");
+    Ok(SolveResult {
+        exact_solution: SolutionSet::Finite(candidates),
+        display_solution: solutions_text,
+        steps,
+        verification,
+        error: None,
+    })
+}
+
+fn linear_solve_with_steps(
     equation: &Equation,
     symbol: &Symbol,
     ctx: &Context,

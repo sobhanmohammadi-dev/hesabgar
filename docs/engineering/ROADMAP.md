@@ -277,9 +277,15 @@ Status: branch `v0.3.0` starts from completed `v0.2.0`. Landed slices:
   `DisplayOp`) on `MathState`, with `EvaluateArithmetic` steps. The golden
   four-step trace for `2*x + 5 = 15` now shows `2*x = 15 - 5`, `2*x = 10`,
   `x = 10 / 2`, and `x = 5` while the canonical equation stays exact.
+- Nonlinear polynomial traces for equations whose difference factors into
+  rational linear factors: normalize to `P(x) = 0`, factor, emit
+  `CandidateSolution` steps with `CandidateNeedsCheck`, and verify all roots
+  by substitution into the original equation (`x^2 = 4`, `x^3 = x`).
+- Cross-step node identity through `Step::shared_nodes` and `SharedNode` for
+  unchanged subtrees matched by side, path, and canonical value.
 
-Source spans, cross-step node reconciliation, non-linear traces, candidate
-checks, and cancellation remain open.
+Source spans, moved-node cross-step identity, irrational nonlinear traces,
+repeated-root trace reporting, and cancellation remain open.
 
 - Equation parsing and representation; solving over declared domains.
 - Linear and quadratic solving; supported higher-degree reduction;
@@ -364,7 +370,8 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Continue branch `v0.3.0`: add non-linear solving traces and candidate
-checks, then add cross-step node identity or source spans. `v0.1.0` and
-`v0.2.0` are complete on their local branches; remote `v0.2.0` still needs a
-reset to `fa8ff1a`. v0.1.0 optional hardening and fuzz execution remain open.
+Continue branch `v0.3.0`: add source spans for parsed equations and
+nonlinear traces for irrational or repeated roots. Complete the v0.3.0
+exit-criteria review after those slices. `v0.1.0` and `v0.2.0` are complete
+on their local branches; remote `v0.2.0` still needs a reset to `fa8ff1a`.
+v0.1.0 optional hardening and fuzz execution remain open.

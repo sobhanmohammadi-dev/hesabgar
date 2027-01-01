@@ -100,7 +100,11 @@ at or above `1.0.0` are not permitted during this roadmap.
   `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) drive
   `Context::solve_request`; deferred-arithmetic display state
   (`DisplayEquation`, `DisplayExpr`, `DisplayOp`) gives the four-step
-  `2*x + 5 = 15` golden trace; tests are in `tests/steps.rs`.
+  `2*x + 5 = 15` golden trace; nonlinear polynomial traces factor into
+  rational linear factors and emit `CandidateSolution` steps with
+  `CandidateNeedsCheck` and original-equation verification; `Step::shared_nodes`
+  and `SharedNode` link unchanged subtrees across a step; tests are in
+  `tests/steps.rs`.
 
 ### Fixed
 

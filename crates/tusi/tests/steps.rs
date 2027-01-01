@@ -310,6 +310,127 @@ fn linear_trace_handles_addition_and_negative_coefficients() {
 }
 
 #[test]
+fn non_linear_trace_factors_and_checks_candidates() {
+    let ctx = Context::new();
+    let x = Symbol::new("x").unwrap();
+
+    let equation = ctx.parse_equation("x^2 = 4").unwrap();
+    let result = ctx.solve_with_steps(&equation, &x).unwrap();
+    assert_eq!(
+        result.exact_solution,
+        SolutionSet::Finite(vec![ctx.integer(-2), ctx.integer(2)])
+    );
+    assert_eq!(result.display_solution, "x = -2 or x = 2");
+    assert_eq!(
+        result.verification,
+        FinalVerification::VerifiedAgainstOriginal
+    );
+    assert_eq!(result.steps.len(), 4);
+    assert_eq!(
+        result.steps[0].operation,
+        Operation::SubtractBothSides {
+            value: ctx.integer(4)
+        }
+    );
+    assert_eq!(result.steps[0].after.serialized, "-4 + x^2 = 0");
+    assert!(matches!(
+        result.steps[1].operation,
+        Operation::Factor { .. }
+    ));
+    assert_eq!(
+        result.steps[1].mathematical_rule.id.as_str(),
+        "polynomial-factorization"
+    );
+    assert_eq!(result.steps[1].before, result.steps[0].after);
+    let factored = result.steps[1].after.serialized.clone();
+    assert!(factored.contains('*'));
+    assert!(factored.ends_with(" = 0"));
+
+    let first_candidate = &result.steps[2];
+    assert_eq!(first_candidate.after.serialized, "x = -2");
+    assert_eq!(
+        first_candidate.operation,
+        Operation::CandidateSolution {
+            value: ctx.integer(-2)
+        }
+    );
+    assert!(matches!(
+        first_candidate.verification,
+        Verification::CandidateNeedsCheck { .. }
+    ));
+    assert_eq!(
+        first_candidate.mathematical_rule.id.as_str(),
+        "zero-product-property"
+    );
+    assert_eq!(first_candidate.before, result.steps[1].after);
+    assert!(first_candidate.explanation.contains("2 + x"));
+
+    let second_candidate = &result.steps[3];
+    assert_eq!(second_candidate.after.serialized, "x = 2");
+    assert_eq!(
+        second_candidate.operation,
+        Operation::CandidateSolution {
+            value: ctx.integer(2)
+        }
+    );
+    assert_eq!(second_candidate.before, result.steps[1].after);
+    assert!(second_candidate.explanation.contains("-2 + x"));
+    assert!(second_candidate.is_final);
+    assert!(!first_candidate.is_final);
+
+    let restored = ctx.deserialize_solve_result(&result.serialize()).unwrap();
+    assert_eq!(restored, result);
+
+    let cubic = ctx.parse_equation("x^3 = x").unwrap();
+    let result = ctx.solve_with_steps(&cubic, &x).unwrap();
+    assert_eq!(result.display_solution, "x = -1 or x = 0 or x = 1");
+    assert_eq!(
+        result.verification,
+        FinalVerification::VerifiedAgainstOriginal
+    );
+    assert_eq!(
+        result
+            .steps
+            .iter()
+            .filter(|step| matches!(step.operation, Operation::CandidateSolution { .. }))
+            .count(),
+        3
+    );
+}
+
+#[test]
+fn cross_step_shared_nodes_link_unchanged_subtrees() {
+    let ctx = Context::new();
+    let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    let x = Symbol::new("x").unwrap();
+    let result = ctx.solve_with_steps(&equation, &x).unwrap();
+
+    for step in [&result.steps[1], &result.steps[3]] {
+        let shared = step.shared_nodes();
+        let expected = step.before.lhs_node_ids.len() + step.before.rhs_node_ids.len();
+        assert_eq!(shared.len(), expected);
+        for link in &shared {
+            assert_eq!(link.before, link.after);
+            match link.side {
+                EquationSide::Left => assert_eq!(
+                    step.before.lhs_node_ids.path(link.before),
+                    Some(link.path.as_slice())
+                ),
+                EquationSide::Right => assert_eq!(
+                    step.before.rhs_node_ids.path(link.before),
+                    Some(link.path.as_slice())
+                ),
+            }
+        }
+    }
+    assert_eq!(
+        result.steps[1].shared_nodes(),
+        result.steps[1].shared_nodes()
+    );
+    assert!(result.steps[0].shared_nodes().is_empty());
+}
+
+#[test]
 fn step_and_result_serialization_round_trip() {
     let ctx = Context::new();
     let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
@@ -441,7 +562,7 @@ fn solve_request_supports_explanation_levels_and_errors() {
         assert_eq!(long.changed_region, short.changed_region);
     }
 
-    let failed_equation = ctx.parse_equation("x^2 = 4").unwrap();
+    let failed_equation = ctx.parse_equation("x^2 = 2").unwrap();
     let failed = ctx.solve_request(&SolveRequest::new(MathState::new(failed_equation), x));
     assert!(matches!(
         failed.error,
@@ -464,7 +585,7 @@ fn step_trace_rejects_unsupported_equations() {
     let ctx = Context::new();
     let x = Symbol::new("x").unwrap();
 
-    for text in ["x^2 = 4", "x + y = 5", "2*x = 2*x"] {
+    for text in ["x^2 = 2", "x^3 = 8", "x + y = 5", "2*x = 2*x"] {
         let equation = ctx.parse_equation(text).unwrap();
         assert!(
             matches!(

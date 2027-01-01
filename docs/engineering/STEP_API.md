@@ -20,7 +20,8 @@ The v0.3.0 first slice adds `Context::solve_with_steps` for rational linear
 equations in one target symbol plus public types `Step`, `StepId`, `RuleId`,
 `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`,
 `FinalVerification`, `MathState`, `EquationSide`, `RegionNodeId`,
-`DisplayEquation`, `DisplayExpr`, `DisplayOp`, and `SolveResult`. Every step
+`DisplayEquation`, `DisplayExpr`, `DisplayOp`, `SharedNode`, and
+`SolveResult`. Every step
 carries the required fields, a canonical before/after equation state with
 state-local node ID maps, changed-side node IDs qualified by equation side
 so IDs never collide across the two sides (spans are empty for generated
@@ -51,21 +52,37 @@ equation keeps the arithmetic unevaluated until an `EvaluateArithmetic`
 step. The initial display uses canonical expression order, so the first
 before state prints `5 + 2*x = 15`.
 
+Nonlinear polynomial traces move all terms to `P(x) = 0`, factor the left
+side into rational linear factors, and emit one `CandidateSolution` step per
+root. Candidate steps use `Verification::CandidateNeedsCheck`; the final
+verification substitutes every root into the original equation. Nonlinear
+candidates branch from the factored state, so candidate steps share the
+same `before` state.
+
+`Step::shared_nodes` returns `SharedNode` links for subtrees with the same
+equation side, child-index path, and canonical value in the before and after
+states. This gives cross-step node identity for unchanged subtrees.
+
 Limits of the current slices:
 
 - Deferred arithmetic is created when an addition, subtraction, or division
   step has a numeric value on both sides of the operation. Other display
   states use canonical text.
+- Nonlinear traces require a polynomial in one target symbol whose
+  factorization contains only linear factors over the rationals. Irrational
+  quadratic roots, non-polynomial nonlinear equations, and equations with no
+  real solutions return `Unsupported` from `solve_with_steps`. Candidate
+  steps share a branch point, so `steps[i + 1].before` equals `steps[i].after`
+  only for linear traces and for the path before branching.
 - Node IDs are state-local. Changed-region IDs use `RegionNodeId { side,
-  node_id }`, so the left and right sides cannot collide. Cross-step
-  reconciliation is not implemented.
+  node_id }`, so the left and right sides cannot collide. Cross-step links
+  cover unchanged subtrees only; moved or changed nodes get state-local IDs.
 - Source spans are empty because parsed AST spans are not stored yet.
 - Deserializing a non-null `error` payload is rejected because `MathError`
   carries static strings; all successful results round-trip.
-- Cancellation, cross-step node reconciliation, non-linear traces, and
-  candidate-solution traces are not implemented. A failed `solve_request`
-  reports `SolutionSet::Empty` with the error populated; callers must check
-  the error before using `exact_solution`.
+- Cancellation is not implemented. A failed `solve_request` reports
+  `SolutionSet::Empty` with the error populated; callers must check the error
+  before using `exact_solution`.
 
 ## 2. Target data model (proposed, v0.3.0)
 

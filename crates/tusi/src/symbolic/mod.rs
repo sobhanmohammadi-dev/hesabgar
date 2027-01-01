@@ -81,8 +81,8 @@ pub use scope::{Scope, VariableDeclaration};
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
 pub use step::{
     ChangedRegion, Condition, EquationSide, ExplanationLevel, FinalVerification, MathState,
-    MathematicalRule, Operation, RegionNodeId, RuleId, SolveRequest, SolveResult, Step, StepId,
-    Verification,
+    MathematicalRule, Operation, RegionNodeId, RuleId, SharedNode, SolveRequest, SolveResult, Step,
+    StepId, Verification,
 };
 pub use step_codec::STEP_SERIALIZATION_PREFIX;
 
@@ -495,15 +495,18 @@ impl Context {
         solve::solve(equation, symbol, self)
     }
 
-    /// Solves a linear equation and returns a deterministic step trace.
+    /// Solves an equation and returns a deterministic step trace.
     ///
-    /// The first trace slice supports rational linear equations in one target
-    /// symbol. Each step records its before and after states, state-local
-    /// node identifiers for changed sides, operation, rule, explanation,
-    /// conditions, and verification. Display states keep deferred arithmetic
-    /// such as `15 - 5` before an evaluation step. The exact solution and
-    /// display text are separate. Non-linear and degenerate equations return
-    /// [`MathError::Unsupported`].
+    /// The trace supports rational linear equations and nonlinear polynomial
+    /// equations that factor into rational linear factors. Nonlinear traces
+    /// record factorization and candidate-solution steps, mark candidates
+    /// with [`Verification::CandidateNeedsCheck`], and verify candidates by
+    /// substitution into the original equation. Each step records its before
+    /// and after states, state-local node identifiers for changed sides,
+    /// operation, rule, explanation, conditions, and verification. Display
+    /// states keep deferred arithmetic such as `15 - 5` before an evaluation
+    /// step. The exact solution and display text are separate. Other
+    /// nonlinear and degenerate equations return [`MathError::Unsupported`].
     ///
     /// # Examples
     ///
