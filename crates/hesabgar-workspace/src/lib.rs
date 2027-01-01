@@ -35,10 +35,13 @@
 #![warn(missing_docs)]
 
 mod codec;
+mod history;
 mod layout;
 mod model;
 mod preview;
+mod solve;
 
+pub use history::{MAX_HISTORY_ENTRIES, WorkspaceHistory};
 pub use layout::{Viewport, snap_point, snap_to_grid};
 pub use model::{
     GRID_SIZE, MAX_CONTENT_LEN, MAX_OBJECT_HEIGHT, MAX_OBJECT_WIDTH, MAX_OBJECTS, MAX_TITLE_LEN,
@@ -47,3 +50,7 @@ pub use model::{
     WorkspaceError, WorkspaceErrorKind, WorkspaceObject,
 };
 pub use preview::{ObjectPreview, preview_object};
+pub use solve::{
+    DEFAULT_ANIMATION_DURATION_MS, MAX_ANIMATION_DURATION_MS, SolveSession, SolveSessionError,
+    StepAnimation, TextHighlight, TextSegment, highlight_segments,
+};

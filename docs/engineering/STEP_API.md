@@ -1,6 +1,6 @@
 # Step-by-step solving and transformation API
 
-- Status: implemented on the v0.3.0 branch; completion gate passed
+- Status: implemented on the v0.3.0 branch; completion gate passed; frontend consumption added in v0.7.0
 - Target milestone: v0.3.0 (Equations and Solving Engine, complete)
 - Date: 2027-01-01
 
@@ -94,6 +94,19 @@ Limits of the current slices:
   returns `MathError::Cancelled` with no steps. A failed `solve_request`
   reports `SolutionSet::Empty` with the error populated; callers must check
   the error before using `exact_solution`.
+
+### Frontend consumption (v0.7.0)
+
+`hesabgar-core` 0.7.0 exposes an additive typed read-only view of the
+embedded `tusi-step-v1:` result document through `SolveOutput::trace()`,
+using `Context::deserialize_solve_result`. `hesabgar-workspace` 0.7.0
+`SolveSession` uses that view for step navigation, current engine display
+text, highlights, explanations, conditions, verification, and solution text;
+`apps/hesabgar-desktop` 0.7.0 renders the solve panel, highlighted segments,
+node IDs/spans, and animation progress for the selected equation. The trace
+view does not change the step serialization format, node IDs, spans, or
+solver scope described here. See
+[INTERACTIVE_SOLVING.md](INTERACTIVE_SOLVING.md).
 
 ## 2. Target data model (proposed, v0.3.0)
 

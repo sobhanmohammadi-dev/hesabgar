@@ -1,6 +1,6 @@
-# Application service API (v0.5.0)
+# Application service API (v0.5.0, extended in v0.7.0)
 
-- Status: implemented in `crates/hesabgar-core` 0.5.0
+- Status: implemented in `crates/hesabgar-core` 0.7.0; contract unchanged
 - Contract version: `hesabgar-service-v1`
 - Serialization prefix: `hesabgar-service-v1:`
 - Mathematical engine: `tusi` 0.4.0 public API only
@@ -62,6 +62,33 @@ Solve responses embed Tusi's transformation serialization:
 Expression responses embed `Expr::serialize` (`tusi-expr-v1:`); set responses
 embed `Set::serialize` (`tusi-set-v1:`). The service does not duplicate those
 formats.
+
+### Typed solve trace view (additive, v0.7.0)
+
+`SolveOutput::trace()` parses `result_document` through the public Tusi
+decoder (`Context::deserialize_solve_result`) and returns a read-only typed
+`SolveTrace` view. It does not change the serialized response contract or
+add fields to the service JSON.
+
+- `SolveTrace`: `display_solution`, `exact_solution`, `verification`, and
+  `steps`.
+- `SolveStep`: `step_id`, `sequence_number`, display and canonical before/
+  after equation text, `changed_region`, `operation`, `rule_id`,
+  `rule_statement`, `explanation`, `conditions`, `verification`, and
+  `is_final`.
+- `SolveRegion`: `node_ids`, `targets`, `spans`, and `description`.
+- `SolveNodeId`: side (`lhs` or `rhs`) and state-local node numeric ID.
+- `SolveRegionTarget`: node ID plus canonical after-state target text.
+- `SolveSpan`: original-input byte `start` and `end`.
+- `SolveCondition`: `expression` and `requirement`.
+- `SolveTrace::final_verification_text()` formats the final verification
+  status as text.
+
+A corrupted or malformed embedded result document returns
+`ServiceErrorKind::Serialization` from `trace()`. A service failure has no
+`SolveOutput` to inspect; callers handle the `ServiceError` and diagnostics as
+before. Tests are in `crates/hesabgar-core/tests/trace.rs` (2 tests), in
+addition to the existing service and property tests.
 
 ## 3. Diagnostics and errors
 

@@ -1,6 +1,6 @@
 # Architecture
 
-- Status: current state for v0.6.0 branch, with planned boundaries marked
+- Status: current state for v0.7.0 branch, with planned boundaries marked
 - Date: 2027-01-01
 - Scope: hesabgar workspace, Tusi, service and workspace crates, and desktop app
 
@@ -23,15 +23,15 @@ hesabgar/
 ├── docs/engineering/           project engineering documents
 ├── fuzz/                       cargo-fuzz targets (excluded from workspace)
 ├── crates/tusi/                mathematical library (version 0.4.0)
-├── crates/hesabgar-core/       application services and contracts (0.5.0)
-├── crates/hesabgar-workspace/  visual workspace model and layout (0.6.0)
-└── apps/hesabgar-desktop/      egui/eframe desktop shell (0.6.0)
+├── crates/hesabgar-core/       application services and contracts (0.7.0)
+├── crates/hesabgar-workspace/  visual workspace model and layout (0.7.0)
+└── apps/hesabgar-desktop/      egui/eframe desktop shell (0.7.0)
 ```
 
 The workspace root is a virtual workspace and has no package version. Tusi
-keeps its own crate version (`0.4.0`), `hesabgar-core` is at `0.5.0`, and
-`hesabgar-workspace` and `hesabgar-desktop` are at `0.6.0`. The hesabgar
-project milestone is `v0.6.0`. All crates stay in the `0.x.y` series;
+keeps its own crate version (`0.4.0`), and `hesabgar-core`,
+`hesabgar-workspace`, and `hesabgar-desktop` are at `0.7.0`. The hesabgar
+project milestone is `v0.7.0`. All crates stay in the `0.x.y` series;
 versions at or above `1.0.0` are forbidden by the version policy.
 
 ## 2. Current Tusi architecture (implemented)
@@ -109,7 +109,8 @@ The dependency flow is strictly one-way: `tusi` -> `hesabgar-core` ->
 `hesabgar-workspace` -> `apps/hesabgar-desktop` (the desktop app also calls
 `hesabgar-core` directly). Only the desktop app depends on GUI crates.
 
-The v0.5.0 service boundary is implemented in `crates/hesabgar-core`:
+The v0.5.0 service boundary is implemented in `crates/hesabgar-core`
+(version 0.7.0 adds additive typed trace views):
 
 ```text
 frontend or future desktop app
@@ -130,21 +131,33 @@ frontend or serialized hesabgar-service-v1: response
 `hesabgar-core` depends only on `tusi`, owns no mathematical rules, maps Tusi
 validation diagnostics to serializable `ServiceDiagnostic` values, and
 encodes/decode requests and responses with a strict versioned JSON contract.
-See `SERVICE_API.md` for fields, error mapping, and guarantees.
+`SolveOutput::trace()` (v0.7.0) returns typed read-only trace views by
+decoding the embedded `tusi-step-v1:` result document through the public
+Tusi decoder; the service JSON contract is unchanged. See `SERVICE_API.md`
+for fields, error mapping, and guarantees.
 
-The v0.6.0 visual layer is implemented outside the engine:
+The v0.6.0 visual layer is extended by the v0.7.0 interactive layer outside
+the engine:
 
-- `hesabgar-workspace` stores the visual document (`Workspace`,
+- `hesabgar-workspace` 0.7.0 stores the visual document (`Workspace`,
   `WorkspaceObject`, stable `ObjectId`, kinds, titles, text content, world
-  positions, card sizes, z-order), viewport transforms, grid snapping,
-  structural validation, `hesabgar-workspace-v1:` file format, and
-  service-backed `ObjectPreview` validation. It has no AST type and no UI/OS
-  dependency.
-- `apps/hesabgar-desktop` is an `egui`/`eframe` 0.32.3 shell (ADR-0011)
-  with toolbar, toolbox/palette, grid canvas, inspector, and status bar. It
-  handles pointer/keyboard input and calls only portable public APIs.
+  positions, card sizes, z-order), viewport transforms (including
+  `Viewport::focus_rect`), grid snapping, structural validation,
+  `hesabgar-workspace-v1:` file format, and service-backed `ObjectPreview`
+  validation. It also owns headless presentation state: `SolveSession`
+  (engine trace, step navigation, display highlights), `StepAnimation`
+  (presentation-only progress and reduced-motion behavior), `TextHighlight`
+  and `highlight_segments`, and `WorkspaceHistory` (snapshot undo/redo with
+  coalescing). It has no AST type and no UI/OS dependency.
+- `apps/hesabgar-desktop` 0.7.0 is an `egui`/`eframe` 0.32.3 shell
+  (ADR-0011) with toolbar (including Undo/Redo and Reduce motion),
+  toolbox/palette, grid canvas, inspector (including Interactive solving),
+  and status bar. It handles pointer/keyboard input and calls only portable
+  public APIs.
 - See `DESKTOP_WORKSPACE.md` for the model, layout formulas, window layout,
-  file schema, and interaction rules.
+  file schema, and interaction rules; see `INTERACTIVE_SOLVING.md` for the
+  trace view, solve session, highlighting, animation, focus, and undo/redo
+  contract.
 
 The engine stays a pure Rust component. New mathematical functionality should
 be added to Tusi while it fits the existing math-core boundary, and moved to
@@ -187,8 +200,8 @@ Planned responsibility boundaries:
 | Algebra | simplification, identities, expansion, factorization | `tusi::symbolic::poly`, `simplify`, new rules module |
 | Solving and tracing | equation solving, candidate verification, step generation with stable node IDs | new `tusi::solve`/`tusi::steps` modules |
 | Sets | finite set model and operations | implemented in `tusi::set` (`Set`) |
-| Application services | request/response model, orchestration, diagnostics, versioned contracts | implemented in `crates/hesabgar-core` 0.5.0 |
-| Desktop workspace | visual document, toolbox, canvas, input handling | implemented in `crates/hesabgar-workspace` 0.6.0 and `apps/hesabgar-desktop` 0.6.0; animation and interactive steps remain for v0.7.0+ |
+| Application services | request/response model, orchestration, diagnostics, versioned contracts, typed trace view | implemented in `crates/hesabgar-core` 0.7.0 |
+| Desktop workspace | visual document, toolbox, canvas, input handling, interactive solve presentation, animation, focus, history | implemented in `crates/hesabgar-workspace` 0.7.0 and `apps/hesabgar-desktop` 0.7.0; GUI visual check, wires, graph layout, accessibility, and native dialogs remain for later work |
 
 Decisions recorded for this milestone:
 
@@ -198,8 +211,14 @@ Decisions recorded for this milestone:
 - Keep the visual workspace document separate from the mathematical AST.
   The document model will reference AST nodes by stable IDs and will have
   its own versioned serialization.
-- The engine will report changed AST node identifiers and spans; it will
-  never compute screen coordinates or animation timing.
+- The engine reports changed AST node identifiers, target texts, and spans;
+  it does not compute screen coordinates or animation timing.
+- Animation is presentation state only (v0.7.0). Step navigation changes the
+  logical step once engine state is available, while `StepAnimation`
+  controls only visual transition progress. Reduced motion cancels and skips
+  transitions without changing displays, highlights, or explanations.
+- Undo/redo history snapshots the workspace document only. Viewport camera,
+  selection, solve sessions, and animation state are not workspace edits.
 - Keep mathematical rules in Tusi; `hesabgar-core` is an application boundary
   that calls only public Tusi APIs and adds no runtime dependency to Tusi.
 
@@ -218,6 +237,10 @@ Implemented:
   `hesabgar-workspace-v1:` JSON contract and validates schema and structural
   invariants on load. Math content is validated through service previews,
   not stored as AST.
+- `hesabgar-core` exposes typed read-only solve trace views by decoding the
+  embedded `tusi-step-v1:` result document; no new serialized format is
+  added in v0.7.0. Solve sessions, animation state, and undo history are
+  in-memory and are not serialized.
 - `Expr` and related types derive `Clone`, `Debug`, `PartialEq`, `Eq`,
   `Hash`, and `Ord` as appropriate; they are not wired to a serialization
   crate yet because Tusi has no runtime dependencies.
@@ -228,10 +251,10 @@ Implemented:
 
 Planned:
 
-- Interactive solve-step UI, region highlighting, viewport focus, and
-  animation (v0.7.0).
-- Broader workspace workflows, undo/redo, native dialogs, and usability work
-  (v0.8.0+). Never trust imported documents without validation.
+- Broader workspace workflows, connection wires, automatic graph layout,
+  keyboard step shortcuts, persistence of useful session state, native
+  dialogs, accessibility, and usability work (v0.8.0+). Never trust imported
+  documents without validation.
 
 ## 6. Cross-platform policy
 
@@ -262,10 +285,12 @@ architectural gaps are:
 - `Scope` exists as a Rust API, but input text has no declaration or
   assignment statements;
 - parser fuzz targets exist under `fuzz/` but were not executed yet;
-- the v0.6.0 desktop foundation exists and compiles, but GUI rendering and
-  pointer/keyboard interaction were not visually checked in the headless
-  environment; connection wires, automatic graph layout, undo/redo,
-  animations, accessibility, and native file dialogs are still missing;
+- the v0.6.0 desktop foundation and v0.7.0 interactive solve layer exist
+  and compile, and the portable solve/history/focus behavior is tested, but
+  GUI rendering and pointer/keyboard interaction were not visually checked
+  in the headless environment; the desktop solve symbol is fixed to `x` in
+  the UI; connection wires, automatic graph layout, keyboard step
+  shortcuts, accessibility, and native file dialogs are still missing;
 - radical simplification extracts numeric rational perfect-power factors,
   rationalizes numeric square-root denominators and numeric two-term
   square-root conjugates, and combines numeric square-root products within

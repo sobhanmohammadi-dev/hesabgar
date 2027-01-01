@@ -1,8 +1,8 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.6.0 (complete on branch `v0.6.0`; v0.7.0 not started)
-- Current crate baselines: `tusi` 0.4.0, `hesabgar-core` 0.5.0, `hesabgar-workspace` 0.6.0, `hesabgar-desktop` 0.6.0
+- Current milestone: v0.7.0 (complete on branch `v0.7.0`; v0.8.0 not started)
+- Current crate baselines: `tusi` 0.4.0, `hesabgar-core` 0.7.0, `hesabgar-workspace` 0.7.0, `hesabgar-desktop` 0.7.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
 - Branch policy: version branch per milestone (`v0.0.1`, `v0.0.2`,
@@ -513,16 +513,86 @@ Exit criteria status (met for the documented v0.6.0 scope):
 | Framework selection decision record | `docs/adr/0011-desktop-framework-egui-eframe.md` records options, decision, and consequences. |
 | Versioned workspace document model with stable IDs and validation on load | `hesabgar-workspace-v1:` strict JSON codec; `tests/workspace.rs::document_loading_rejects_bad_schema_and_invalid_workspaces` covers schema, duplicate/zero/out-of-range IDs, next_id errors, bounds, sizes, and text limits; property test covers valid round-trips. |
 
-## v0.7.0 — Interactive solving and animation
+## v0.7.0 — Interactive solving and animation (complete on branch `v0.7.0`)
 
-- Engine integration through public API; step-by-step solving interface.
-- Expression region highlighting using engine node IDs/spans; viewport
-  focus; transformation animations; step navigation; explanations;
-  reduced-motion support; undo/redo where appropriate.
+- `hesabgar-core` 0.7.0 adds an additive typed, read-only trace view:
+  `SolveOutput::trace()` parses the embedded `tusi-step-v1:` result document
+  through the public Tusi decoder and returns `SolveTrace`, `SolveStep`,
+  `SolveRegion`, `SolveNodeId`, `SolveRegionTarget`, `SolveSpan`,
+  `SolveCondition`, and verification text. It exposes display equations,
+  changed node IDs, target texts, original-input spans, operations, rules,
+  detailed explanations, conditions, and verification. Serialized service
+  and step contracts are unchanged. Tests: `crates/hesabgar-core/tests/trace.rs`
+  (2 tests).
+- `hesabgar-workspace` 0.7.0 adds interactive presentation state:
+  - `SolveSession` executes a detailed solve for an equation object through
+    `hesabgar-core`, starts at step index `0`, and navigates `0..=step_count`
+    with `next_step`, `previous_step`, `go_to_step`, `reset_to_start`, and
+    `go_to_end`;
+  - current display text, step metadata, final solution, verification, and
+    service diagnostics come from the engine trace;
+  - `TextHighlight` and `highlight_segments` map changed engine node targets
+    into byte ranges of the current equation display and split plain and
+    highlighted text segments;
+  - `StepAnimation` keeps transition progress presentation-only with
+    smoothstep easing, a 240 ms default, 2000 ms maximum, zero to disable,
+    and progress advance that never changes the logical step, display text,
+    highlights, or verification;
+  - `SolveSession::set_reduced_motion` cancels active animations and skips new
+    ones while keeping navigation and highlights identical;
+  - `Viewport::focus_rect` frames the equation object in the canvas with a
+    margin and clamped zoom;
+  - `WorkspaceHistory` provides validated snapshot undo/redo with a 64-entry
+    default limit, coalescing keys for typing, redo clearing, seal, and reset.
+  - Tests: `crates/hesabgar-workspace/tests/solve.rs` (6 tests) and
+    `crates/hesabgar-workspace/tests/history.rs` (3 tests).
+- `apps/hesabgar-desktop` 0.7.0 adds:
+  - an inspector Interactive solving section with Solve step by step,
+    Previous/Next/Reset/Finish navigation, highlighted equation display,
+    transition progress bar, operation, explanation, rule, verification,
+    conditions, changed node targets, source spans, before/after display
+    text, final solution/verification, solve errors, and diagnostics;
+  - canvas display of the selected equation's current engine step and
+    solution label, plus animation-linked border color;
+  - toolbar Undo/Redo buttons and a Reduce motion checkbox applied to all
+    active solve sessions;
+  - viewport focus on the solved equation when solving starts and when step
+    navigation changes the step;
+  - drag-move commits one undo entry on release while showing a live preview.
+  - Tests: 4 desktop unit tests for palette insertion, card truncation,
+    highlight color blending, and solve error formatting.
+- Documentation: new `docs/engineering/INTERACTIVE_SOLVING.md`; updated
+  service API, step API, desktop workspace, architecture, feature matrix,
+  testing, README, changelogs, and version check.
 
-Exit criteria: UI displays actual engine-generated transformations;
-viewport follows relevant region; users can inspect/navigate steps;
-animations do not affect mathematical correctness.
+Documented limits carried forward (not gate failures):
+
+- The cloud environment is headless. The GUI compiles and all model/helper
+  tests pass, but the interactive solve panel, highlighted text, animation,
+  focus behavior, and toolbar were not visually inspected in a desktop
+  session.
+- The desktop UI solves for target symbol `x`; the API accepts other symbols
+  but the UI has no symbol selector yet.
+- Unsupported equations return a service error because trace coverage follows
+  Tusi's documented solver scope.
+- Highlights fall back to the whole changed side when canonical after-state
+  target text is not present in a deferred display. Original-input spans are
+  shown as metadata, not mapped to display coordinates.
+- No keyboard shortcuts for step navigation, no connection wires, no
+  automatic graph layout, no accessibility support, and no native file
+  dialogs yet. Undo history and solve sessions are not saved.
+
+Exit criteria status (met for the documented v0.7.0 scope):
+
+| Criterion | Evidence |
+| --- | --- |
+| UI displays actual engine-generated transformations | `SolveOutput::trace()` consumes the engine result document through public Tusi API; `SolveSession` exposes exact engine display texts and step metadata; workspace tests verify `2*x + 5 = 15` and `x^2 = 4` traces; inspector renders the current step, explanation, rule, verification, and display text. GUI rendering was not visually inspected in the headless environment. |
+| Viewport follows relevant region | `Viewport::focus_rect` centers and fits the object with margin and clamped zoom; `tests/solve.rs::viewport_focus_frames_the_solve_object` verifies framing; the app calls focus on solve start and every step change. GUI camera movement was not visually inspected. |
+| Users can inspect and navigate steps | `SolveSession` provides next/previous/go-to/reset/end navigation; tests walk the full linear and nonlinear traces and verify boundaries; inspector buttons call these methods. GUI controls were not clicked in a desktop session. |
+| Animations do not affect mathematical correctness | Animation state is separate from step index and engine display; test compares animated and reduced-motion sessions at the same step for equal display, highlights, and step data, and checks progress never changes display/highlights; reduced motion cancels and skips animations. |
+| Engine integration through public API | `hesabgar-core` calls only public Tusi APIs and exposes typed views; `hesabgar-workspace` and the desktop app contain no AST or math rules. |
+| Undo/redo where appropriate | `WorkspaceHistory` tests cover commit, undo, redo, coalescing, redo clearing, limits, and reset; desktop toolbar exposes Undo/Redo for workspace edits. |
+| Expression region highlighting using engine node IDs/spans | `SolveRegion` carries side-qualified node IDs, target texts, and spans; `TextHighlight`/`highlight_segments` map node targets into current display ranges; inspector shows highlighted segments plus node IDs, targets, and spans. GUI appearance was not visually inspected. |
 
 ## v0.8.0 — Application integration and usability
 
@@ -547,8 +617,9 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-v0.6.0 is complete on branch `v0.6.0`; push it and start branch `v0.7.0`
-for interactive solving and animation. `v0.1.0`, `v0.2.0`, `v0.3.0`,
-`v0.4.0`, and `v0.5.0` are complete. A desktop visual check of the v0.6.0
-shell, v0.1.0 optional hardening, and fuzz execution remain open maintenance
-items.
+v0.7.0 is complete on branch `v0.7.0`; push it and start branch `v0.8.0`
+for application integration and usability. `v0.1.0`, `v0.2.0`, `v0.3.0`,
+`v0.4.0`, `v0.5.0`, and `v0.6.0` are complete. A desktop visual check of
+the v0.6.0/v0.7.0 shell, keyboard shortcuts, persistence of undo/session
+state where useful, v0.1.0 optional hardening, and fuzz execution remain open
+maintenance items.

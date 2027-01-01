@@ -1,13 +1,13 @@
 # hesabgar-workspace
 
-Visual workspace document model, layout helpers, and versioned serialization
-for hesabgar.
+Visual workspace document model, layout helpers, interactive solve
+presentation state, undo history, and versioned serialization for hesabgar.
 
-`hesabgar-workspace` 0.6.0 keeps the desktop visual document separate from
+`hesabgar-workspace` 0.7.0 keeps the desktop visual document separate from
 the Tusi mathematical AST. Objects store stable IDs, titles, expression text,
 world positions, and card sizes. The crate has no UI or OS dependency and
-depends only on the public `hesabgar-core` 0.5.0 service API for validation
-previews.
+depends only on the public `hesabgar-core` 0.7.0 service API for validation
+previews and solve traces.
 
 ## Features
 
@@ -16,9 +16,17 @@ previews.
 - Object kinds: expression, equation, set, and note.
 - Add, remove, move, resize, retitle, edit content, bring to front, and
   hit-test operations with bounds and size limits.
-- `Viewport` world/screen transforms, pan, clamped zoom, and zoom around a
-  screen anchor.
+- `Viewport` world/screen transforms, pan, clamped zoom, zoom around a
+  screen anchor, and `focus_rect` framing for a world rectangle.
 - Grid snapping with `snap_to_grid` and `snap_point`.
+- Headless interactive solving: `SolveSession` step navigation over detailed
+  engine traces, exact current display equation, final solution and
+  verification, diagnostics/errors, `TextHighlight`/`highlight_segments`
+  display highlighting with whole-side fallback, and presentation-only
+  `StepAnimation` with smoothstep easing, default 240 ms duration, 2000 ms
+  maximum, and reduced-motion cancellation/skipping.
+- `WorkspaceHistory` validated snapshot undo/redo with coalescing keys,
+  64-entry default limit, seal, reset, and redo clearing.
 - Strict versioned document serialization with the
   `hesabgar-workspace-v1:` prefix and validation on load.
 - `ObjectPreview` validation through `hesabgar-core` for expressions,
@@ -41,7 +49,9 @@ assert_eq!(loaded, workspace);
 ```
 
 See [DESKTOP_WORKSPACE.md](../../docs/engineering/DESKTOP_WORKSPACE.md) for
-the model, layout, document schema, and validation rules.
+the model, layout, document schema, and validation rules, and
+[INTERACTIVE_SOLVING.md](../../docs/engineering/INTERACTIVE_SOLVING.md) for
+the solve session, highlighting, animation, focus, and undo/redo contract.
 
 The crate is not published to crates.io. The workspace stays in the `0.x.y`
 series; versions at or above `1.0.0` are not allowed.

@@ -1,12 +1,13 @@
-//! egui/eframe desktop shell for the hesabgar workspace foundation.
+//! egui/eframe desktop shell for the hesabgar workspace and interactive solving.
 
 use std::collections::HashMap;
 
 use eframe::egui::{self, Color32, FontId, Pos2, Rect, Stroke, StrokeKind, Vec2};
 use hesabgar_core::Service;
 use hesabgar_workspace::{
-    GRID_SIZE, MAX_ZOOM, MIN_ZOOM, ObjectId, ObjectKind, ObjectPreview, Point, Size, Viewport,
-    WORLD_LIMIT, Workspace, WorkspaceError, preview_object, snap_to_grid,
+    GRID_SIZE, MAX_ZOOM, MIN_ZOOM, ObjectId, ObjectKind, ObjectPreview, Point, Size, SolveSession,
+    SolveSessionError, Viewport, WORLD_LIMIT, Workspace, WorkspaceError, WorkspaceHistory,
+    highlight_segments, preview_object, snap_to_grid,
 };
 
 const WORKSPACE_FILE: &str = "hesabgar-workspace.hesab";
@@ -24,21 +25,35 @@ const COLOR_MUTED: Color32 = Color32::from_rgb(92, 103, 118);
 const COLOR_OK: Color32 = Color32::from_rgb(22, 101, 52);
 const COLOR_WARN: Color32 = Color32::from_rgb(161, 98, 7);
 const COLOR_ERROR: Color32 = Color32::from_rgb(185, 28, 28);
+const COLOR_HIGHLIGHT_START: Color32 = Color32::from_rgb(254, 240, 138);
+const COLOR_HIGHLIGHT_END: Color32 = Color32::from_rgb(191, 219, 254);
 
 #[derive(Clone, Copy, Debug)]
 struct DragState {
     id: ObjectId,
     offset: Point,
+    preview: Point,
 }
 
-/// Desktop application state for the workspace foundation.
+#[derive(Clone, Copy, Debug)]
+enum SolveCommand {
+    Previous,
+    Next,
+    Reset,
+    Finish,
+}
+
+/// Desktop application state for the workspace and interactive solving.
 pub struct HesabgarApp {
     service: Service,
-    workspace: Workspace,
+    history: WorkspaceHistory,
     viewport: Viewport,
     selected: Option<ObjectId>,
     drag: Option<DragState>,
     previews: HashMap<ObjectId, ObjectPreview>,
+    solve_sessions: HashMap<ObjectId, SolveSession>,
+    solve_errors: HashMap<ObjectId, String>,
+    reduced_motion: bool,
     status: String,
     canvas_size: Size,
 }
@@ -47,11 +62,14 @@ impl Default for HesabgarApp {
     fn default() -> Self {
         Self {
             service: Service::new(),
-            workspace: Workspace::new(),
+            history: WorkspaceHistory::new(Workspace::new()),
             viewport: Viewport::new(),
             selected: None,
             drag: None,
             previews: HashMap::new(),
+            solve_sessions: HashMap::new(),
+            solve_errors: HashMap::new(),
+            reduced_motion: false,
             status: "Ready. Add an object from the toolbox.".to_string(),
             canvas_size: Size::new(900.0, 600.0),
         }
@@ -65,17 +83,32 @@ impl HesabgarApp {
         Self::default()
     }
 
+    fn workspace(&self) -> &Workspace {
+        self.history.present()
+    }
+
+    fn apply_edit<F>(&mut self, coalesce: Option<&str>, edit: F) -> Result<bool, WorkspaceError>
+    where
+        F: FnOnce(&mut Workspace) -> Result<(), WorkspaceError>,
+    {
+        let mut next = self.history.present().clone();
+        edit(&mut next)?;
+        self.history.commit(next, coalesce)
+    }
+
     fn new_workspace(&mut self) {
-        self.workspace = Workspace::new();
+        self.history.reset(Workspace::new());
         self.viewport.reset();
         self.selected = None;
         self.drag = None;
         self.previews.clear();
+        self.solve_sessions.clear();
+        self.solve_errors.clear();
         self.status = "New workspace.".to_string();
     }
 
     fn save_workspace(&mut self) {
-        let result = self.workspace.serialize().and_then(|wire| {
+        let result = self.history.present().serialize().and_then(|wire| {
             std::fs::write(WORKSPACE_FILE, wire).map_err(|error| {
                 WorkspaceError::validation(format!("cannot write {WORKSPACE_FILE}: {error}"))
             })
@@ -94,16 +127,78 @@ impl HesabgarApp {
             .and_then(|text| Workspace::deserialize(&text));
         match loaded {
             Ok(workspace) => {
-                self.workspace = workspace;
+                let count = workspace.len();
+                self.history.reset(workspace);
                 self.selected = None;
                 self.drag = None;
+                self.solve_sessions.clear();
+                self.solve_errors.clear();
                 self.refresh_all_previews();
-                self.status = format!(
-                    "Loaded {WORKSPACE_FILE} with {} object(s).",
-                    self.workspace.len()
-                );
+                self.status = format!("Loaded {WORKSPACE_FILE} with {count} object(s).");
             }
             Err(error) => self.status = format!("Load failed: {error}"),
+        }
+    }
+
+    fn undo(&mut self) {
+        if self.history.undo() {
+            self.after_history_change("Undo");
+        } else {
+            self.status = "Nothing to undo.".to_string();
+        }
+    }
+
+    fn redo(&mut self) {
+        if self.history.redo() {
+            self.after_history_change("Redo");
+        } else {
+            self.status = "Nothing to redo.".to_string();
+        }
+    }
+
+    fn after_history_change(&mut self, label: &str) {
+        self.drag = None;
+        self.history.seal();
+        if let Some(id) = self.selected {
+            if self.workspace().object(id).is_none() {
+                self.selected = None;
+            }
+        }
+        self.retain_valid_sessions();
+        self.refresh_all_previews();
+        self.status = format!("{label}: workspace restored.");
+    }
+
+    fn invalidate_solve(&mut self, id: ObjectId) {
+        self.solve_sessions.remove(&id);
+        self.solve_errors.remove(&id);
+    }
+
+    fn retain_valid_sessions(&mut self) {
+        let invalid: Vec<ObjectId> = self
+            .solve_sessions
+            .iter()
+            .filter_map(|(id, session)| match self.workspace().object(*id) {
+                Some(object)
+                    if object.kind() == ObjectKind::Equation
+                        && object.content() == session.equation_text() =>
+                {
+                    None
+                }
+                _ => Some(*id),
+            })
+            .collect();
+        for id in invalid {
+            self.solve_sessions.remove(&id);
+        }
+        let stale_errors: Vec<ObjectId> = self
+            .solve_errors
+            .keys()
+            .filter(|id| self.workspace().object(**id).is_none())
+            .copied()
+            .collect();
+        for id in stale_errors {
+            self.solve_errors.remove(&id);
         }
     }
 
@@ -114,7 +209,7 @@ impl HesabgarApp {
         );
         let world_center = self.viewport.screen_to_world(screen_center);
         let size = kind.default_size();
-        let cascade = (self.workspace.len() % 8) as f64 * GRID_SIZE / 2.0;
+        let cascade = (self.workspace().len() % 8) as f64 * GRID_SIZE / 2.0;
         let raw = Point::new(
             world_center.x - size.width / 2.0 + cascade,
             world_center.y - size.height / 2.0 + cascade,
@@ -124,13 +219,20 @@ impl HesabgarApp {
             snapped.x.clamp(-WORLD_LIMIT, WORLD_LIMIT),
             snapped.y.clamp(-WORLD_LIMIT, WORLD_LIMIT),
         );
-        match self.workspace.add_object(kind, position) {
-            Ok(id) => {
+        let mut created = None;
+        let result = self.apply_edit(None, |workspace| {
+            let id = workspace.add_object(kind, position)?;
+            created = Some(id);
+            Ok(())
+        });
+        match (result, created) {
+            (Ok(_), Some(id)) => {
                 self.selected = Some(id);
                 self.refresh_preview(id);
                 self.status = format!("Added {} #{id}.", kind.label());
             }
-            Err(error) => self.status = format!("Cannot add object: {error}"),
+            (Err(error), _) => self.status = format!("Cannot add object: {error}"),
+            _ => {}
         }
     }
 
@@ -139,7 +241,7 @@ impl HesabgarApp {
             self.status = "Select a mathematical object first.".to_string();
             return;
         };
-        let Some(object) = self.workspace.object(id) else {
+        let Some(object) = self.workspace().object(id) else {
             self.selected = None;
             return;
         };
@@ -148,17 +250,20 @@ impl HesabgarApp {
             return;
         }
         let next = append_token(object.content(), token);
-        match self.workspace.set_content(id, next) {
-            Ok(()) => {
+        let key = format!("content:{id}");
+        match self.apply_edit(Some(&key), |workspace| workspace.set_content(id, next)) {
+            Ok(true) => {
+                self.invalidate_solve(id);
                 self.refresh_preview(id);
                 self.status = format!("Inserted '{token}' into object #{id}.");
             }
+            Ok(false) => {}
             Err(error) => self.status = format!("Cannot edit content: {error}"),
         }
     }
 
     fn refresh_preview(&mut self, id: ObjectId) {
-        if let Some(preview) = self.workspace.preview(id, &self.service) {
+        if let Some(preview) = self.workspace().preview(id, &self.service) {
             self.previews.insert(id, preview);
         } else {
             self.previews.remove(&id);
@@ -167,12 +272,78 @@ impl HesabgarApp {
 
     fn refresh_all_previews(&mut self) {
         let previews = self
-            .workspace
+            .workspace()
             .objects()
             .iter()
             .map(|object| (object.id(), preview_object(object, &self.service)))
             .collect();
         self.previews = previews;
+    }
+
+    fn apply_motion_preference(&mut self) {
+        for session in self.solve_sessions.values_mut() {
+            session.set_reduced_motion(self.reduced_motion);
+        }
+    }
+
+    fn focus_object(&mut self, position: Point, size: Size) {
+        let _ = self
+            .viewport
+            .focus_rect(position, size, self.canvas_size, 0.16);
+    }
+
+    fn start_solve(&mut self, id: ObjectId) {
+        let Some(object) = self.workspace().object(id).cloned() else {
+            return;
+        };
+        match SolveSession::start(id, &object, "x", &self.service) {
+            Ok(mut session) => {
+                session.set_reduced_motion(self.reduced_motion);
+                let count = session.step_count();
+                self.solve_errors.remove(&id);
+                self.solve_sessions.insert(id, session);
+                self.focus_object(object.position(), object.size());
+                self.status = format!("Solve ready for object #{id}: {count} engine step(s).");
+            }
+            Err(error) => {
+                let message = format_solve_error(&error);
+                self.solve_sessions.remove(&id);
+                self.solve_errors.insert(id, message.clone());
+                self.status = message;
+            }
+        }
+    }
+
+    fn apply_solve_command(&mut self, id: ObjectId, command: SolveCommand) {
+        let Some(object) = self.workspace().object(id).cloned() else {
+            return;
+        };
+        let mut moved = false;
+        let mut index = 0;
+        let mut count = 0;
+        let mut display = String::new();
+        if let Some(session) = self.solve_sessions.get_mut(&id) {
+            moved = match command {
+                SolveCommand::Previous => session.previous_step(),
+                SolveCommand::Next => session.next_step(),
+                SolveCommand::Reset => session.reset_to_start(),
+                SolveCommand::Finish => session.go_to_end(),
+            };
+            index = session.current_step_index();
+            count = session.step_count();
+            display = session.current_display().to_string();
+        }
+        if moved {
+            self.focus_object(object.position(), object.size());
+            self.status = format!("Solve step {index}/{count}: {display}");
+        }
+    }
+
+    fn set_selected(&mut self, selected: Option<ObjectId>) {
+        if selected != self.selected {
+            self.history.seal();
+            self.selected = selected;
+        }
     }
 
     fn show_toolbar(&mut self, ctx: &egui::Context) {
@@ -191,6 +362,19 @@ impl HesabgarApp {
                     self.load_workspace();
                 }
                 ui.separator();
+                if ui
+                    .add_enabled(self.history.can_undo(), egui::Button::new("Undo"))
+                    .clicked()
+                {
+                    self.undo();
+                }
+                if ui
+                    .add_enabled(self.history.can_redo(), egui::Button::new("Redo"))
+                    .clicked()
+                {
+                    self.redo();
+                }
+                ui.separator();
                 if ui.button("Reset view").clicked() {
                     self.viewport.reset();
                 }
@@ -201,7 +385,14 @@ impl HesabgarApp {
                     self.viewport.set_zoom(self.viewport.zoom() * 1.25);
                 }
                 ui.separator();
-                ui.label(format!("Objects: {}", self.workspace.len()));
+                if ui
+                    .checkbox(&mut self.reduced_motion, "Reduce motion")
+                    .changed()
+                {
+                    self.apply_motion_preference();
+                }
+                ui.separator();
+                ui.label(format!("Objects: {}", self.workspace().len()));
                 ui.label(format!("Zoom: {:.0}%", self.viewport.zoom() * 100.0));
             });
             ui.add_space(4.0);
@@ -231,7 +422,7 @@ impl HesabgarApp {
                 ui.separator();
                 ui.heading("Expression composition");
                 let can_compose = self.selected.is_some_and(|id| {
-                    self.workspace
+                    self.workspace()
                         .object(id)
                         .is_some_and(|object| object.kind().is_math())
                 });
@@ -251,6 +442,8 @@ impl HesabgarApp {
                 ui.label("Drag objects to move them.");
                 ui.label("Drag empty space or use the middle button to pan.");
                 ui.label("Use the mouse wheel to zoom around the pointer.");
+                ui.label("Select an equation and use Solve step by step.");
+                ui.label("Undo and Redo cover workspace edits.");
                 ui.label(format!(
                     "Grid: {GRID_SIZE:.0} units; zoom: {:.0}% to {:.0}%.",
                     MIN_ZOOM * 100.0,
@@ -262,7 +455,7 @@ impl HesabgarApp {
     fn show_inspector(&mut self, ctx: &egui::Context) {
         egui::SidePanel::right("inspector")
             .resizable(true)
-            .default_width(310.0)
+            .default_width(360.0)
             .show(ctx, |ui| {
                 ui.add_space(6.0);
                 ui.heading("Inspector");
@@ -270,7 +463,7 @@ impl HesabgarApp {
                     ui.label("Select an object on the canvas.");
                     return;
                 };
-                let Some(object) = self.workspace.object(id) else {
+                let Some(object) = self.workspace().object(id) else {
                     self.selected = None;
                     ui.label("Select an object on the canvas.");
                     return;
@@ -283,12 +476,13 @@ impl HesabgarApp {
 
                 ui.label(format!("{} #{}", kind.label(), id));
                 ui.label("Title");
-                if ui
+                let title_edit = ui
                     .add(egui::TextEdit::singleline(&mut title).desired_width(f32::INFINITY))
-                    .changed()
-                {
-                    match self.workspace.set_title(id, title) {
-                        Ok(()) => {}
+                    .changed();
+                if title_edit {
+                    let key = format!("title:{id}");
+                    match self.apply_edit(Some(&key), |workspace| workspace.set_title(id, title)) {
+                        Ok(_) => {}
                         Err(error) => self.status = format!("Cannot set title: {error}"),
                     }
                 }
@@ -301,8 +495,15 @@ impl HesabgarApp {
                         .font(egui::TextStyle::Monospace),
                 );
                 if edit.changed() {
-                    match self.workspace.set_content(id, content) {
-                        Ok(()) => self.refresh_preview(id),
+                    let key = format!("content:{id}");
+                    match self
+                        .apply_edit(Some(&key), |workspace| workspace.set_content(id, content))
+                    {
+                        Ok(true) => {
+                            self.invalidate_solve(id);
+                            self.refresh_preview(id);
+                        }
+                        Ok(false) => {}
                         Err(error) => self.status = format!("Cannot set content: {error}"),
                     }
                 }
@@ -312,14 +513,28 @@ impl HesabgarApp {
                 ));
                 ui.horizontal(|ui| {
                     if ui.button("Bring to front").clicked() {
-                        self.workspace.bring_to_front(id);
+                        let result = self.apply_edit(None, |workspace| {
+                            let _ = workspace.bring_to_front(id);
+                            Ok(())
+                        });
+                        if let Err(error) = result {
+                            self.status = format!("Cannot move object: {error}");
+                        }
                     }
                     if ui.button("Delete").clicked() {
-                        self.workspace.remove_object(id);
-                        self.selected = None;
-                        self.drag = None;
-                        self.previews.remove(&id);
-                        self.status = format!("Deleted object #{id}.");
+                        match self.apply_edit(None, |workspace| {
+                            workspace.remove_object(id);
+                            Ok(())
+                        }) {
+                            Ok(_) => {
+                                self.selected = None;
+                                self.drag = None;
+                                self.previews.remove(&id);
+                                self.invalidate_solve(id);
+                                self.status = format!("Deleted object #{id}.");
+                            }
+                            Err(error) => self.status = format!("Cannot delete object: {error}"),
+                        }
                     }
                 });
                 ui.separator();
@@ -370,7 +585,172 @@ impl HesabgarApp {
                         ui.label("No validation preview yet.");
                     }
                 }
+                self.show_solve_section(ui, id);
             });
+    }
+
+    fn show_solve_section(&mut self, ui: &mut egui::Ui, id: ObjectId) {
+        let is_equation = self
+            .workspace()
+            .object(id)
+            .is_some_and(|object| object.kind() == ObjectKind::Equation);
+        if !is_equation {
+            return;
+        }
+        ui.separator();
+        ui.heading("Interactive solving");
+        ui.label("Solve for symbol x using detailed engine explanations.");
+        if ui
+            .add_sized(
+                [ui.available_width(), 30.0],
+                egui::Button::new("Solve step by step"),
+            )
+            .clicked()
+        {
+            self.start_solve(id);
+        }
+        if let Some(error) = self.solve_errors.get(&id).cloned() {
+            ui.colored_label(COLOR_ERROR, error);
+        }
+        let mut command = None;
+        let Some(session) = self.solve_sessions.get_mut(&id) else {
+            ui.label("No solve session yet.");
+            return;
+        };
+        let index = session.current_step_index();
+        let count = session.step_count();
+        ui.label(format!("Step {index} of {count}"));
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(session.can_previous(), egui::Button::new("Previous"))
+                .clicked()
+            {
+                command = Some(SolveCommand::Previous);
+            }
+            if ui
+                .add_enabled(session.can_next(), egui::Button::new("Next"))
+                .clicked()
+            {
+                command = Some(SolveCommand::Next);
+            }
+            if ui
+                .add_enabled(!session.is_at_start(), egui::Button::new("Reset"))
+                .clicked()
+            {
+                command = Some(SolveCommand::Reset);
+            }
+            if ui
+                .add_enabled(!session.is_at_end(), egui::Button::new("Finish"))
+                .clicked()
+            {
+                command = Some(SolveCommand::Finish);
+            }
+        });
+
+        let display = session.current_display().to_string();
+        let highlights = session.current_highlights();
+        let segments = highlight_segments(&display, &highlights);
+        let progress = session.animation_progress();
+        let highlight_fill = blend_color(
+            COLOR_HIGHLIGHT_START,
+            COLOR_HIGHLIGHT_END,
+            progress.unwrap_or(1.0) as f32,
+        );
+        ui.add_space(2.0);
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            ui.horizontal_wrapped(|ui| {
+                for segment in segments {
+                    if segment.text.is_empty() {
+                        continue;
+                    }
+                    let text = egui::RichText::new(segment.text)
+                        .monospace()
+                        .size(15.0)
+                        .color(COLOR_TEXT);
+                    if segment.highlighted {
+                        ui.label(text.background_color(highlight_fill));
+                    } else {
+                        ui.label(text);
+                    }
+                }
+            });
+        });
+        if let Some(progress) = progress {
+            ui.add(egui::ProgressBar::new(progress as f32).desired_width(ui.available_width()));
+        }
+        if let Some(step) = session.current_step() {
+            ui.add_space(4.0);
+            ui.label(format!("Operation: {}", step.operation));
+            ui.label(&step.explanation);
+            ui.label(format!("Rule: {} ({})", step.rule_statement, step.rule_id));
+            let verification_color = if step.verification.starts_with("candidate_needs_check")
+                || step.verification.starts_with("not_verified")
+            {
+                COLOR_WARN
+            } else {
+                COLOR_OK
+            };
+            ui.colored_label(
+                verification_color,
+                format!("Verification: {}", step.verification),
+            );
+            for condition in &step.conditions {
+                ui.label(format!(
+                    "Condition: {} ({})",
+                    condition.expression, condition.requirement
+                ));
+            }
+            if !step.changed_region.targets.is_empty() {
+                let targets: Vec<String> = step
+                    .changed_region
+                    .targets
+                    .iter()
+                    .map(|target| {
+                        if target.text.is_empty() {
+                            target.id.to_string()
+                        } else {
+                            format!("{} = {}", target.id, target.text)
+                        }
+                    })
+                    .collect();
+                ui.label(format!("Changed nodes: {}", targets.join(", ")));
+            }
+            if !step.changed_region.spans.is_empty() {
+                let spans: Vec<String> = step
+                    .changed_region
+                    .spans
+                    .iter()
+                    .map(|span| format!("{}..{}", span.start, span.end))
+                    .collect();
+                ui.label(format!("Source spans: {}", spans.join(", ")));
+            }
+            ui.label(format!("Before: {}", step.before_display));
+            ui.label(format!("After: {}", step.after_display));
+        } else {
+            ui.add_space(4.0);
+            ui.label("Initial equation state. Use Next to apply engine step 1.");
+        }
+        if session.is_at_end() {
+            ui.separator();
+            ui.colored_label(
+                COLOR_OK,
+                format!("Solution: {}", session.display_solution()),
+            );
+            ui.label(format!("Final verification: {}", session.verification()));
+        }
+        for diagnostic in session.diagnostics() {
+            ui.colored_label(
+                COLOR_WARN,
+                format!(
+                    "{} {}: {}",
+                    diagnostic.severity, diagnostic.code, diagnostic.message
+                ),
+            );
+        }
+        if let Some(command) = command {
+            self.apply_solve_command(id, command);
+        }
     }
 
     fn show_status(&mut self, ctx: &egui::Context) {
@@ -418,33 +798,34 @@ impl HesabgarApp {
 
         if response.drag_started_by(egui::PointerButton::Primary) {
             if let Some(world) = pointer_world {
-                if let Some(id) = self.workspace.hit_test(world) {
-                    self.workspace.bring_to_front(id);
-                    self.selected = Some(id);
-                    if let Some(object) = self.workspace.object(id) {
-                        self.drag = Some(DragState {
-                            id,
-                            offset: Point::new(
-                                world.x - object.position().x,
-                                world.y - object.position().y,
-                            ),
-                        });
-                    }
+                if let Some(id) = self.workspace().hit_test(world) {
+                    let position = self
+                        .workspace()
+                        .object(id)
+                        .map(|object| object.position())
+                        .unwrap_or(world);
+                    self.set_selected(Some(id));
+                    self.drag = Some(DragState {
+                        id,
+                        offset: Point::new(world.x - position.x, world.y - position.y),
+                        preview: position,
+                    });
                 } else {
-                    self.selected = None;
+                    self.set_selected(None);
                     self.drag = None;
                 }
             }
         }
 
         if response.dragged_by(egui::PointerButton::Primary) {
-            if let Some(drag) = self.drag {
+            if let Some(drag) = self.drag.as_mut() {
                 if let Some(world) = pointer_world {
                     let raw = Point::new(world.x - drag.offset.x, world.y - drag.offset.y);
                     let target = snap_to_grid(raw);
-                    if let Err(error) = self.workspace.move_object(drag.id, target) {
-                        self.status = format!("Cannot move object: {error}");
-                    }
+                    drag.preview = Point::new(
+                        target.x.clamp(-WORLD_LIMIT, WORLD_LIMIT),
+                        target.y.clamp(-WORLD_LIMIT, WORLD_LIMIT),
+                    );
                 }
             } else {
                 let delta = response.drag_delta();
@@ -458,18 +839,29 @@ impl HesabgarApp {
                 .pan_by_screen(Point::new(f64::from(delta.x), f64::from(delta.y)));
         }
         if response.drag_stopped_by(egui::PointerButton::Primary) {
-            self.drag = None;
+            if let Some(drag) = self.drag.take() {
+                match self.apply_edit(None, |workspace| {
+                    workspace.move_object(drag.id, drag.preview)
+                }) {
+                    Ok(true) => {
+                        self.status = format!("Moved object #{}.", drag.id);
+                    }
+                    Ok(false) => {}
+                    Err(error) => self.status = format!("Cannot move object: {error}"),
+                }
+            }
         }
         if response.clicked_by(egui::PointerButton::Primary) {
             if let Some(world) = pointer_world {
-                self.selected = self.workspace.hit_test(world);
+                let hit = self.workspace().hit_test(world);
+                self.set_selected(hit);
             }
         }
 
         self.draw_grid(&painter, canvas_rect);
         self.draw_objects(&painter, canvas_rect);
 
-        if self.workspace.is_empty() {
+        if self.workspace().is_empty() {
             painter.text(
                 canvas_rect.center(),
                 egui::Align2::CENTER_CENTER,
@@ -527,8 +919,13 @@ impl HesabgarApp {
 
     fn draw_objects(&self, painter: &egui::Painter, canvas_rect: Rect) {
         let zoom = self.viewport.zoom();
-        for object in self.workspace.objects() {
-            let screen = self.viewport.world_to_screen(object.position());
+        for object in self.workspace().objects() {
+            let position = self
+                .drag
+                .filter(|drag| drag.id == object.id())
+                .map(|drag| drag.preview)
+                .unwrap_or_else(|| object.position());
+            let screen = self.viewport.world_to_screen(position);
             let min = canvas_rect.min + Vec2::new(screen.x as f32, screen.y as f32);
             let size = object.size();
             let rect = Rect::from_min_size(
@@ -539,9 +936,16 @@ impl HesabgarApp {
                 continue;
             }
             let selected = self.selected == Some(object.id());
+            let active_solve = self.solve_sessions.get(&object.id()).filter(|_| selected);
             painter.rect_filled(rect, egui::CornerRadius::same(8), card_color(object.kind()));
             let border = if selected {
-                Stroke::new(2.5_f32, COLOR_ACCENT)
+                let progress = active_solve
+                    .and_then(SolveSession::animation_progress)
+                    .unwrap_or(1.0) as f32;
+                Stroke::new(
+                    2.5_f32,
+                    blend_color(COLOR_HIGHLIGHT_END, COLOR_ACCENT, progress),
+                )
             } else {
                 Stroke::new(1.0_f32, COLOR_BORDER)
             };
@@ -566,7 +970,10 @@ impl HesabgarApp {
             let title_offset = 30.0 * scale;
             if rect.height() > title_offset + body_size * 2.0 {
                 let max_chars = ((rect.width() / (body_size * 0.62)).max(4.0)) as usize;
-                let content = truncate_for_card(object.content(), max_chars, 2);
+                let content = active_solve
+                    .map(|session| session.current_display())
+                    .unwrap_or_else(|| object.content());
+                let content = truncate_for_card(content, max_chars, 2);
                 painter.text(
                     rect.min + Vec2::new(padding, title_offset),
                     egui::Align2::LEFT_TOP,
@@ -575,13 +982,35 @@ impl HesabgarApp {
                     COLOR_MUTED,
                 );
             }
-            if let Some(preview) = self.previews.get(&object.id()) {
-                let (label, color) = preview_label(preview);
+            let preview = active_solve
+                .map(|session| {
+                    if session.is_at_end() {
+                        (
+                            format!("Solution: {}", session.display_solution()),
+                            COLOR_OK,
+                        )
+                    } else {
+                        (
+                            format!(
+                                "Step {} / {} | {}",
+                                session.current_step_index(),
+                                session.step_count(),
+                                session
+                                    .current_step()
+                                    .map(|step| step.operation.as_str())
+                                    .unwrap_or("ready")
+                            ),
+                            COLOR_ACCENT,
+                        )
+                    }
+                })
+                .or_else(|| self.previews.get(&object.id()).map(preview_label));
+            if let Some((label, color)) = preview {
                 if rect.height() > 58.0 * scale {
                     painter.text(
                         rect.min + Vec2::new(padding, rect.height() - 6.0 * scale),
                         egui::Align2::LEFT_BOTTOM,
-                        truncate_single_line(&label, 32),
+                        truncate_single_line(&label, 38),
                         FontId::proportional((11.0 * scale).clamp(8.0, 14.0)),
                         color,
                     );
@@ -593,6 +1022,16 @@ impl HesabgarApp {
 
 impl eframe::App for HesabgarApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let delta_ms = f64::from(ctx.input(|input| input.stable_dt)) * 1000.0;
+        let mut animating = false;
+        for session in self.solve_sessions.values_mut() {
+            if session.advance_animation(delta_ms) {
+                animating = true;
+            }
+        }
+        if animating {
+            ctx.request_repaint();
+        }
         self.show_toolbar(ctx);
         self.show_status(ctx);
         self.show_toolbox(ctx);
@@ -627,6 +1066,31 @@ fn preview_label(preview: &ObjectPreview) -> (String, Color32) {
         }
         ObjectPreview::Invalid { error, .. } => (format!("ERR: {}", error.message), COLOR_ERROR),
     }
+}
+
+fn format_solve_error(error: &SolveSessionError) -> String {
+    let mut message = format!("Solve failed: {}", error);
+    for diagnostic in &error.diagnostics {
+        message.push_str(&format!(
+            " | {} {}: {}",
+            diagnostic.severity, diagnostic.code, diagnostic.message
+        ));
+    }
+    message
+}
+
+fn blend_color(start: Color32, end: Color32, progress: f32) -> Color32 {
+    let progress = progress.clamp(0.0, 1.0);
+    let blend = |left: u8, right: u8| -> u8 {
+        let left = f32::from(left);
+        let right = f32::from(right);
+        (left + (right - left) * progress).round() as u8
+    };
+    Color32::from_rgb(
+        blend(start.r(), end.r()),
+        blend(start.g(), end.g()),
+        blend(start.b(), end.b()),
+    )
 }
 
 fn append_token(content: &str, token: &str) -> String {
@@ -667,7 +1131,11 @@ fn truncate_for_card(text: &str, max_chars_per_line: usize, max_lines: usize) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{append_token, truncate_for_card, truncate_single_line};
+    use super::{
+        append_token, blend_color, format_solve_error, truncate_for_card, truncate_single_line,
+    };
+    use hesabgar_core::{ServiceDiagnostic, ServiceError, ServiceErrorKind};
+    use hesabgar_workspace::SolveSessionError;
 
     #[test]
     fn palette_tokens_append_to_content() {
@@ -684,5 +1152,48 @@ mod tests {
         assert_eq!(truncate_for_card("abcdef", 4, 2), "abcd~");
         assert_eq!(truncate_for_card("abcdef\ngh", 4, 2), "abcd~\ngh");
         assert_eq!(truncate_for_card("one\ntwo\nthree", 10, 2), "one\ntwo");
+    }
+
+    #[test]
+    fn highlight_helpers_blend_colors() {
+        assert_eq!(
+            blend_color(
+                super::COLOR_HIGHLIGHT_START,
+                super::COLOR_HIGHLIGHT_END,
+                0.0
+            ),
+            super::COLOR_HIGHLIGHT_START
+        );
+        assert_eq!(
+            blend_color(
+                super::COLOR_HIGHLIGHT_START,
+                super::COLOR_HIGHLIGHT_END,
+                1.0
+            ),
+            super::COLOR_HIGHLIGHT_END
+        );
+    }
+
+    #[test]
+    fn solve_error_format_includes_diagnostics() {
+        let error = SolveSessionError {
+            error: ServiceError {
+                kind: ServiceErrorKind::Unsupported,
+                message: "unsupported equation".to_string(),
+                position: None,
+            },
+            diagnostics: vec![ServiceDiagnostic {
+                code: "E003".to_string(),
+                name: "domain-error".to_string(),
+                severity: "warning".to_string(),
+                message: "domain warning".to_string(),
+                span_start: None,
+                span_end: None,
+                suggestion: None,
+            }],
+        };
+        let message = format_solve_error(&error);
+        assert!(message.contains("Solve failed"));
+        assert!(message.contains("warning E003: domain warning"));
     }
 }

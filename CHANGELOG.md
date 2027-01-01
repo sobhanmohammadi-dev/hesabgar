@@ -176,8 +176,37 @@ at or above `1.0.0` are not permitted during this roadmap.
   cloud environment did not launch or visually inspect the window; wires,
   undo/redo, animations, accessibility, and native file dialogs are still
   missing.
-- Version check script now validates `tusi` 0.4.0, `hesabgar-core` 0.5.0,
-  `hesabgar-workspace` 0.6.0, and `hesabgar-desktop` 0.6.0 against the
+- `v0.7.0` interactive solving and animation: `hesabgar-core` 0.7.0 adds
+  additive typed read-only solve trace views via `SolveOutput::trace()`
+  (`SolveTrace`, `SolveStep`, `SolveRegion`, `SolveNodeId`,
+  `SolveRegionTarget`, `SolveSpan`, `SolveCondition`), decoding the embedded
+  `tusi-step-v1:` result document through public Tusi API without changing
+  `hesabgar-service-v1:` or the step format; tests in
+  `crates/hesabgar-core/tests/trace.rs`. `hesabgar-workspace` 0.7.0 adds
+  `SolveSession` (detailed solve, step index `0..=step_count`, exact engine
+  display states, navigation, solution/verification, diagnostics), engine
+  changed-region highlighting (`TextHighlight`, `highlight_segments`, node
+  ID/target/span metadata, whole-side fallback), presentation-only
+  `StepAnimation` with smoothstep easing, progress, 240 ms default and
+  2000 ms cap, and reduced-motion cancellation/skipping, `Viewport::focus_rect`
+  framing with margin and clamped zoom, and `WorkspaceHistory` validated
+  snapshot undo/redo with coalescing keys, 64-entry default limit, seal,
+  reset, and redo clearing; tests in `tests/solve.rs` (6) and
+  `tests/history.rs` (3). `apps/hesabgar-desktop` 0.7.0 integrates an
+  inspector Interactive solving section with highlighted equation segments,
+  node IDs/targets/spans, explanations, rules, conditions, verification,
+  step controls, progress bar, and errors; canvas current-step display and
+  animation-linked border color; toolbar Undo/Redo and Reduce motion;
+  viewport focus on solve start and step navigation; drag release commits
+  one history entry; 4 desktop unit tests. New
+  `docs/engineering/INTERACTIVE_SOLVING.md`; updated service API, step API,
+  desktop workspace, architecture, roadmap, feature matrix, testing, README,
+  and changelogs. Limit: the headless environment compiled and tested the
+  GUI/model layers but did not visually inspect the solve panel, highlighted
+  text, animation, focus, or toolbar; desktop solve target symbol is fixed
+  to `x`.
+- Version check script now validates `tusi` 0.4.0, `hesabgar-core` 0.7.0,
+  `hesabgar-workspace` 0.7.0, and `hesabgar-desktop` 0.7.0 against the
   `< 1.0.0` policy and `Cargo.lock`.
 
 ### Fixed

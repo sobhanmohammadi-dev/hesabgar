@@ -35,6 +35,7 @@
 mod codec;
 mod model;
 mod service;
+mod trace;
 
 pub use model::{
     Explanation, ExpressionOperation, ExpressionOutput, SERVICE_CONTRACT_VERSION,
@@ -43,3 +44,7 @@ pub use model::{
     ValueOutput,
 };
 pub use service::Service;
+pub use trace::{
+    SolveCondition, SolveNodeId, SolveRegion, SolveRegionTarget, SolveSide, SolveSpan, SolveStep,
+    SolveTrace, final_verification_text,
+};

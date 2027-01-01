@@ -1,6 +1,6 @@
 # Feature implementation matrix
 
-- Status: updated for hesabgar v0.6.0 branch / Tusi 0.4.0 / hesabgar-core 0.5.0 / hesabgar-workspace 0.6.0 / hesabgar-desktop 0.6.0
+- Status: updated for hesabgar v0.7.0 branch / Tusi 0.4.0 / hesabgar-core 0.7.0 / hesabgar-workspace 0.7.0 / hesabgar-desktop 0.7.0
 - Date: 2027-01-01
 
 Legend:
@@ -61,9 +61,11 @@ A capability is not marked complete merely because a function exists.
 | Finite set operations | Implemented within documented scope | `Set` at `tusi::Set` / `tusi::set` with canonical `Expr` elements, equality, cardinality, membership, union, intersection, difference, subset/superset methods, `Context::parse_set`, `Context::evaluate_set_relation`, and `tusi-set-v1:` serialization; no infinite sets, sets of sets, complement, symmetric difference, or set-builder notation |
 | Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests; `tusi-set-v1:` set serialization round-trips through `Context::deserialize_set` |
 | Step/result serialization | Partial | `Step::serialize`, `SolveResult::serialize`, `Context::deserialize_step`, `Context::deserialize_solve_result`, and `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`) use compact JSON with round-trip tests including state side spans; `hesabgar-core` solve responses expose per-step and full-result `tusi-step-v1:` documents; non-null `MathError` payloads cannot be deserialized |
-| Application services | Implemented within documented scope | `hesabgar-core` 0.5.0 provides typed `ServiceRequest`/`ServiceResponse`/`ServiceResult`, `Service` execution for evaluate/expression/solve/set/set-relation requests, Tusi public-API-only integration, diagnostics mapping, stable error kinds, `hesabgar-service-v1:` strict JSON contracts, `execute_serialized`, and embedded Tusi serialization; tests in `crates/hesabgar-core/tests/service.rs` (8) and `contract_properties.rs` (1 property test, 64 cases); validator diagnostics currently have `null` spans; desktop workspace previews consume the service through the workspace crate |
-| Workspace document serialization | Implemented within documented scope | `hesabgar-workspace` 0.6.0 provides `Workspace`, `WorkspaceObject`, stable monotonic `ObjectId`, kinds expression/equation/set/note, position/size/z-order, bounds and limits, structural `validate`, and strict versioned `hesabgar-workspace-v1:` JSON serialization with schema and invariant validation on load; tests in `crates/hesabgar-workspace/tests/workspace.rs` and 2 property tests in `workspace_properties.rs` |
-| Desktop application | Partial: implemented foundation, GUI not visually run | `apps/hesabgar-desktop` 0.6.0 uses `egui`/`eframe` 0.32.3 (ADR-0011) with toolbar, toolbox/palette, grid canvas, inspector, and status bar; object add/select/drag/snap/front/delete, pan, wheel zoom, expression composition, title/content editing, validation previews, and fixed-file Save/Load exist; app compiles, 2 unit tests and portable workspace tests pass, but visual rendering and pointer/keyboard/wheel interaction were not exercised in the headless cloud environment; no wires, undo/redo, animations, accessibility, or native file dialog yet |
+| Application services | Implemented within documented scope | `hesabgar-core` 0.7.0 provides typed `ServiceRequest`/`ServiceResponse`/`ServiceResult`, `Service` execution for evaluate/expression/solve/set/set-relation requests, Tusi public-API-only integration, diagnostics mapping, stable error kinds, `hesabgar-service-v1:` strict JSON contracts, `execute_serialized`, embedded Tusi serialization, and additive typed read-only solve trace views (`SolveOutput::trace()` with `SolveTrace`/`SolveStep`/`SolveRegion`/`SolveNodeId`/`SolveRegionTarget`/`SolveSpan`/`SolveCondition`); tests in `crates/hesabgar-core/tests/service.rs` (8), `contract_properties.rs` (1 property test, 64 cases), and `trace.rs` (2); validator diagnostics currently have `null` spans; desktop workspace previews and solve sessions consume the service through the workspace crate |
+| Workspace document serialization | Implemented within documented scope | `hesabgar-workspace` 0.7.0 provides `Workspace`, `WorkspaceObject`, stable monotonic `ObjectId`, kinds expression/equation/set/note, position/size/z-order, bounds and limits, structural `validate`, and strict versioned `hesabgar-workspace-v1:` JSON serialization with schema and invariant validation on load; tests in `crates/hesabgar-workspace/tests/workspace.rs` (7) and 2 property tests in `workspace_properties.rs`; solve sessions, animation, and undo history are separate in-memory state and do not change the file format |
+| Interactive solving and animation | Implemented within documented scope; GUI not visually inspected | `hesabgar-workspace` 0.7.0 provides `SolveSession` over `hesabgar-core` detailed solve traces, step index `0..=step_count`, navigation, exact current display equation, final solution/verification, diagnostics/error handling, `TextHighlight`/`highlight_segments` mapping changed engine node targets into display ranges with whole-side fallback, `StepAnimation` with smoothstep easing (240 ms default, 2000 ms maximum) that never changes mathematical state, reduced-motion cancellation/skipping, and `Viewport::focus_rect`; `apps/hesabgar-desktop` 0.7.0 exposes the inspector solve panel with highlighted equation segments, node IDs/target texts/spans, explanation, rule, conditions, verification, progress bar, navigation controls, canvas current-step display, viewport focus on start/navigation, and a Reduce motion checkbox; tests in `crates/hesabgar-workspace/tests/solve.rs` (6); GUI rendering/animation/focus were not visually exercised in the headless environment; desktop UI target symbol is fixed to `x` |
+| Undo and redo | Implemented within documented scope; GUI not visually inspected | `hesabgar-workspace` 0.7.0 `WorkspaceHistory` stores validated workspace snapshots with a 64-entry default limit, coalescing keys, seal/reset, redo clearing, and undo/redo stack boundaries; tests in `crates/hesabgar-workspace/tests/history.rs` (3); desktop toolbar exposes Undo/Redo for add/delete/front/title/content/token/drag-release edits, coalesces typing, discards stale solve sessions after undo/redo, and excludes viewport/selection/step navigation from history; history is not persisted |
+| Desktop application | Partial: implemented foundation and interactive solving, GUI not visually run | `apps/hesabgar-desktop` 0.7.0 uses `egui`/`eframe` 0.32.3 (ADR-0011) with toolbar (Undo/Redo, Reduce motion), toolbox/palette, grid canvas, inspector (including Interactive solving), and status bar; object add/select/drag-snap-preview with single history commit/front/delete, pan, wheel zoom, expression composition, title/content editing, validation previews, fixed-file Save/Load, engine-backed step solving with highlighting/navigation/animation/focus/reduced motion, and workspace undo/redo exist; app compiles, 4 unit tests and portable core/workspace tests pass, but visual rendering and pointer/keyboard/wheel interaction were not exercised in the headless cloud environment; no wires, graph layout, keyboard step shortcuts, accessibility, native file dialog, or undo/session persistence yet |
 | Cross-platform core | Implemented | `tusi`, `hesabgar-core`, and `hesabgar-workspace` use only portable Rust/std with no UI/OS deps and no `unsafe`; desktop GUI dependencies are confined to `apps/hesabgar-desktop`; local Linux x86_64 checks passed with Rust 1.101.0 and `cargo +1.85.0 check`; GUI not launched
 | Fuzz testing | Partial | `fuzz/` has `cargo-fuzz` targets for expression parsing, relation parsing, and deserialization; excluded from workspace and not executed yet because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 | Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
@@ -78,7 +80,7 @@ Tusi 0.4.0 with the v0.1.0 through v0.3.0 changes has a solid exact-arithmetic
 and refined symbolic foundation. Real nth roots, rational-exponent evaluation, display
 precision/rounding, the parser/normalization layer, scope/validation
 diagnostics, and state-local node identity are implemented and tested.
-`v0.2.0`, `v0.3.0`, `v0.4.0`, `v0.5.0`, and `v0.6.0` are complete: seven
+`v0.2.0`, `v0.3.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`, and `v0.7.0` are complete: seven
 reusable algebraic identity rules apply in both directions, checked
 factorization extracts content, multivariate common monomials, and rational
 linear factors, bounded radical extraction, rationalization, and products are
@@ -93,15 +95,20 @@ transformation serialization, and versioned `hesabgar-service-v1:` contracts,
 and `hesabgar-workspace` plus `apps/hesabgar-desktop` provide the visual
 workspace foundation with stable object IDs, a separate versioned
 `hesabgar-workspace-v1:` document, viewport/grid layout, toolbox and
-expression composition, canvas drag/pan/zoom, inspector previews, and
-Save/Load. The project is not yet a complete mathematical assistant:
+expression composition, canvas drag/pan/zoom, inspector previews,
+Save/Load, and the v0.7.0 interactive solving layer: typed core solve trace
+views, headless solve sessions with engine display steps and highlights,
+presentation-only animation with reduced-motion behavior, viewport focus,
+workspace snapshots with undo/redo, and desktop solve/undo controls. The
+project is not yet a complete mathematical assistant:
 infinite sets, sets of sets, universal and complement operations,
 moved-node cross-step identity, irreducible quadratics with a linear term,
 no-real-solution traces, root-multiplicity reporting, complete
 type/operand validation, unexecuted fuzz targets, input declaration/assignment
 syntax, general symbolic radical simplification, full multivariate and
 higher-degree irreducible factorization, validator diagnostic spans, visual
-connection wires, automatic graph layout, undo/redo, animations,
-accessibility, native file dialogs, and visual desktop GUI verification are
+connection wires, automatic graph layout, keyboard solve shortcuts, desktop
+UI target-symbol selection, accessibility, native file dialogs,
+undo/session persistence, and visual desktop GUI verification are
 still missing. The v0.0.1 exponent simplification defect is fixed and
 covered by regression tests.

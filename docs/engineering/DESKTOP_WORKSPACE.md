@@ -1,9 +1,10 @@
-# Desktop workspace foundation (v0.6.0)
+# Desktop workspace and interactive solving (v0.7.0)
 
-- Status: implemented on branch `v0.6.0`
-- Crates: `hesabgar-workspace` 0.6.0 and `apps/hesabgar-desktop` 0.6.0
+- Status: implemented on branch `v0.7.0`
+- Crates: `hesabgar-workspace` 0.7.0 and `apps/hesabgar-desktop` 0.7.0
 - Framework decision: [ADR-0011](../adr/0011-desktop-framework-egui-eframe.md)
-- Engine boundary: `hesabgar-core` 0.5.0 only
+- Engine boundary: `hesabgar-core` 0.7.0 only
+- Interactive solving contract: [INTERACTIVE_SOLVING.md](INTERACTIVE_SOLVING.md)
 
 ## 1. Layering
 
@@ -11,13 +12,15 @@
 tusi 0.4.0 (math core, no runtime deps, no UI/OS)
         |
         v
-hesabgar-core 0.5.0 (typed service requests, diagnostics, versioned contracts)
+hesabgar-core 0.7.0 (service requests, diagnostics, contracts, typed solve trace)
         |
         v
-hesabgar-workspace 0.6.0 (visual document, layout, previews, file format)
+hesabgar-workspace 0.7.0 (document, layout, previews, file format,
+                          solve sessions, highlighting, animation, history)
         |
         v
-apps/hesabgar-desktop 0.6.0 (egui/eframe shell, panels, canvas, input)
+apps/hesabgar-desktop 0.7.0 (egui/eframe shell, panels, canvas, input,
+                            solve panel, undo/redo, focus)
 ```
 
 Dependency rules:
@@ -27,7 +30,8 @@ Dependency rules:
 - `hesabgar-desktop` contains no mathematical rules and no AST types. It calls
   `hesabgar-workspace` and `hesabgar-core` public APIs only.
 - Only `apps/hesabgar-desktop` depends on `egui`/`eframe`. It forbids
-  `unsafe` in its own source and is marked `publish = false`.
+  `unsafe` in its own source and is marked `publish = false`. Workspace
+  animation timing is presentation state and uses no clock or GUI type.
 
 ## 2. Visual document model
 
@@ -77,6 +81,14 @@ Model operations:
 - `validate` checks ID positivity, `id < next_id`, duplicate IDs, text
   lengths, position bounds, and size bounds.
 
+`WorkspaceHistory` (v0.7.0) wraps validated workspace snapshots for undo and
+redo. It stores up to 64 entries by default (`with_limit` configures another
+limit; zero becomes one), validates every committed workspace before changing
+history, coalesces consecutive commits with the same key (used for typing),
+clears redo entries on a new commit, and exposes `commit`, `undo`, `redo`,
+`reset`, `seal`, `can_undo`, `can_redo`, and stack lengths. It is in-memory
+only and is not part of the `hesabgar-workspace-v1:` document.
+
 ## 3. Layout and viewport
 
 `Viewport` stores a world-space `pan` and a `zoom` factor. Screen coordinates
@@ -95,16 +107,21 @@ world  = screen / zoom + pan
 - Non-finite input and non-positive zoom factors are ignored.
 - `snap_to_grid(point)` rounds both coordinates to the nearest multiple of 24.
   `snap_point(point, grid)` accepts another positive grid size.
+- `focus_rect(position, size, canvas_size, margin)` (v0.7.0) frames a world
+  rectangle in the canvas: zoom is clamped to `0.25..=4.0` to fit the
+  rectangle with margin, and pan centers it. Non-finite values, non-positive
+  sizes, and margins outside `0.0..0.5` leave the viewport unchanged.
 
 The desktop canvas uses the viewport for the grid, cards, hit testing, drag,
-pan, and wheel zoom. The layout helpers have no UI dependency and are tested
-headlessly.
+pan, wheel zoom, and solve focus. The layout helpers have no UI dependency
+and are tested headlessly.
 
 ## 4. Main window layout
 
 ```text
 +-----------------------------------------------------------------------+
-| Toolbar: New | Save | Load | Reset view | Zoom - | Zoom + | counts     |
+| Toolbar: New | Save | Load | Undo | Redo | Reduce motion | Reset view |
+|          Zoom - | Zoom + | counts                                        |
 +----------------------+--------------------------------+---------------+
 | Object toolbox       |                                | Inspector     |
 | - Add Expression     |      Mathematical canvas       | - title       |
@@ -112,8 +129,9 @@ headlessly.
 | - Add Set            |      drag to move              | - position    |
 | - Add Note           |      pan empty/middle drag     | - size        |
 |                      |      wheel zoom at pointer     | - front/delete|
-| Expression palette   |                                | - validation  |
-| + - * / ^ ( ) ...    |                                | - diagnostics |
+| Expression palette   |      selected solve card shows | - validation  |
+| + - * / ^ ( ) ...    |      current engine step       | - diagnostics |
+|                      |                                | - solving     |
 +----------------------+--------------------------------+---------------+
 | Status: last action | workspace file name                              |
 +-----------------------------------------------------------------------+
@@ -132,14 +150,36 @@ Window defaults: 1280 x 800 with minimum 960 x 600.
   refresh the preview. Notes reject tokens.
 - **Canvas selection and drag:** primary press on a card selects it, brings it
   to the front, and starts a drag with the pointer offset preserved. Movement
-  snaps to the grid and validates workspace bounds.
+  shows a snapped live preview that validates workspace bounds; releasing the
+  pointer commits the move once to undo history.
 - **Pan:** primary drag on empty canvas space or middle-button drag pans the
   viewport.
 - **Zoom:** mouse wheel over the canvas zooms around the pointer; toolbar
   buttons change zoom by 1.25 steps; Reset view returns to pan zero and zoom
   1.0.
 - **Inspector:** edits title and mathematical content, shows position and
-  size, brings to front, deletes, and shows validation output.
+  size, brings to front, deletes, shows validation output, and provides the
+  Interactive solving section for equation objects.
+- **Interactive solving:** click Solve step by step on a selected equation.
+  The panel sends a detailed `Solve` request for target symbol `x`, shows
+  step `0` (the initial equation), and enables Previous, Next, Reset, and
+  Finish controls over indices `0..=step_count`. The current engine display
+  equation uses highlighted byte segments for changed node targets; the
+  panel also prints changed node IDs, target texts, source spans, operation,
+  explanation, rule, conditions, verification, before/after display text,
+  final solution, final verification, and diagnostics. Step changes update
+  the logical step immediately and start a presentation-only transition.
+- **Animation and reduced motion:** transitions blend the highlight
+  background between yellow and blue and show a progress bar (and blended
+  selected-card border) for 240 ms by default. The toolbar Reduce motion
+  checkbox cancels active transitions and skips new ones for all sessions;
+  step state, display text, and highlights stay identical.
+- **Viewport focus:** starting a solve and moving to another step frame the
+  solved equation card in the canvas with `focus_rect` and margin 0.16.
+- **Undo/redo:** toolbar Undo/Redo step through workspace edits only.
+  Add, delete, bring-to-front, and drag release create separate entries;
+  title, content, and palette edits coalesce per object while typing.
+  Viewport, selection, solve navigation, and reduced motion are not recorded.
 
 ## 5. Validation previews
 
@@ -158,8 +198,10 @@ Empty mathematical content returns an invalid preview with parse error
 shows the canonical result and lists the diagnostics. Invalid responses show
 the service error and any collected diagnostics.
 
-Equation previews use target symbol `x` for this milestone. Interactive
-solving, step navigation, and animation belong to v0.7.0.
+Equation previews use target symbol `x`. Interactive solving reuses the
+service solve path with detailed explanations and the typed trace view in
+`hesabgar-core` 0.7.0; see [INTERACTIVE_SOLVING.md](INTERACTIVE_SOLVING.md)
+for step navigation, highlighting, animation, focus, and undo/redo details.
 
 ## 6. Workspace document format
 
@@ -201,6 +243,9 @@ Loading:
 Schema failures use `WorkspaceErrorKind::Serialization`; structural
 violations use `Validation` or `Limit`.
 
+Solve sessions, animation state, reduced-motion preference, preview caches,
+selection, viewport camera, and undo history are not stored in the document.
+
 ## 7. Desktop shell details
 
 `apps/hesabgar-desktop` uses `eframe` 0.32.3 with `default-features = false`
@@ -209,22 +254,48 @@ the light theme.
 
 - Save writes `hesabgar-workspace.hesab` in the current working directory.
 - Load reads the same file, validates it, and replaces the workspace only on
-  success.
+  success; undo history and solve sessions reset on load.
 - Save/Load use direct file I/O instead of a native dialog crate.
 - The app holds cached `ObjectPreview` values keyed by `ObjectId`; previews
   refresh when content changes and after load.
+- `WorkspaceHistory` holds workspace snapshots for Undo/Redo. An interrupted
+  drag, content/title edits coalesced per object, and palette token insertion
+  go through this history. Undo/redo clears cached previews and discards
+  solve sessions whose equation text no longer matches the workspace object.
+- `solve_sessions: HashMap<ObjectId, SolveSession>` stores per-equation
+  engine traces and presentation state. Solves are started lazily from the
+  inspector; editing an equation's content invalidates its session and
+  error. `solve_errors` keeps formatted failure diagnostics for display.
+- A single `reduced_motion` flag applies to all solve sessions when toggled.
+- Each frame advances active animations by the stable frame delta using
+  `StepAnimation::advance_animation`; the panel requests repaint while a
+  transition is active.
+- Starting a solve and every step navigation call `Viewport::focus_rect` on
+  the selected equation card with margin 0.16.
+- A selected equation with a solve session displays the current engine
+  display equation on its card plus a step or solution label. Animation
+  progress only changes highlight/border colors and the progress bar; it
+  never changes the displayed equation text.
 
 ## 8. Known limits
 
 - The GUI was compiled and its pure helpers were tested in the headless cloud
   environment, but it was not launched or visually inspected. Mouse, wheel,
-  keyboard, panel sizing, and rendering behavior still need a desktop check.
+  keyboard, panel sizing, rendering, solve panel controls, highlighted text,
+  animation, focus behavior, and toolbar Undo/Redo/Reduce motion still need a
+  desktop check.
+- The desktop solve panel uses target symbol `x`. Other symbols work through
+  `SolveSession::start`, but there is no symbol selector in the UI.
+- Unsupported equations show a service error in the solve panel; trace scope
+  follows Tusi's documented solver coverage.
+- When canonical after-state target text is absent from a deferred display,
+  the affected equation side is highlighted as a whole. Original-input spans
+  are shown as metadata and are not re-based to display coordinates.
 - No visual connection wires between objects, graph layout, automatic
-  arrangement, or expression drag-and-drop composition exist yet.
-- No undo/redo, animations, reduced-motion support, accessibility features,
-  or native file dialogs exist yet.
+  arrangement, keyboard step shortcuts, accessibility features, or native
+  file dialogs exist yet.
 - Object dragging snaps to the grid; arbitrary free positioning is not kept.
-- The workspace file does not store viewport camera, selection, or preview
-  caches.
+- The workspace file does not store viewport camera, selection, preview
+  caches, solve sessions, reduced-motion preference, or undo history.
 - Package/security audit (`cargo audit`) for the desktop dependency tree is
   not run in this environment.

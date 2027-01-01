@@ -1,6 +1,6 @@
 //! Layout helpers: viewport transforms and grid snapping.
 
-use crate::model::{GRID_SIZE, MAX_ZOOM, MIN_ZOOM, Point, WORLD_LIMIT};
+use crate::model::{GRID_SIZE, MAX_ZOOM, MIN_ZOOM, Point, Size, WORLD_LIMIT};
 
 /// World-to-screen camera for the mathematical workspace canvas.
 ///
@@ -109,6 +109,48 @@ impl Viewport {
     pub fn reset(&mut self) {
         self.pan = Point::new(0.0, 0.0);
         self.zoom = 1.0;
+    }
+
+    /// Frames a world rectangle inside the canvas with a margin fraction.
+    ///
+    /// The rectangle is centered and scaled to fit while keeping the viewport
+    /// zoom within [`MIN_ZOOM`] and [`MAX_ZOOM`]. The margin must be in
+    /// `0.0..0.5`. Returns `false` and leaves the viewport unchanged for
+    /// non-finite or non-positive sizes and invalid margins.
+    pub fn focus_rect(
+        &mut self,
+        position: Point,
+        size: Size,
+        canvas_size: Size,
+        margin: f64,
+    ) -> bool {
+        if !position.is_finite()
+            || !size.is_finite()
+            || !canvas_size.is_finite()
+            || !margin.is_finite()
+            || size.width <= 0.0
+            || size.height <= 0.0
+            || canvas_size.width <= 0.0
+            || canvas_size.height <= 0.0
+            || !(0.0..0.5).contains(&margin)
+        {
+            return false;
+        }
+        let available_width = canvas_size.width * (1.0 - 2.0 * margin);
+        let available_height = canvas_size.height * (1.0 - 2.0 * margin);
+        let zoom = (available_width / size.width)
+            .min(available_height / size.height)
+            .clamp(MIN_ZOOM, MAX_ZOOM);
+        let center = Point::new(
+            position.x + size.width / 2.0,
+            position.y + size.height / 2.0,
+        );
+        self.zoom = zoom;
+        self.set_pan(Point::new(
+            center.x - canvas_size.width / (2.0 * zoom),
+            center.y - canvas_size.height / (2.0 * zoom),
+        ));
+        true
     }
 }
 

@@ -7,6 +7,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The crate follows the workspace policy: stay in the `0.x.y` series and do
 not create `1.0.0`.
 
+## [0.7.0] - 2027-01-01
+
+### Added
+
+- Additive typed read-only solve trace view through `SolveOutput::trace()`,
+  decoded from the embedded `tusi-step-v1:` result document with the public
+  `Context::deserialize_solve_result` API.
+- View types `SolveTrace`, `SolveStep`, `SolveSide`, `SolveNodeId`,
+  `SolveSpan`, `SolveRegionTarget`, `SolveRegion`, `SolveCondition`,
+  `SolveStepVerification`, plus `SolveTrace::final_verification_text()` and
+  display/canonical before/after equation text on steps.
+- Two integration tests in `tests/trace.rs` covering linear and nonlinear
+  traces, changed node IDs, target texts, source spans, rule statements,
+  detailed explanations, conditions, verification, and rejection of a
+  corrupted embedded result document.
+
+### Limits
+
+- The service JSON contract `hesabgar-service-v1:` and step serialization
+  contract `tusi-step-v1:` are unchanged. Trace views are read-only and
+  derived from the result document; they do not expose AST mutation.
+- A failure response has no `SolveOutput`; callers handle `ServiceError` and
+  diagnostics as before.
+
 ## [0.5.0] - 2027-01-01
 
 ### Added

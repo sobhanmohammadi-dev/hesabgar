@@ -1,6 +1,6 @@
 [package]
 name = "hesabgar-desktop"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Desktop workspace foundation for hesabgar."
@@ -11,5 +11,5 @@ publish = false
 
 [dependencies]
 eframe = { version = "=0.32.3", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
-hesabgar-core = { version = "=0.5.0", path = "../../crates/hesabgar-core" }
-hesabgar-workspace = { version = "=0.6.0", path = "../../crates/hesabgar-workspace" }
+hesabgar-core = { version = "=0.7.0", path = "../../crates/hesabgar-core" }
+hesabgar-workspace = { version = "=0.7.0", path = "../../crates/hesabgar-workspace" }

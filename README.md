@@ -6,14 +6,16 @@ and approximate arithmetic and symbolic computation.
 
 ## Current status
 
-- Project milestone: **v0.6.0 complete** on branch `v0.6.0` — desktop
-  workspace foundation (`v0.0.2`, `v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.4.0`,
-  and `v0.5.0` are complete on their branches).
-- Crates and app: **tusi 0.4.0** mathematical library, **hesabgar-core 0.5.0**
-  application services, **hesabgar-workspace 0.6.0** visual workspace model,
-  and **hesabgar-desktop 0.6.0** desktop shell.
-- The desktop shell is a compiled workspace foundation; its GUI was not
-  visually inspected in the headless cloud environment.
+- Project milestone: **v0.7.0 complete** on branch `v0.7.0` — interactive
+  solving and animation (`v0.0.2`, `v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.4.0`,
+  `v0.5.0`, and `v0.6.0` are complete on their branches).
+- Crates and app: **tusi 0.4.0** mathematical library, **hesabgar-core 0.7.0**
+  application services and typed solve trace views, **hesabgar-workspace
+  0.7.0** visual workspace model with headless solve sessions and history,
+  and **hesabgar-desktop 0.7.0** desktop shell.
+- The desktop shell now integrates engine-backed step solving, expression
+  highlighting, animation, reduced motion, viewport focus, and undo/redo.
+  Its GUI was not visually inspected in the headless cloud environment.
 - The project stays in the `0.x.y` series. Versions at or above `1.0.0` are
   not allowed by the version policy.
 - Tusi is not published to crates.io. Do not add a registry dependency for
@@ -30,7 +32,8 @@ and approximate arithmetic and symbolic computation.
 ├── docs/adr/                  workspace architecture decision records
 ├── docs/engineering/          audit, architecture, semantics, grammar,
 │                              service API, step API, desktop workspace,
-│                              testing, benchmarks, roadmap, feature matrix
+│                              interactive solving, testing, benchmarks,
+│                              roadmap, feature matrix
 ├── crates/tusi/               mathematical library (version 0.4.0)
 │   ├── src/
 │   ├── tests/
@@ -38,13 +41,13 @@ and approximate arithmetic and symbolic computation.
 │   ├── examples/
 │   ├── docs/                  Tusi design docs, ADRs, release notes
 │   └── archives/              earlier benchmark and release archives
-├── crates/hesabgar-core/      application services (version 0.5.0)
+├── crates/hesabgar-core/      application services (version 0.7.0)
 │   ├── src/
 │   └── tests/
-├── crates/hesabgar-workspace/ visual document and layout (version 0.6.0)
+├── crates/hesabgar-workspace/ visual document, solving, history (version 0.7.0)
 │   ├── src/
 │   └── tests/
-└── apps/hesabgar-desktop/     egui/eframe desktop shell (version 0.6.0)
+└── apps/hesabgar-desktop/     egui/eframe desktop shell (version 0.7.0)
     └── src/
 ```
 
@@ -120,19 +123,28 @@ Implemented and tested:
   intersection, difference, subset/proper subset/superset methods,
   `Context::evaluate_set_relation` for `∈`, `∉`, `=`, `!=`, `⊆`, `⊂`, `⊇`,
   `⊃`, and `tusi-set-v1:` serialization;
-- application services in `hesabgar-core` 0.5.0: one typed
+- application services in `hesabgar-core` 0.7.0: one typed
   `ServiceRequest`/`ServiceResponse` model for evaluation, expression
   operations, equation solving with serialized transformation documents,
   finite sets, and set relations; Tusi diagnostics mapped into serializable
   `ServiceDiagnostic`; stable error kinds; strict versioned
   `hesabgar-service-v1:` JSON contracts; `Service::execute_serialized` for
-  safe serialized execution (see [SERVICE_API.md](docs/engineering/SERVICE_API.md));
-- desktop workspace foundation in `hesabgar-workspace` 0.6.0 and
-  `apps/hesabgar-desktop` 0.6.0: stable object IDs and z-order, expression/
-  equation/set/note cards, grid snapping, viewport pan/zoom, expression
-  composition palette, inspector validation previews, and strict versioned
-  `hesabgar-workspace-v1:` save/load with validation on load (see
-  [DESKTOP_WORKSPACE.md](docs/engineering/DESKTOP_WORKSPACE.md) and
+  safe serialized execution; additive typed read-only solve trace views
+  through `SolveOutput::trace()` (display/canonical states, changed node IDs,
+  target texts, source spans, operations, rules, explanations, conditions,
+  verification) decoded from the embedded result document through public
+  Tusi API (see [SERVICE_API.md](docs/engineering/SERVICE_API.md));
+- desktop workspace foundation in `hesabgar-workspace` 0.7.0 and
+  `apps/hesabgar-desktop` 0.7.0: stable object IDs and z-order, expression/
+  equation/set/note cards, grid snapping, viewport pan/zoom and focus,
+  expression composition palette, inspector validation previews, strict
+  versioned `hesabgar-workspace-v1:` save/load with validation on load,
+  engine-backed `SolveSession` step navigation with exact display states and
+  highlighted changed regions, presentation-only `StepAnimation` with
+  reduced-motion support, `WorkspaceHistory` snapshot undo/redo, and desktop
+  inspector/toolbar integration for solving, animation, focus, and undo/redo
+  (see [DESKTOP_WORKSPACE.md](docs/engineering/DESKTOP_WORKSPACE.md),
+  [INTERACTIVE_SOLVING.md](docs/engineering/INTERACTIVE_SOLVING.md), and
   [ADR-0011](docs/adr/0011-desktop-framework-egui-eframe.md)).
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
@@ -157,12 +169,15 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   requests with cancellation, and unchanged-subtree shared nodes exist;
   moved-node identity, irreducible quadratics with a linear term, and
   no-real-solution traces are missing);
-- visual connection wires, automatic graph layout, undo/redo, animations,
-  reduced-motion mode, accessibility support, and native file dialogs;
-  the desktop GUI was not visually inspected in the headless environment;
-  service validator diagnostics have no source spans yet because Tusi
-  validation does not attach them, and exact evaluation falls back to
-  approximate evaluation only for unsupported exact operations.
+- visual connection wires, automatic graph layout, keyboard solve-step
+  shortcuts, desktop solve target-symbol selection, undo-history and solve
+  session persistence, accessibility support, and native file dialogs;
+  the desktop GUI was not visually inspected in the headless environment,
+  and solve highlights fall back to the whole changed side when canonical
+  after-state text is absent from a deferred display; service validator
+  diagnostics have no source spans yet because Tusi validation does not
+  attach them, and exact evaluation falls back to approximate evaluation
+  only for unsupported exact operations.
 
 The v0.0.1 audit defect `(x^2)^(1/2) -> x` is fixed on branch `v0.0.2`
 with regression tests. See
@@ -177,7 +192,8 @@ with regression tests. See
 - [Input grammar](docs/engineering/INPUT_GRAMMAR.md)
 - [Step API specification](docs/engineering/STEP_API.md)
 - [Application service API](docs/engineering/SERVICE_API.md)
-- [Desktop workspace foundation](docs/engineering/DESKTOP_WORKSPACE.md)
+- [Desktop workspace and interactive solving](docs/engineering/DESKTOP_WORKSPACE.md)
+- [Interactive solving, highlighting, animation, focus, and history](docs/engineering/INTERACTIVE_SOLVING.md)
 - [ADR-0011: Desktop framework](docs/adr/0011-desktop-framework-egui-eframe.md)
 - [Testing](docs/engineering/TESTING.md)
 - [Benchmarks](docs/engineering/BENCHMARKS.md)
