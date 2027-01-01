@@ -95,6 +95,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "hesabgar-core"
+version = "0.5.0"
+dependencies = [
+ "proptest",
+ "tusi",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -25,7 +25,7 @@ Closes #
 - [ ] `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features`
       passes.
 - [ ] `bash crates/tusi/scripts/check-version.sh` passes.
-- [ ] The Tusi version stays below `1.0.0`.
+- [ ] Workspace crate versions stay below `1.0.0`.
 - [ ] No `unsafe` code and no unfinished markers.
 - [ ] `CHANGELOG.md` is updated.
 - [ ] Benchmark results are archived if performance changed.

@@ -1,8 +1,8 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.4.0 (complete on branch `v0.4.0`; v0.5.0 not started)
-- Current crate baseline: `tusi` 0.4.0
+- Current milestone: v0.5.0 (complete on branch `v0.5.0`; v0.6.0 not started)
+- Current crate baselines: `tusi` 0.4.0 and `hesabgar-core` 0.5.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
 - Branch policy: version branch per milestone (`v0.0.1`, `v0.0.2`,
@@ -391,17 +391,59 @@ Exit criteria status (all met for the documented finite-set scope):
 | Semantics are tested | `tests/sets.rs` covers parsing, normalization, membership, operations, relations, errors, serialization, and limits; two proptests cover set operation laws and relation agreement |
 | Integrated with common API | `Set` and `SET_SERIALIZATION_PREFIX` are crate-root re-exports; `Context::parse_set`, `Context::evaluate_set_relation`, and `Context::deserialize_set` use `Limits` and `ParseError`; set benchmark output is archived |
 
-## v0.5.0 — Mathematical application services
+## v0.5.0 — Mathematical application services (complete on branch `v0.5.0`)
 
-- Unified request/response model for evaluate, expression operations,
-  equation solving, set operations.
-- Transformation serialization, diagnostics integration, versioned API
-  contracts.
-- Application services crate (for example `crates/hesabgar-core`) using
-  Tusi's public API only.
+- Added workspace crate `crates/hesabgar-core` at version 0.5.0. It depends
+  only on `tusi` 0.4.0, has no runtime dependencies beyond Tusi, uses no
+  `unsafe` code, and calls only Tusi's public API.
+- Unified typed request/response model: `ServiceRequest`, `ServiceResponse`,
+  `ServiceOutcome`, `ServiceResult`, output types for value/expression/
+  solve/set/set-relation results, `ExpressionOperation`, and `Explanation`.
+- `Service` executes evaluation with exact assignments (with an approximate
+  fallback only when Tusi reports exact evaluation unsupported), expression
+  simplify/expand/factor/differentiate/integrate/substitute, equation
+  solving with compact or detailed traces, finite set parsing and
+  normalization, and set relation evaluation.
+- Transformation serialization: solve responses carry per-step and full
+  result `tusi-step-v1:` documents, readable with
+  `Context::deserialize_solve_result`; expression and set responses embed
+  `tusi-expr-v1:` and `tusi-set-v1:` serialization.
+- Diagnostics integration: Tusi `Diagnostic` values map to
+  `ServiceDiagnostic` with code, name, severity, message, optional span, and
+  suggestion; diagnostics are kept on both successful and failed responses.
+- Versioned API contracts: every serialized request and response starts with
+  `hesabgar-service-v1:`; strict JSON serialization/deserialization rejects
+  wrong prefixes, malformed JSON, missing/unknown fields, and wrong types;
+  `Service::execute_serialized` returns a failed serialized response for an
+  invalid request document.
+- Stable error mapping: Tusi parse, limit, and mathematical errors map to
+  `ServiceErrorKind`; serialization/schema failures use
+  `ServiceErrorKind::Serialization`.
+- Tests: `crates/hesabgar-core/tests/service.rs` (8 tests),
+  `crates/hesabgar-core/tests/contract_properties.rs` (1 property test), and
+  one `hesabgar-core` doc test. Contract specification is in
+  `docs/engineering/SERVICE_API.md`.
 
-Exit criteria: service layer uses Tusi public API; frontend needs no
-mathematical logic; step API documented and independently testable.
+Documented limits carried forward (not gate failures):
+
+- Evaluation falls back to approximate evaluation only for
+  `MathError::Unsupported`; domain, division-by-zero, overflow, and other
+  errors remain failures.
+- Validator diagnostics have `span_start`/`span_end` as `null` because the
+  public Tusi validation API does not attach source spans yet.
+- No desktop or frontend consumes the service yet. Application integration,
+  workspace persistence, and UI remain in later milestones.
+
+Exit criteria status (all met for the documented service scope):
+
+| Criterion | Evidence |
+| --- | --- |
+| Service layer uses Tusi public API only | `hesabgar-core` declares only `tusi` as a runtime dependency and imports public types/methods; `Cargo.toml` and tests |
+| Frontend needs no mathematical logic | Typed `ServiceRequest`/`ServiceResponse` route evaluate, expression, solve, set, and set-relation work; responses carry results, diagnostics, errors, and serialized transformations |
+| Step API documented and independently testable | `STEP_API.md` and `SERVICE_API.md` document the contracts; `tests/service.rs` verifies solve trace documents deserialize through Tusi and contract round-trips; `contract_properties.rs` property-tests serialization |
+| Versioned API contracts | `hesabgar-service-v1:` prefix, strict JSON codec, typed round-trips, invalid-document tests, and `execute_serialized` |
+| Diagnostics integration | Tusi diagnostics are mapped into `ServiceDiagnostic` and serialized; tests cover a successful response with `E003` and a failing domain request |
+| Transformation serialization | Solve responses expose `step_documents` and `result_document`; expression/set responses expose Tusi serialization prefixes |
 
 ## v0.6.0 — Desktop workspace foundation
 
@@ -449,7 +491,7 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-v0.4.0 is complete on branch `v0.4.0`. Push it and start branch `v0.5.0`
-for mathematical application services. `v0.1.0`, `v0.2.0`, and `v0.3.0` are
-complete. v0.1.0 optional hardening and fuzz execution remain open
-maintenance items.
+v0.5.0 is complete on branch `v0.5.0`; push it and start branch `v0.6.0`
+for the desktop workspace foundation. `v0.1.0`, `v0.2.0`, `v0.3.0`, and
+`v0.4.0` are complete. v0.1.0 optional hardening and fuzz execution remain
+open maintenance items.

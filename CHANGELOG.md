@@ -2,7 +2,9 @@
 
 All notable changes to the hesabgar workspace and application are recorded
 in this file. Tusi crate changes are recorded separately in
-[`crates/tusi/CHANGELOG.md`](crates/tusi/CHANGELOG.md).
+[`crates/tusi/CHANGELOG.md`](crates/tusi/CHANGELOG.md), and
+`hesabgar-core` changes are recorded in
+[`crates/hesabgar-core/CHANGELOG.md`](crates/hesabgar-core/CHANGELOG.md).
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project follows Semantic Versioning within the `0.x.y` series; versions
@@ -128,6 +130,24 @@ at or above `1.0.0` are not permitted during this roadmap.
   `Limits::max_set_elements` limits literal size; tests in `tests/sets.rs`,
   set properties in `tests/properties.rs`, and the `sets` benchmark with
   archived local output at `docs/engineering/benchmarks/v0.4.0-local.txt`.
+- `v0.5.0` application services: new workspace crate
+  `crates/hesabgar-core` 0.5.0 depends only on `tusi` 0.4.0, uses no
+  `unsafe`, and calls only Tusi's public API. It provides typed
+  `ServiceRequest`/`ServiceResponse`/`ServiceOutcome`/`ServiceResult`
+  models for evaluate, expression operations, solve, set, and set-relation
+  requests; `Service` execution with exact assignments and approximate
+  fallback only for unsupported exact evaluation; compact/detailed solve
+  traces; Tusi validation diagnostics mapped to `ServiceDiagnostic`;
+  stable `ServiceErrorKind` mapping; strict JSON contracts prefixed with
+  `hesabgar-service-v1:` with `ServiceRequest::serialize`/`deserialize`,
+  `ServiceResponse::serialize`/`deserialize`, and `Service::execute_serialized`;
+  solve responses embedding per-step and full-result `tusi-step-v1:`
+  documents, plus `tusi-expr-v1:` and `tusi-set-v1:` payloads; eight
+  integration tests in `crates/hesabgar-core/tests/service.rs`, one property
+  test in `crates/hesabgar-core/tests/contract_properties.rs`, one doc test,
+  and the contract specification in `docs/engineering/SERVICE_API.md`.
+- Version check script now validates both `tusi` 0.4.0 and `hesabgar-core`
+  0.5.0 against the `< 1.0.0` policy and `Cargo.lock`.
 
 ### Fixed
 

@@ -1,6 +1,6 @@
 # Architecture
 
-- Status: current state for v0.4.0 branch, with planned boundaries marked
+- Status: current state for v0.5.0 branch, with planned boundaries marked
 - Date: 2027-01-01
 - Scope: hesabgar workspace and the Tusi mathematical crate
 
@@ -20,13 +20,15 @@ hesabgar/
 ├── .github/                    CI, security, issue and PR templates
 ├── docs/engineering/           project engineering documents
 ├── fuzz/                       cargo-fuzz targets (excluded from workspace)
-└── crates/tusi/                mathematical library (version 0.4.0)
+├── crates/tusi/                mathematical library (version 0.4.0)
+└── crates/hesabgar-core/       application services and contracts (0.5.0)
 ```
 
 The workspace root is a virtual workspace and has no package version.
-Tusi keeps its own crate version (`0.4.0` at v0.0.1). The hesabgar project
-milestone is `v0.0.1`. Both stay in the `0.x.y` series; versions at or above
-`1.0.0` are forbidden by the version policy.
+Tusi keeps its own crate version (`0.4.0`), and `hesabgar-core` is at
+`0.5.0`. The hesabgar project milestone is `v0.5.0`. Both crates stay in
+the `0.x.y` series; versions at or above `1.0.0` are forbidden by the
+version policy.
 
 ## 2. Current Tusi architecture (implemented)
 
@@ -97,11 +99,35 @@ Dependency rules in the current implementation:
   `Factorization`, `Polynomial::factor_with_content`, and `Context::factor`.
 - No API in Tusi accepts a window, canvas, or UI event type.
 
-## 4. Planned architecture for upcoming milestones
+## 4. Service layer and planned architecture
 
-The engine stays a pure Rust component. New functionality should be added to
-Tusi while it fits the existing math-core boundary, and moved to a new crate
-only when a real boundary appears (see `crates/tusi/docs/adr/0002`).
+The v0.5.0 service boundary is implemented in `crates/hesabgar-core`:
+
+```text
+frontend or future desktop app
+        |  ServiceRequest (typed or hesabgar-service-v1: JSON)
+        v
+hesabgar-core Service
+        |  public Tusi API only
+        v
+tusi Context / Expr / SolveRequest / Set / validate
+        |
+        v
+ServiceResponse { outcome: ServiceResult | ServiceError, diagnostics }
+        |  embedded tusi-expr-v1:, tusi-set-v1:, tusi-step-v1: documents
+        v
+frontend or serialized hesabgar-service-v1: response
+```
+
+`hesabgar-core` depends only on `tusi`, owns no mathematical rules, maps Tusi
+validation diagnostics to serializable `ServiceDiagnostic` values, and
+encodes/decode requests and responses with a strict versioned JSON contract.
+See `SERVICE_API.md` for fields, error mapping, and guarantees.
+
+The engine stays a pure Rust component. New mathematical functionality should
+be added to Tusi while it fits the existing math-core boundary, and moved to
+a new crate only when a real boundary appears (see
+`crates/tusi/docs/adr/0002`).
 
 Planned pipeline for hesabgar:
 
@@ -139,18 +165,19 @@ Planned responsibility boundaries:
 | Algebra | simplification, identities, expansion, factorization | `tusi::symbolic::poly`, `simplify`, new rules module |
 | Solving and tracing | equation solving, candidate verification, step generation with stable node IDs | new `tusi::solve`/`tusi::steps` modules |
 | Sets | finite set model and operations | implemented in `tusi::set` (`Set`) |
-| Application services | request/response model, orchestration, versioned contracts | later crate, e.g. `crates/hesabgar-core` (v0.5.0) |
+| Application services | request/response model, orchestration, diagnostics, versioned contracts | implemented in `crates/hesabgar-core` 0.5.0 |
 | Desktop workspace | visual document, toolbox, canvas, animation, input handling | later app, e.g. `apps/hesabgar-desktop` (v0.6.0+) |
 
 Decisions recorded for this milestone:
 
-- Do not create new crates yet; keep the single Tusi crate per ADR-0002.
 - Do not select a desktop framework in v0.0.1; no frontend exists.
 - Keep the visual workspace document separate from the mathematical AST.
   The document model will reference AST nodes by stable IDs and will have
   its own versioned serialization.
 - The engine will report changed AST node identifiers and spans; it will
   never compute screen coordinates or animation timing.
+- Keep mathematical rules in Tusi; `hesabgar-core` is an application boundary
+  that calls only public Tusi APIs and adds no runtime dependency to Tusi.
 
 ## 5. Data and serialization boundaries
 
@@ -160,6 +187,9 @@ Implemented:
   `Context::deserialize` requires and validates the prefix.
 - `Set::serialize()` emits `tusi-set-v1:<canonical set text>`;
   `Context::deserialize_set` requires and validates the prefix.
+- `hesabgar-core` serializes service requests and responses with the strict
+  `hesabgar-service-v1:` JSON contract; responses embed Tusi's
+  `tusi-expr-v1:`, `tusi-set-v1:`, and `tusi-step-v1:` documents.
 - `Expr` and related types derive `Clone`, `Debug`, `PartialEq`, `Eq`,
   `Hash`, and `Ord` as appropriate; they are not wired to a serialization
   crate yet because Tusi has no runtime dependencies.
@@ -170,11 +200,9 @@ Implemented:
 
 Planned:
 
-- Typed step/result serialization with a version prefix (for example
-  JSON) implemented at the application-service boundary, not by adding a
-  runtime dependency to Tusi unless justified.
 - Workspace document serialization with versioned format and validation on
   load. Never trust imported documents without validation.
+- Frontend integration over `hesabgar-core`; no desktop code exists yet.
 
 ## 6. Cross-platform policy
 

@@ -1,0 +1,18 @@
+[package]
+name = "hesabgar-core"
+version = "0.5.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Application services and versioned request/response contracts for hesabgar, built on the Tusi public API."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sobhanmohammadi-dev/hesabgar"
+documentation = "https://docs.rs/hesabgar-core"
+readme = "README.md"
+keywords = ["math", "services", "symbolic", "contracts"]
+categories = ["science", "mathematics"]
+
+[dependencies]
+tusi = { path = "../tusi" }
+
+[dev-dependencies]
+proptest = "=1.6.0"

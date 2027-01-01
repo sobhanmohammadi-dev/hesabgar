@@ -6,13 +6,14 @@ and approximate arithmetic and symbolic computation.
 
 ## Current status
 
-- Project milestone: **v0.1.0 in progress** — expression language and
-  symbolic AST (v0.0.2 mathematical foundations is completed and pushed;
-  branch `v0.1.0` is not pushed yet).
-- Mathematical crate: **tusi 0.4.0**.
+- Project milestone: **v0.5.0 complete** on branch `v0.5.0` —
+  mathematical application services (`v0.0.2`, `v0.1.0`, `v0.2.0`,
+  `v0.3.0`, and `v0.4.0` are complete on their branches).
+- Crates: **tusi 0.4.0** mathematical library and **hesabgar-core 0.5.0**
+  application services.
 - No desktop application exists yet. The workspace contains the
-  mathematical library, its tests/benchmarks, and the engineering
-  documentation that defines the next milestones.
+  mathematical library, the service/contract crate, tests/benchmarks, and
+  the engineering documentation that defines the next milestones.
 - The project stays in the `0.x.y` series. Versions at or above `1.0.0` are
   not allowed by the version policy.
 - Tusi is not published to crates.io. Do not add a registry dependency for
@@ -28,13 +29,16 @@ and approximate arithmetic and symbolic computation.
 ├── docs/engineering/          audit, architecture, semantics, grammar,
 │                              step API, testing, benchmarks, roadmap,
 │                              feature matrix, benchmark raw data
-└── crates/tusi/               mathematical library (version 0.4.0)
+├── crates/tusi/               mathematical library (version 0.4.0)
+│   ├── src/
+│   ├── tests/
+│   ├── benches/
+│   ├── examples/
+│   ├── docs/                  Tusi design docs, ADRs, release notes
+│   └── archives/              earlier benchmark and release archives
+└── crates/hesabgar-core/      application services (version 0.5.0)
     ├── src/
-    ├── tests/
-    ├── benches/
-    ├── examples/
-    ├── docs/                  Tusi design docs, ADRs, release notes
-    └── archives/              earlier benchmark and release archives
+    └── tests/
 ```
 
 ## Build and check
@@ -51,7 +55,8 @@ bash crates/tusi/scripts/check-version.sh
 ```
 
 Tusi has no runtime dependencies. Its dev-dependencies are pinned test and
-benchmark tools (`proptest`, `num-rational`, `nalgebra`).
+benchmark tools (`proptest`, `num-rational`, `nalgebra`). `hesabgar-core`
+depends only on `tusi` at runtime and has no `unsafe` code.
 
 ## Current mathematical scope
 
@@ -102,7 +107,14 @@ Implemented and tested:
   set, equality, `cardinality`/`len`, membership `contains`, union,
   intersection, difference, subset/proper subset/superset methods,
   `Context::evaluate_set_relation` for `∈`, `∉`, `=`, `!=`, `⊆`, `⊂`, `⊇`,
-  `⊃`, and `tusi-set-v1:` serialization.
+  `⊃`, and `tusi-set-v1:` serialization;
+- application services in `hesabgar-core` 0.5.0: one typed
+  `ServiceRequest`/`ServiceResponse` model for evaluation, expression
+  operations, equation solving with serialized transformation documents,
+  finite sets, and set relations; Tusi diagnostics mapped into serializable
+  `ServiceDiagnostic`; stable error kinds; strict versioned
+  `hesabgar-service-v1:` JSON contracts; `Service::execute_serialized` for
+  safe serialized execution (see [SERVICE_API.md](docs/engineering/SERVICE_API.md)).
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -126,7 +138,10 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   requests with cancellation, and unchanged-subtree shared nodes exist;
   moved-node identity, irreducible quadratics with a linear term, and
   no-real-solution traces are missing);
-- application services and desktop workspace.
+- desktop workspace and frontend integration with the service layer;
+  service validator diagnostics have no source spans yet because Tusi
+  validation does not attach them, and exact evaluation falls back to
+  approximate evaluation only for unsupported exact operations.
 
 The v0.0.1 audit defect `(x^2)^(1/2) -> x` is fixed on branch `v0.0.2`
 with regression tests. See
@@ -140,12 +155,15 @@ with regression tests. See
 - [Mathematical semantics](docs/engineering/MATHEMATICAL_SEMANTICS.md)
 - [Input grammar](docs/engineering/INPUT_GRAMMAR.md)
 - [Step API specification](docs/engineering/STEP_API.md)
+- [Application service API](docs/engineering/SERVICE_API.md)
 - [Testing](docs/engineering/TESTING.md)
 - [Benchmarks](docs/engineering/BENCHMARKS.md)
 - [Roadmap](docs/engineering/ROADMAP.md)
 - [Feature matrix](docs/engineering/FEATURE_MATRIX.md)
 - [Changelog](CHANGELOG.md)
 - [Tusi README](crates/tusi/README.md)
+- [hesabgar-core README](crates/hesabgar-core/README.md)
+- [hesabgar-core changelog](crates/hesabgar-core/CHANGELOG.md)
 
 ## Versioning and branches
 

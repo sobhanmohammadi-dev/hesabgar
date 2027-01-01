@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/tusi",
+    "crates/hesabgar-core",
 ]
 exclude = [
     "fuzz",
@@ -8,4 +9,5 @@ exclude = [
 resolver = "2"
 
 # hesabgar is a pre-1.0 project. The workspace root has no package version;
-# each crate keeps its own version. Tusi is currently at 0.4.0.
+# each crate keeps its own version. Tusi is currently at 0.4.0 and the
+# application service crate is at 0.5.0.

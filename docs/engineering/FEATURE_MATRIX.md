@@ -1,6 +1,6 @@
 # Feature implementation matrix
 
-- Status: updated for hesabgar v0.4.0 branch / Tusi 0.4.0
+- Status: updated for hesabgar v0.5.0 branch / Tusi 0.4.0 / hesabgar-core 0.5.0
 - Date: 2027-01-01
 
 Legend:
@@ -60,7 +60,8 @@ A capability is not marked complete merely because a function exists.
 | Equation solution verification against original | Partial | Denominator root filtering in `Context::solve` plus linear and nonlinear trace verification by substitution into the original equation in `Context::solve_with_steps`, including verifiable irrational quadratic candidates; general irrational/higher-degree trace verification is still missing |
 | Finite set operations | Implemented within documented scope | `Set` at `tusi::Set` / `tusi::set` with canonical `Expr` elements, equality, cardinality, membership, union, intersection, difference, subset/superset methods, `Context::parse_set`, `Context::evaluate_set_relation`, and `tusi-set-v1:` serialization; no infinite sets, sets of sets, complement, symmetric difference, or set-builder notation |
 | Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests; `tusi-set-v1:` set serialization round-trips through `Context::deserialize_set` |
-| Step/result serialization | Partial | `Step::serialize`, `SolveResult::serialize`, `Context::deserialize_step`, `Context::deserialize_solve_result`, and `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`) use compact JSON with round-trip tests including state side spans; non-null `MathError` payloads cannot be deserialized |
+| Step/result serialization | Partial | `Step::serialize`, `SolveResult::serialize`, `Context::deserialize_step`, `Context::deserialize_solve_result`, and `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`) use compact JSON with round-trip tests including state side spans; `hesabgar-core` solve responses expose per-step and full-result `tusi-step-v1:` documents; non-null `MathError` payloads cannot be deserialized |
+| Application services | Implemented within documented scope | `hesabgar-core` 0.5.0 provides typed `ServiceRequest`/`ServiceResponse`/`ServiceResult`, `Service` execution for evaluate/expression/solve/set/set-relation requests, Tusi public-API-only integration, diagnostics mapping, stable error kinds, `hesabgar-service-v1:` strict JSON contracts, `execute_serialized`, and embedded Tusi serialization; tests in `crates/hesabgar-core/tests/service.rs` (8) and `contract_properties.rs` (1 property test, 64 cases); validator diagnostics currently have `null` spans; no desktop frontend consumes the service yet |
 | Workspace document serialization | Missing | No desktop workspace |
 | Desktop application | Missing | No UI code or framework choice yet |
 | Cross-platform core | Implemented | Pure Rust std, no OS/UI deps, no unsafe; only Linux x86_64 run locally |
@@ -77,20 +78,24 @@ Tusi 0.4.0 with the v0.1.0 through v0.3.0 changes has a solid exact-arithmetic
 and refined symbolic foundation. Real nth roots, rational-exponent evaluation, display
 precision/rounding, the parser/normalization layer, scope/validation
 diagnostics, and state-local node identity are implemented and tested.
-`v0.2.0`, `v0.3.0`, and `v0.4.0` are complete: seven reusable algebraic
-identity rules apply in both directions, checked factorization extracts
-content, multivariate common monomials, and rational linear factors,
+`v0.2.0`, `v0.3.0`, `v0.4.0`, and `v0.5.0` are complete: seven reusable
+algebraic identity rules apply in both directions, checked factorization
+extracts content, multivariate common monomials, and rational linear factors,
 bounded radical extraction, rationalization, and products are implemented,
 the step API emits linear, nonlinear, repeated-root, and verifiable
 irrational quadratic traces with source spans, serialization, cancellation,
-and original-equation verification, and finite sets support canonical
-literals, membership, equality, cardinality, union, intersection, difference,
-subset/superset relations, and versioned serialization. The project is not
-yet a complete mathematical assistant: infinite sets, sets of sets, universal
-and complement operations, moved-node cross-step identity, irreducible
-quadratics with a linear term, no-real-solution traces, root-multiplicity
-reporting, complete type/operand validation, unexecuted fuzz targets, input
-declaration/assignment syntax, general symbolic radical simplification, full
-multivariate and higher-degree irreducible factorization, application
-services, and the desktop workspace are still missing. The v0.0.1 exponent
-simplification defect is fixed and covered by regression tests.
+and original-equation verification, finite sets support canonical literals,
+membership, equality, cardinality, union, intersection, difference,
+subset/superset relations, and versioned serialization, and
+`hesabgar-core` provides the public-API-only application service boundary
+with typed requests/responses, diagnostics integration, embedded
+Tusi transformation serialization, and versioned `hesabgar-service-v1:`
+contracts. The project is not yet a complete mathematical assistant:
+infinite sets, sets of sets, universal and complement operations,
+moved-node cross-step identity, irreducible quadratics with a linear term,
+no-real-solution traces, root-multiplicity reporting, complete
+type/operand validation, unexecuted fuzz targets, input declaration/assignment
+syntax, general symbolic radical simplification, full multivariate and
+higher-degree irreducible factorization, validator diagnostic spans, and the
+desktop workspace are still missing. The v0.0.1 exponent simplification
+defect is fixed and covered by regression tests.
