@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use crate::symbolic::Context;
 use crate::symbolic::calculus::substitute;
+use crate::symbolic::diagnostics::Span;
 use crate::symbolic::eval::exact_sqrt;
 use crate::symbolic::expr::{Expr, ExprKind, Function, Symbol, make_add, make_mul, negate_expr};
 use crate::symbolic::poly::{Polynomial, dense_divide_linear, dense_rational_roots, dense_trim};
@@ -14,12 +15,43 @@ use crate::{BigRational, MathError, Zero};
 pub struct Equation {
     lhs: Expr,
     rhs: Expr,
+    lhs_span: Option<Span>,
+    rhs_span: Option<Span>,
 }
 
 impl Equation {
     /// Creates an equation from two expressions.
     pub fn new(lhs: Expr, rhs: Expr) -> Self {
-        Self { lhs, rhs }
+        Self {
+            lhs,
+            rhs,
+            lhs_span: None,
+            rhs_span: None,
+        }
+    }
+
+    pub(crate) fn with_spans(
+        lhs: Expr,
+        rhs: Expr,
+        lhs_span: Option<Span>,
+        rhs_span: Option<Span>,
+    ) -> Self {
+        Self {
+            lhs,
+            rhs,
+            lhs_span,
+            rhs_span,
+        }
+    }
+
+    /// Returns the source span of the left side when parsed from text.
+    pub fn lhs_span(&self) -> Option<Span> {
+        self.lhs_span
+    }
+
+    /// Returns the source span of the right side when parsed from text.
+    pub fn rhs_span(&self) -> Option<Span> {
+        self.rhs_span
     }
 
     /// Returns the left side.

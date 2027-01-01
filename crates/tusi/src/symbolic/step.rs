@@ -1,6 +1,8 @@
 //! Step-by-step transformation records for equation solving.
 
 use core::fmt;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::symbolic::Context;
 use crate::symbolic::IdentityId;
@@ -397,6 +399,37 @@ pub enum ExplanationLevel {
     Detailed,
 }
 
+/// Thread-safe cancellation flag for a solve request.
+#[derive(Clone, Debug, Default)]
+pub struct CancelToken {
+    cancelled: Arc<AtomicBool>,
+}
+
+impl PartialEq for CancelToken {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.cancelled, &other.cancelled)
+    }
+}
+
+impl Eq for CancelToken {}
+
+impl CancelToken {
+    /// Creates a new token that is not cancelled.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Requests cancellation. The solve stops at the next safe checkpoint.
+    pub fn cancel(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    /// Returns `true` after [`CancelToken::cancel`] was called.
+    pub fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::SeqCst)
+    }
+}
+
 /// Request for solving an equation with a transformation trace.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SolveRequest {
@@ -408,6 +441,8 @@ pub struct SolveRequest {
     pub explanation_level: ExplanationLevel,
     /// Resource limits used for the solve.
     pub limits: Limits,
+    /// Optional cancellation flag checked before each step.
+    pub cancel: Option<CancelToken>,
 }
 
 impl SolveRequest {
@@ -418,6 +453,7 @@ impl SolveRequest {
             target_variable,
             explanation_level: ExplanationLevel::Compact,
             limits: Limits::default(),
+            cancel: None,
         }
     }
 
@@ -430,6 +466,12 @@ impl SolveRequest {
     /// Sets the resource limits and returns the request.
     pub fn with_limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
+        self
+    }
+
+    /// Sets a cancellation token and returns the request.
+    pub fn with_cancellation(mut self, token: CancelToken) -> Self {
+        self.cancel = Some(token);
         self
     }
 }
@@ -488,20 +530,42 @@ struct StepDetails {
     changed_region: Option<ChangedRegion>,
 }
 
+fn push_span(spans: &mut Vec<Span>, span: Option<Span>) {
+    if let Some(span) = span {
+        if !spans.contains(&span) {
+            spans.push(span);
+        }
+    }
+}
+
+fn equation_with_spans(lhs: Expr, rhs: Expr, source: &Equation) -> Equation {
+    Equation::with_spans(lhs, rhs, source.lhs_span(), source.rhs_span())
+}
+
+fn check_cancel(cancel: Option<&CancelToken>) -> Result<(), MathError> {
+    match cancel {
+        Some(token) if token.is_cancelled() => Err(MathError::Cancelled),
+        _ => Ok(()),
+    }
+}
+
 fn record_step(sequence: u32, before: MathState, after: MathState, details: StepDetails) -> Step {
     let changed_region = match details.changed_region {
         Some(region) => region,
         None => {
             let mut node_ids = Vec::new();
+            let mut spans = Vec::new();
             if before.equation.lhs() != after.equation.lhs() {
                 node_ids.push(after.left_root_id());
+                push_span(&mut spans, after.equation.lhs_span());
             }
             if before.equation.rhs() != after.equation.rhs() {
                 node_ids.push(after.right_root_id());
+                push_span(&mut spans, after.equation.rhs_span());
             }
             ChangedRegion {
                 node_ids,
-                spans: Vec::new(),
+                spans,
                 description: details.explanation.clone(),
             }
         }
@@ -536,9 +600,15 @@ fn evaluation_step(
         EquationSide::Left => after.left_root_id(),
         EquationSide::Right => after.right_root_id(),
     };
+    let mut target_spans = Vec::new();
+    let span = match side {
+        EquationSide::Left => after.equation.lhs_span(),
+        EquationSide::Right => after.equation.rhs_span(),
+    };
+    push_span(&mut target_spans, span);
     let target = ChangedRegion {
         node_ids: vec![node_id],
-        spans: Vec::new(),
+        spans: target_spans,
         description: deferred_text.clone(),
     };
     let side_name = match side {
@@ -603,6 +673,13 @@ fn candidate_rule() -> MathematicalRule {
     }
 }
 
+fn quadratic_formula_rule() -> MathematicalRule {
+    MathematicalRule {
+        id: RuleId::new("quadratic-formula"),
+        statement: "The quadratic formula gives the real roots of a*x^2 + b*x + c = 0 as x = (-b ± sqrt(b^2 - 4*a*c)) / (2*a).".to_string(),
+    }
+}
+
 fn subtract_rule() -> MathematicalRule {
     MathematicalRule {
         id: RuleId::new("equality-subtract-both-sides"),
@@ -630,11 +707,21 @@ pub(crate) fn solve_with_steps(
     symbol: &Symbol,
     ctx: &Context,
 ) -> Result<SolveResult, MathError> {
-    match linear_solve_with_steps(equation, symbol, ctx) {
+    solve_with_steps_cancellable(equation, symbol, ctx, None)
+}
+
+pub(crate) fn solve_with_steps_cancellable(
+    equation: &Equation,
+    symbol: &Symbol,
+    ctx: &Context,
+    cancel: Option<&CancelToken>,
+) -> Result<SolveResult, MathError> {
+    check_cancel(cancel)?;
+    match linear_solve_with_steps(equation, symbol, ctx, cancel) {
         Ok(result) => Ok(result),
         Err(MathError::Unsupported {
             operation: "Context::solve_with_steps",
-        }) => non_linear_solve_with_steps(equation, symbol, ctx),
+        }) => non_linear_solve_with_steps(equation, symbol, ctx, cancel),
         Err(other) => Err(other),
     }
 }
@@ -667,7 +754,9 @@ fn non_linear_solve_with_steps(
     equation: &Equation,
     symbol: &Symbol,
     ctx: &Context,
+    cancel: Option<&CancelToken>,
 ) -> Result<SolveResult, MathError> {
+    check_cancel(cancel)?;
     let operation = "Context::solve_with_steps";
     let difference = equation.difference();
     let polynomial = Polynomial::from_expr_bounded(&difference, ctx.limits().max_expansion_terms)
@@ -688,20 +777,36 @@ fn non_linear_solve_with_steps(
     let factorization = polynomial
         .factor_with_content()
         .map_err(|_| MathError::Unsupported { operation })?;
-    if factorization.factors().is_empty()
-        || factorization
-            .factors()
-            .iter()
-            .any(|factor| factor.degree().unwrap_or(0) > 1)
-    {
+    if factorization.factors().is_empty() {
+        return Err(MathError::Unsupported { operation });
+    }
+    let has_non_linear_factor = factorization
+        .factors()
+        .iter()
+        .any(|factor| factor.degree().unwrap_or(0) > 1);
+    if has_non_linear_factor && degree != 2 {
         return Err(MathError::Unsupported { operation });
     }
     let solution = solve_equation(equation, symbol, ctx)?;
-    let SolutionSet::Finite(candidates) = solution else {
+    let SolutionSet::Finite(mut candidates) = solution else {
         return Err(MathError::Unsupported { operation });
     };
     if candidates.is_empty() {
         return Err(MathError::Unsupported { operation });
+    }
+    if has_non_linear_factor {
+        candidates = candidates
+            .iter()
+            .map(|candidate| ctx.simplify(candidate))
+            .collect();
+        candidates.sort();
+        candidates.dedup();
+        if candidates
+            .iter()
+            .any(|candidate| !verify_candidate(equation, symbol, candidate, ctx))
+        {
+            return Err(MathError::Unsupported { operation });
+        }
     }
 
     let variable = Expr::symbol(symbol.clone());
@@ -711,7 +816,8 @@ fn non_linear_solve_with_steps(
     let mut sequence = 1_u32;
 
     if !equation.rhs().is_zero() {
-        let after = Equation::new(difference.clone(), Expr::zero());
+        check_cancel(cancel)?;
+        let after = equation_with_spans(difference.clone(), Expr::zero(), equation);
         let after_display = DisplayEquation::canonical(&after);
         let before = MathState::with_display(current.clone(), current_display.clone());
         let after_state = MathState::with_display(after.clone(), after_display.clone());
@@ -736,14 +842,17 @@ fn non_linear_solve_with_steps(
     }
 
     let factored_expr = factorization.to_expr();
-    if *current.lhs() != factored_expr || !current.rhs().is_zero() {
-        let after = Equation::new(factored_expr.clone(), Expr::zero());
+    if !has_non_linear_factor && (*current.lhs() != factored_expr || !current.rhs().is_zero()) {
+        check_cancel(cancel)?;
+        let after = equation_with_spans(factored_expr.clone(), Expr::zero(), &current);
         let after_display = DisplayEquation::canonical(&after);
         let after_state = MathState::with_display(after.clone(), after_display.clone());
         let explanation = format!("Factor the left side as {factored_expr}.");
+        let mut target_spans = Vec::new();
+        push_span(&mut target_spans, after_state.equation.lhs_span());
         let target = ChangedRegion {
             node_ids: vec![after_state.left_root_id()],
-            spans: Vec::new(),
+            spans: target_spans,
             description: explanation.clone(),
         };
         let before = MathState::with_display(current.clone(), current_display.clone());
@@ -769,18 +878,30 @@ fn non_linear_solve_with_steps(
 
     let branch_before = MathState::with_display(current.clone(), current_display.clone());
     for root in &candidates {
-        let factor_text = linear_factor_for_root(factorization.factors(), root, operation);
-        let explanation = match factor_text {
-            Some(factor) => format!(
-                "Set {factor} = 0 to get candidate {} = {root}.",
-                symbol.name()
-            ),
-            None => format!(
-                "The zero-product property gives candidate {} = {root}.",
-                symbol.name()
-            ),
+        check_cancel(cancel)?;
+        let (rule, explanation) = if has_non_linear_factor {
+            (
+                quadratic_formula_rule(),
+                format!(
+                    "Apply the quadratic formula to get candidate {} = {root}.",
+                    symbol.name()
+                ),
+            )
+        } else {
+            let factor_text = linear_factor_for_root(factorization.factors(), root, operation);
+            let explanation = match factor_text {
+                Some(factor) => format!(
+                    "Set {factor} = 0 to get candidate {} = {root}.",
+                    symbol.name()
+                ),
+                None => format!(
+                    "The zero-product property gives candidate {} = {root}.",
+                    symbol.name()
+                ),
+            };
+            (candidate_rule(), explanation)
         };
-        let after_equation = Equation::new(variable.clone(), root.clone());
+        let after_equation = equation_with_spans(variable.clone(), root.clone(), &current);
         let after_display = DisplayEquation::canonical(&after_equation);
         let after_state = MathState::with_display(after_equation, after_display);
         steps.push(record_step(
@@ -791,7 +912,7 @@ fn non_linear_solve_with_steps(
                 operation: Operation::CandidateSolution {
                     value: root.clone(),
                 },
-                mathematical_rule: candidate_rule(),
+                mathematical_rule: rule,
                 explanation,
                 conditions: Vec::new(),
                 verification: Verification::CandidateNeedsCheck {
@@ -836,7 +957,9 @@ fn linear_solve_with_steps(
     equation: &Equation,
     symbol: &Symbol,
     ctx: &Context,
+    cancel: Option<&CancelToken>,
 ) -> Result<SolveResult, MathError> {
+    check_cancel(cancel)?;
     let operation = "Context::solve_with_steps";
     let (left_coefficient, left_constant) = linear_coefficients(equation.lhs(), symbol, operation)?;
     let (right_coefficient, right_constant) =
@@ -852,19 +975,21 @@ fn linear_solve_with_steps(
     let verified = ctx.simplify(&substituted).is_zero();
 
     let variable = Expr::symbol(symbol.clone());
-    let mut current = Equation::new(equation.lhs().clone(), equation.rhs().clone());
+    let mut current = equation.clone();
     let mut current_display = DisplayEquation::canonical(&current);
     let mut steps = Vec::new();
     let mut sequence = 1_u32;
 
     if !right_coefficient.is_zero() {
+        check_cancel(cancel)?;
         let value = make_mul(vec![
             Expr::from_big_rational(right_coefficient.clone()),
             variable.clone(),
         ]);
-        let after = Equation::new(
+        let after = equation_with_spans(
             make_add(vec![current.lhs().clone(), negate_expr(value.clone())]),
             make_add(vec![current.rhs().clone(), negate_expr(value.clone())]),
+            &current,
         );
         let after_display = DisplayEquation::canonical(&after);
         let before = MathState::with_display(current.clone(), current_display.clone());
@@ -890,6 +1015,7 @@ fn linear_solve_with_steps(
     }
 
     if !left_constant.is_zero() {
+        check_cancel(cancel)?;
         let positive = !left_constant.numerator().is_negative();
         let magnitude = if positive {
             left_constant.clone()
@@ -898,14 +1024,16 @@ fn linear_solve_with_steps(
         };
         let value = Expr::from_big_rational(magnitude);
         let after = if positive {
-            Equation::new(
+            equation_with_spans(
                 make_add(vec![current.lhs().clone(), negate_expr(value.clone())]),
                 make_add(vec![current.rhs().clone(), negate_expr(value.clone())]),
+                &current,
             )
         } else {
-            Equation::new(
+            equation_with_spans(
                 make_add(vec![current.lhs().clone(), value.clone()]),
                 make_add(vec![current.rhs().clone(), value.clone()]),
+                &current,
             )
         };
         let (operation_step, rule, explanation) = if positive {
@@ -967,12 +1095,14 @@ fn linear_solve_with_steps(
     }
 
     if coefficient != BigRational::ONE {
+        check_cancel(cancel)?;
         let value = Expr::from_big_rational(coefficient.clone());
         let inverse = coefficient.reciprocal()?;
         let inverse_expr = Expr::from_big_rational(inverse);
-        let after = Equation::new(
+        let after = equation_with_spans(
             make_mul(vec![current.lhs().clone(), inverse_expr.clone()]),
             make_mul(vec![current.rhs().clone(), inverse_expr]),
+            &current,
         );
         let (deferred_rhs, deferred) =
             deferred_display(current.rhs(), after.rhs(), DisplayOp::Divide, &value);

@@ -273,7 +273,8 @@ Implemented:
   overlay: expression equality, hashing, printing, and serialization do not
   change. IDs are state-local and do not yet track nodes across steps.
 - `Equation::new(lhs, rhs)` stores two expressions and exposes `lhs()`,
-  `rhs()`, and `difference()` (`lhs - rhs`).
+  `rhs()`, optional original-byte `lhs_span()`/`rhs_span()` from text
+  parsing, and `difference()` (`lhs - rhs`).
 - `Context::parse_relation` parses one relation into `Relation { lhs,
   operator, rhs }` with operators `=`, `!=`, `<`, `<=`, `>`, `>=` and their
   ASCII/Unicode forms. `Context::parse_equation` requires `=` and returns
@@ -406,10 +407,12 @@ Implemented:
     the remaining polynomial has degree <= 2, solve it; otherwise return
     `MathError::Unsupported`.
 - Rational roots are deduplicated; root multiplicity is not reported.
-- Candidate roots are filtered against the original denominator, not by a
-  general substitution check into the original equation. The algebraic
-  derivation preserves roots within the supported domain, but the step API
-  and explicit per-root verification are not yet available.
+- Core `Context::solve` candidate roots are filtered against the original
+  denominator. `Context::solve_with_steps` additionally verifies every
+  emitted linear, rational-factor, repeated-root, and verifiable irrational
+  quadratic candidate by substitution into the original equation; supported
+  irrational quadratic traces are returned only when each simplified root
+  verifies.
 - `Context::solve_linear_system` uses exact rational Gauss-Jordan
   elimination. Each equation must be linear in the given symbols (degree at
   most 1) with no other symbols. Result is `Empty`, `Unique(map)`, or
@@ -471,6 +474,7 @@ Implemented:
 | Out-of-range or non-finite arithmetic | `MathError::Overflow` |
 | Domain violation (e.g. log of non-positive, sqrt or even root of negative, excluded rational-power base, unassigned symbol, invalid display places) | `MathError::Domain { operation, detail }` |
 | Valid mathematics outside implemented subset | `MathError::Unsupported { operation }` |
+| Operation stopped by caller cancellation | `MathError::Cancelled` |
 | Unknown predicate in simplification | rule is not applied; expression remains unchanged |
 | Semantic validation findings | `Diagnostic` with `DiagnosticCode`, severity, message, optional `Span`, optional suggestion |
 | Scope conflict or invalid assignment | `Diagnostic` with code `DeclarationConflict` |

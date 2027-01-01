@@ -93,8 +93,10 @@ Implemented and tested:
   model, a deterministic linear solving trace through
   `Context::solve_with_steps`, side-qualified changed-region node IDs,
   deferred-arithmetic display state with the four-step golden trace,
-  nonlinear candidate traces, cross-step shared-node links, versioned
-  step/result serialization, and solve requests with explanation levels.
+  nonlinear candidate traces (rational factors and verifiable irrational
+  quadratic roots), repeated-root candidates, parsed side source spans,
+  cross-step shared-node links, versioned step/result serialization, and
+  solve requests with explanation levels and cancellation.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -103,7 +105,7 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   migration of `ParseError` to the structured diagnostic model;
 - variable declarations/assignments as input-text statements (scope is a
   Rust API only);
-- moved-node cross-step identity and source spans for the step API;
+- moved-node cross-step identity for the step API;
 - execution of the `cargo-fuzz` parser targets (targets exist under `fuzz/`
   but were not run in this offline session);
 - general symbolic radical simplification beyond numeric rational
@@ -111,11 +113,12 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   combination (odd-root rationalization, symbolic conjugate denominators,
   and multi-term denominators are missing); full multivariate or
   higher-degree irreducible factorization; custom identity rules;
-- complete step-by-step transformation API (linear traces, nonlinear
-  rational-factor traces with candidate checks, deferred arithmetic display,
-  serialization, solve requests, and unchanged-subtree shared nodes exist;
-  source spans, moved-node identity, irrational nonlinear traces, and
-  cancellation are missing);
+- complete step-by-step transformation API beyond the v0.3.0 scope (linear,
+  rational-factor, repeated-root, and verifiable irrational quadratic traces,
+  parsed source spans, deferred arithmetic display, serialization, solve
+  requests with cancellation, and unchanged-subtree shared nodes exist;
+  moved-node identity, irreducible quadratics with a linear term, and
+  no-real-solution traces are missing);
 - application services and desktop workspace.
 
 The v0.0.1 audit defect `(x^2)^(1/2) -> x` is fixed on branch `v0.0.2`

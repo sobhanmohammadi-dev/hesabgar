@@ -102,9 +102,17 @@ at or above `1.0.0` are not permitted during this roadmap.
   (`DisplayEquation`, `DisplayExpr`, `DisplayOp`) gives the four-step
   `2*x + 5 = 15` golden trace; nonlinear polynomial traces factor into
   rational linear factors and emit `CandidateSolution` steps with
-  `CandidateNeedsCheck` and original-equation verification; `Step::shared_nodes`
-  and `SharedNode` link unchanged subtrees across a step; tests are in
-  `tests/steps.rs`.
+  `CandidateNeedsCheck` and original-equation verification; repeated-root
+  traces emit one deduplicated candidate; irreducible quadratic factors use
+  `quadratic-formula` candidate steps when simplified roots verify by
+  substitution (`x^2 = 2`, `x^2 = 8`); `Step::shared_nodes` and `SharedNode`
+  link unchanged subtrees across a step; parsed equation sides expose
+  original-byte `lhs_span()`/`rhs_span()` spans that propagate to trace
+  states and changed regions and round-trip through serialization;
+  `CancelToken` and `SolveRequest::with_cancellation` stop `Context::solve_request`
+  before a step or candidate with `MathError::Cancelled`; simplification
+  distributes nonnegative integer powers over numeric and numeric square-root
+  products so `(2*sqrt(2))^2 -> 8`; tests are in `tests/steps.rs`.
 
 ### Fixed
 

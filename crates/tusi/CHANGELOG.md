@@ -91,9 +91,14 @@ version at or above `1.0.0` is permitted during development.
   `SolveResult::error`; `DisplayEquation`, `DisplayExpr`, and `DisplayOp`
   provide deferred-arithmetic display states and the four-step golden trace
   for `2*x + 5 = 15`; nonlinear traces factor rational-linear polynomials,
-  emit `CandidateSolution` steps with candidate checks, and verify roots by
-  substitution into the original equation; `Step::shared_nodes` and
-  `SharedNode` link unchanged subtrees across a step; tests in
+  emit `CandidateSolution` steps with candidate checks, verify roots by
+  substitution into the original equation, deduplicate repeated roots, and
+  support verifiable irrational quadratic roots through `quadratic-formula`
+  candidate steps (`x^2 = 2`, `x^2 = 8`); `Step::shared_nodes` and
+  `SharedNode` link unchanged subtrees across a step; parsed equation sides
+  store original-byte `lhs_span()`/`rhs_span()` spans that propagate to trace
+  states and round-trip through serialization; `CancelToken` on
+  `SolveRequest` supports cancellation with `MathError::Cancelled`; tests in
   `tests/steps.rs`.
 
 ### Changed

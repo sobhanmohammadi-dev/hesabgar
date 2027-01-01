@@ -442,6 +442,21 @@ fn simplify_pow(base: Expr, exponent: Expr, ctx: &Context) -> Expr {
             }
         }
     }
+    if let Some(exp_int) = exponent.as_integer() {
+        if !exp_int.is_negative() {
+            if let ExprKind::Mul(factors) = &base.kind {
+                if factors.iter().all(|factor| {
+                    factor.as_number().is_some() || numeric_sqrt_radicand(factor).is_some()
+                }) {
+                    let powered = factors
+                        .iter()
+                        .map(|factor| simplify_pow(factor.clone(), exponent.clone(), ctx))
+                        .collect();
+                    return simplify_mul(powered, ctx);
+                }
+            }
+        }
+    }
     if let (Some(value), Some(exp_value)) = (base.as_number(), exponent.as_number()) {
         if !exp_value.is_integer() {
             if let Some(result) = try_exact_rational_power(&value, &exp_value) {

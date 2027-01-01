@@ -4,6 +4,7 @@ use core::fmt;
 use core::str::FromStr;
 
 use crate::symbolic::Limits;
+use crate::symbolic::diagnostics::Span;
 use crate::symbolic::expr::{
     Expr, Function, MAX_ROOT_INDEX, Symbol, make_add, make_mul, make_pow, negate_expr,
 };
@@ -574,9 +575,10 @@ impl<'a> Parser<'a> {
         Ok(expr)
     }
 
-    fn parse_relation(mut self, require_equal: bool) -> Result<Relation, ParseError> {
+    fn parse_relation(mut self, require_equal: bool) -> Result<(Relation, usize), ParseError> {
         let lhs = self.parse_expression()?;
         let operator_span = self.peek().clone();
+        let operator_position = operator_span.position;
         let Some(operator) = relation_operator(&operator_span.token) else {
             let reason = if require_equal {
                 "expected '=' for equation"
@@ -600,7 +602,7 @@ impl<'a> Parser<'a> {
             };
             return Err(syntax(self.position(), reason));
         }
-        Ok(Relation::new(lhs, operator, rhs))
+        Ok((Relation::new(lhs, operator, rhs), operator_position))
     }
 
     fn parse_expression(&mut self) -> Result<Expr, ParseError> {
@@ -845,17 +847,37 @@ pub(crate) fn parse(input: &str, limits: &Limits) -> Result<Expr, ParseError> {
     Ok(expr)
 }
 
+fn trimmed_span(input: &str, start: usize, end: usize) -> Option<Span> {
+    let slice = input.get(start..end)?;
+    let trimmed_start = start + (slice.len() - slice.trim_start().len());
+    let trimmed_end = end - (slice.len() - slice.trim_end().len());
+    if trimmed_start >= trimmed_end {
+        None
+    } else {
+        Span::new(trimmed_start, trimmed_end)
+    }
+}
+
 pub(crate) fn parse_relation(input: &str, limits: &Limits) -> Result<Relation, ParseError> {
     let (tokens, _) = lex(input, limits)?;
     let parser = Parser::new(&tokens, limits);
-    parser.parse_relation(false)
+    Ok(parser.parse_relation(false)?.0)
 }
 
 pub(crate) fn parse_equation(input: &str, limits: &Limits) -> Result<Equation, ParseError> {
-    let (tokens, _) = lex(input, limits)?;
+    let (tokens, original_len) = lex(input, limits)?;
     let parser = Parser::new(&tokens, limits);
-    let relation = parser.parse_relation(true)?;
-    relation
+    let (relation, operator_position) = parser.parse_relation(true)?;
+    let relation = relation
         .into_equation()
-        .ok_or_else(|| syntax(0, "expected '=' for equation"))
+        .ok_or_else(|| syntax(0, "expected '=' for equation"))?;
+    let lhs_span = trimmed_span(input, 0, operator_position);
+    let rhs_start = (operator_position + 1).min(input.len());
+    let rhs_span = trimmed_span(input, rhs_start, original_len);
+    Ok(Equation::with_spans(
+        relation.lhs().clone(),
+        relation.rhs().clone(),
+        lhs_span,
+        rhs_span,
+    ))
 }

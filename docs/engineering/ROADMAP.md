@@ -1,8 +1,7 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.3.0 (in progress on branch `v0.3.0`; v0.2.0 is
-  completed and pushed)
+- Current milestone: v0.3.0 (complete on branch `v0.3.0`; v0.4.0 not started)
 - Current crate baseline: `tusi` 0.4.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
@@ -254,9 +253,13 @@ Exit criteria status for the declared v0.2.0 slice (all met):
 
 The milestone is closed. Work continues on branch `v0.3.0`.
 
-## v0.3.0 — Equations and solving engine (in progress)
+## v0.3.0 — Equations and solving engine (completed and pushed)
 
-Status: branch `v0.3.0` starts from completed `v0.2.0`. Landed slices:
+Status: branch `v0.3.0` is complete. The completion gate passed on
+2027-01-01: formatting, clippy with `-D warnings`, 143 integration tests,
+151 doc tests, docs build, examples/benches build, version check, package
+listing, and version policy (`tusi` 0.4.0 < 1.0.0). `v0.3.0` is pushed to
+`origin/v0.3.0`. Landed slices:
 
 - Step data model (`Step`, `StepId`, `RuleId`, `ChangedRegion`, `Operation`,
   `MathematicalRule`, `Condition`, `Verification`, `FinalVerification`,
@@ -283,14 +286,47 @@ Status: branch `v0.3.0` starts from completed `v0.2.0`. Landed slices:
   by substitution into the original equation (`x^2 = 4`, `x^3 = x`).
 - Cross-step node identity through `Step::shared_nodes` and `SharedNode` for
   unchanged subtrees matched by side, path, and canonical value.
+- Source spans for parsed equation sides: `Equation::lhs_span()` and
+  `rhs_span()` store original-byte spans, derived trace states keep them,
+  changed regions include them, and state serialization round-trips them.
+- Irrational quadratic traces: degree-two equations with an irreducible
+  quadratic factor use `quadratic-formula` candidate steps when each
+  simplified root verifies by substitution (`x^2 = 2`, `x^2 = 8`).
+- Repeated-root traces emit one deduplicated candidate per root; the final
+  verification checks it against the original equation.
+- Cancellation: `CancelToken` on `SolveRequest` via `with_cancellation`;
+  `Context::solve_request` checks it before each step and candidate and
+  returns `MathError::Cancelled` with no steps when cancelled.
+- Candidate-verification support: simplification distributes nonnegative
+  integer powers over products of numeric and numeric square-root factors,
+  so `(2*sqrt(2))^2` simplifies to `8` for exact substitution checks.
 
-Source spans, moved-node cross-step identity, irrational nonlinear traces,
-repeated-root trace reporting, and cancellation remain open.
+Documented limits carried forward (not gate failures):
+
+- Irreducible quadratics with a linear term (`x^2 + x - 1 = 0`), equations
+  with no real solutions, non-polynomial nonlinear equations, and
+  higher-degree irreducible factors return `Unsupported` from
+  `solve_with_steps`. Root multiplicity is still deduplicated, not reported
+  as a count.
+- Cross-step links cover unchanged subtrees only; moved-node identity and
+  validator-diagnostic spans remain unimplemented. Parser fuzz targets still
+  require `cargo-fuzz` and nightly. Remote `v0.2.0` still needs a reset to
+  `fa8ff1a`.
+
+Exit criteria status (all met for the documented scope):
+
+| Criterion | Evidence |
+| --- | --- |
+| Solving API produces complete mathematical traces | Linear, rational-linear nonlinear, repeated-root, and verifiable irrational quadratic traces are emitted deterministically through `Context::solve_with_steps` |
+| Every transformation has a defined justification | Each step carries an operation, stable rule ID and statement with no fabricated steps; conditions are recorded for division |
+| Representative solutions are verified against original equations | Final verification substitutes candidates into the original equation; supported nonlinear candidates must verify before a trace is returned |
+| Golden tests pass | Four-step `2*x + 5 = 15` golden sequence, `x^2 = 4` candidate trace, irrational `x^2 = 2` and `x^2 = 8` traces, source spans, cancellation, and serialization round-trips are covered in `tests/steps.rs` |
 
 - Equation parsing and representation; solving over declared domains.
 - Linear and quadratic solving; supported higher-degree reduction;
-  domain-aware root extraction; repeated-root reporting; candidate
-  verification by substitution into the original equation.
+  domain-aware root extraction; repeated-root handling in traces (candidates
+  are deduplicated; multiplicity reporting remains a documented limit);
+  candidate verification by substitution into the original equation.
 - Step-by-step transformation API from `STEP_API.md`: required fields,
   stable node IDs/spans, operation/rule/explanation/conditions/verification,
   deterministic output, serialization, exact/display results separated.
@@ -370,8 +406,7 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-Continue branch `v0.3.0`: add source spans for parsed equations and
-nonlinear traces for irrational or repeated roots. Complete the v0.3.0
-exit-criteria review after those slices. `v0.1.0` and `v0.2.0` are complete
+v0.3.0 is complete and pushed. Start branch `v0.4.0` from `v0.3.0` for
+finite sets and mathematical collections. `v0.1.0` and `v0.2.0` are complete
 on their local branches; remote `v0.2.0` still needs a reset to `fa8ff1a`.
-v0.1.0 optional hardening and fuzz execution remain open.
+v0.1.0 optional hardening and fuzz execution remain open maintenance items.

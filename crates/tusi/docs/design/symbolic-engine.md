@@ -218,16 +218,18 @@ two-term conjugate rationalization for rational radicands up to
 application and polynomial factorization. `Context::parse` remains expression-only; `π` is
 the symbol `pi` with no built-in numeric approximation; validator
 diagnostics do not yet carry AST spans, `ParseError` has not migrated to
-`Diagnostic`, node IDs do not reconcile across steps, input text has no
+`Diagnostic`, moved nodes do not reconcile across steps, input text has no
 declaration/assignment statements, odd-root rationalization, symbolic
 conjugate denominators or radicand extraction, custom identity rules, and
 full multivariate or higher-degree irreducible factorization are not
 implemented, and
 `cargo-fuzz` targets exist under `fuzz/` but were not executed. The
-hesabgar v0.3.0 branch adds the first step-trace slice: step records and a
-deterministic rational-linear solving trace with verification, while
-serialization, source spans, cross-step node identity, and non-linear
-traces remain future work.
+hesabgar v0.3.0 branch completes the step API: deterministic linear,
+rational-factor, repeated-root, and verifiable irrational quadratic traces
+with original-equation verification, parsed side source spans, unchanged-
+subtree cross-step node links, serialization, solve requests, and
+cancellation. Moved-node identity, irreducible quadratics with a linear term,
+no-real-solution traces, and root-multiplicity reporting remain future work.
 
 Public API differences from the sketch in section 5:
 
@@ -296,6 +298,10 @@ Implementation limits recorded for this release:
 - Expansion enforces `max_expansion_terms` during polynomial conversion and
   returns `MathError::Unsupported { operation: "Context::expand" }` when the
   limit is exceeded.
+- Step traces (`Context::solve_with_steps`, `SolveRequest`,
+  `Context::solve_request`) record parsed side spans and support step-boundary
+  cancellation through `CancelToken`; unsupported nonlinear equations return
+  `MathError::Unsupported { operation: "Context::solve_with_steps" }`.
 - Approximate evaluation returns conservative absolute error bounds built
   from rational-to-float conversion, first-order propagation, and upward
   rounding. The square root bound near zero is rejected when the input bound

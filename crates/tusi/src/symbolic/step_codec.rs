@@ -484,10 +484,39 @@ fn display_equation_from_json(
     ))
 }
 
+fn optional_span_json(span: Option<Span>) -> Json {
+    match span {
+        Some(span) => object([
+            ("start", Json::Integer(span.start() as u64)),
+            ("end", Json::Integer(span.end() as u64)),
+        ]),
+        None => Json::Null,
+    }
+}
+
+fn optional_span_from_json(value: &Json, context: &str) -> Result<Option<Span>, ParseError> {
+    if matches!(value, Json::Null) {
+        return Ok(None);
+    }
+    let entries = expect_object(value, context)?;
+    no_extra_fields(entries, &["start", "end"], context)?;
+    let start = expect_u64(required(entries, "start", context)?, "Span.start")?;
+    let end = expect_u64(required(entries, "end", context)?, "Span.end")?;
+    let start = usize::try_from(start)
+        .map_err(|_| schema_error(format!("{context}.start is out of range")))?;
+    let end =
+        usize::try_from(end).map_err(|_| schema_error(format!("{context}.end is out of range")))?;
+    let span = Span::new(start, end)
+        .ok_or_else(|| schema_error(format!("{context} has end before start")))?;
+    Ok(Some(span))
+}
+
 fn state_json(state: &MathState) -> Json {
     object([
         ("lhs", expr_json(state.equation.lhs())),
         ("rhs", expr_json(state.equation.rhs())),
+        ("lhs_span", optional_span_json(state.equation.lhs_span())),
+        ("rhs_span", optional_span_json(state.equation.rhs_span())),
         ("serialized", string(state.serialized.clone())),
         ("display", display_equation_json(&state.display)),
     ])
@@ -497,6 +526,14 @@ fn state_from_json(ctx: &Context, value: &Json, context: &str) -> Result<MathSta
     let entries = expect_object(value, context)?;
     let lhs = parse_expr(ctx, required(entries, "lhs", context)?, "MathState.lhs")?;
     let rhs = parse_expr(ctx, required(entries, "rhs", context)?, "MathState.rhs")?;
+    let lhs_span = match entries.get("lhs_span") {
+        Some(value) => optional_span_from_json(value, &format!("{context}.lhs_span"))?,
+        None => None,
+    };
+    let rhs_span = match entries.get("rhs_span") {
+        Some(value) => optional_span_from_json(value, &format!("{context}.rhs_span"))?,
+        None => None,
+    };
     let serialized = expect_string(
         required(entries, "serialized", context)?,
         "MathState.serialized",
@@ -506,7 +543,8 @@ fn state_from_json(ctx: &Context, value: &Json, context: &str) -> Result<MathSta
         required(entries, "display", context)?,
         &format!("{context}.display"),
     )?;
-    let state = MathState::with_display(Equation::new(lhs, rhs), display);
+    let state =
+        MathState::with_display(Equation::with_spans(lhs, rhs, lhs_span, rhs_span), display);
     if state.serialized != serialized {
         return Err(schema_error(format!(
             "{context}.serialized does not match the canonical equation text"

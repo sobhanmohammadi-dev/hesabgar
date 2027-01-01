@@ -31,7 +31,7 @@ A capability is not marked complete merely because a function exists.
 | M10 | Algebraic expressions and identities | Partial: like-term collection, canonical folding, distributive expansion via `expand`, substitution, basic simplify, whole-expression identity rules via `IdentityRule`, and `Context::factor`; no automatic recursive identity traversal | Expansion, ring laws, algebra, derivative properties | Polynomial ring laws and identity expansion preservation tested | Expand/poly/identity benchmarked | Yes | Partial |
 | M11 | Multiple algebraic identities | Partial: seven named identities (square/difference of squares, cube sum/difference, sum/difference of cubes) recognized/applied in both directions on whole expressions and recursively bottom-up through `IdentityRule::rewrite`/`Context::apply_identity_recursive`; no custom rule builder | `tests/algebra.rs` and identity property | All seven rules tested in both directions; recursive rewrite and replacement expansion properties tested | `symbolic::identity_apply` | Yes | Partial |
 | M12 | Factorization | Partial: `Polynomial::factor_with_content` and `Factorization` return leading-coefficient content and factors with leading coefficient one, repeated for multiplicity, with product verification and `Context::factor`; multivariate inputs extract common monomial factors and factor a remaining univariate factor recursively; a remaining multivariate or degree-two-or-more factor stays whole; no general multivariate content or irreducible higher-degree factorization | `tests/algebra.rs`, existing polynomial tests, and factorization proptest | Content, repeated factors, negative leading coefficient, constants, multivariate common monomials, recursive univariate remainder, product verification, and Unsupported cases tested | `symbolic::poly_factor` | Yes, limitations stated | Partial |
-| M13 | Root finding | Partial: rational roots, quadratic exact rational/sqrt roots, higher degree via rational-root reduction; real roots only; repeated roots deduplicated (multiplicity not reported); verification limited to denominator filtering | Solver and rational-root tests | Supported cases tested | Quadratic solve benchmarked | Yes | Partial |
+| M13 | Root finding | Partial: rational roots, quadratic exact rational/sqrt roots, higher degree via rational-root reduction; real roots only; repeated roots deduplicated (multiplicity not reported); trace verification by substitution for supported linear/nonlinear cases, denominator filtering in core `solve` | Solver, rational-root, and step-trace tests | Supported cases tested | Quadratic solve benchmarked | Yes | Partial |
 | M14 | Sets | Missing entirely | None | None | None | Documented missing | Missing |
 | M15 | Set difference | Missing entirely | None | None | None | Documented missing | Missing |
 | M16 | Intersection and union | Missing entirely | None | None | None | Documented missing | Missing |
@@ -52,21 +52,21 @@ A capability is not marked complete merely because a function exists.
 | Operator precedence | Implemented | `tests/symbolic.rs` precedence tests |
 | Function argument validation | Partial | Built-in arity enforced at parse; user functions accept any >=1 argument |
 | Semantic/domain validation stage | Partial | Standalone `Context::validate*` checks known domain errors, division by known zero, built-in arity, unsupported user functions, and undefined symbols in scope mode; validation is conservative and has no complete type/operand model or AST spans |
-| Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes; tests |
+| Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes, and per-step `CancelToken` cancellation; tests |
 | Structured diagnostics | Partial | `Diagnostic`, `DiagnosticCode` (`E001`–`E007`), `DiagnosticSeverity`, `Span`, and suggestion support for validation/scope; `ParseError` still uses position/reason without codes, end spans, or suggestions; validator diagnostics are not span-attached yet |
-| Step-by-step solving API | Partial | v0.3.0 first slice adds `Step`, `StepId`, `RuleId`, `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`, `FinalVerification`, `MathState`, `SolveResult`, and `Context::solve_with_steps` for rational linear equations in one target symbol; step/result serialization using `tusi-step-v1:` JSON with round-trip tests; `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) with `Context::solve_request`; deferred-arithmetic display state (`DisplayEquation`, `DisplayExpr`, `DisplayOp`) gives the four-step `2*x + 5 = 15` trace (`2*x = 15 - 5`, `2*x = 10`, `x = 10 / 2`, `x = 5`); nonlinear traces factor rational-linear polynomials, emit `CandidateSolution` steps with `CandidateNeedsCheck`, and verify roots against the original equation (`x^2 = 4`, `x^3 = x`); source spans, moved-node cross-step identity, irrational nonlinear traces, and cancellation are missing |
-| AST node IDs / changed regions | Partial | `Expr::node_ids()` returns deterministic state-local `NodeIdMap` with pre-order `NodeId`s, child paths, subtrees, and lookups; step traces include `ChangedRegion` with side-qualified `RegionNodeId` values (`lhs:1`, `rhs:1`) for changed after-state roots and empty spans; `Step::shared_nodes` links unchanged subtrees across a step by side, path, and canonical value; moved nodes and parsed spans are not linked yet |
+| Step-by-step solving API | Implemented within documented scope | v0.3.0 adds `Step`, `StepId`, `RuleId`, `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`, `FinalVerification`, `MathState`, `SolveResult`, `SharedNode`, `CancelToken`, and `Context::solve_with_steps` for rational linear and supported nonlinear equations in one target symbol; step/result serialization using `tusi-step-v1:` JSON with span round-trips; `SolveRequest` with `ExplanationLevel`, limits, and cancellation via `Context::solve_request`; deferred-arithmetic display state gives the four-step `2*x + 5 = 15` trace; nonlinear traces factor rational-linear polynomials, emit `CandidateSolution` steps with `CandidateNeedsCheck`, verify roots against the original equation (`x^2 = 4`, `x^3 = x`), handle repeated roots, and support verifiable irrational quadratic roots via `quadratic-formula` (`x^2 = 2`, `x^2 = 8`); moved-node cross-step identity, irreducible quadratics with a linear term, and no-real-solution traces remain missing |
+| AST node IDs / changed regions | Partial | `Expr::node_ids()` returns deterministic state-local `NodeIdMap` with pre-order `NodeId`s, child paths, subtrees, and lookups; step traces include `ChangedRegion` with side-qualified `RegionNodeId` values (`lhs:1`, `rhs:1`) for changed after-state roots and parsed original-byte spans carried through derived states; `Step::shared_nodes` links unchanged subtrees across a step by side, path, and canonical value; moved nodes are not linked yet |
 | Display-state arithmetic | Partial | `DisplayEquation`, `DisplayExpr`, and `DisplayOp` keep one deferred binary arithmetic operation for numeric operands; serialization round-trips the display state; no general deferred expression simplification |
-| Equation solution verification against original | Partial | Denominator root filtering plus linear and rational-linear nonlinear trace verification by substitution into the original equation in `Context::solve_with_steps`; irrational nonlinear trace verification is still missing |
+| Equation solution verification against original | Partial | Denominator root filtering in `Context::solve` plus linear and nonlinear trace verification by substitution into the original equation in `Context::solve_with_steps`, including verifiable irrational quadratic candidates; general irrational/higher-degree trace verification is still missing |
 | Finite set operations | Missing | No set module |
 | Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests |
-| Step/result serialization | Partial | `Step::serialize`, `SolveResult::serialize`, `Context::deserialize_step`, `Context::deserialize_solve_result`, and `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`) use compact JSON with round-trip tests; non-null `MathError` payloads cannot be deserialized |
+| Step/result serialization | Partial | `Step::serialize`, `SolveResult::serialize`, `Context::deserialize_step`, `Context::deserialize_solve_result`, and `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`) use compact JSON with round-trip tests including state side spans; non-null `MathError` payloads cannot be deserialized |
 | Workspace document serialization | Missing | No desktop workspace |
 | Desktop application | Missing | No UI code or framework choice yet |
 | Cross-platform core | Implemented | Pure Rust std, no OS/UI deps, no unsafe; only Linux x86_64 run locally |
 | Fuzz testing | Partial | `fuzz/` has `cargo-fuzz` targets for expression parsing, relation parsing, and deserialization; excluded from workspace and not executed yet because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 | Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
-| Golden transformation tests | Partial | Linear trace, four-step unevaluated arithmetic `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, cross-step shared-node, and serialization tests exist in `tests/steps.rs`; irrational nonlinear golden cases are missing |
+| Golden transformation tests | Partial | Linear trace, four-step unevaluated arithmetic `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, irrational `x^2 = 2` and `x^2 = 8` formula traces, source spans, cancellation, cross-step shared-node, and serialization tests exist in `tests/steps.rs`; broader polynomial golden cases are still missing |
 | Benchmarks | Partial | 3 custom benchmark binaries; archived v0.4.0 data, local v0.0.1, v0.0.2, and v0.2.0 symbolic runs; v0.2.0 adds identity-apply and polynomial-factorization cases; no set/step/serialization benchmarks |
 | CI | Configuration complete in v0.0.1 | Workflows at root for main/v0.* and MSRV 1.85; not executed by Actions in this session |
 | Security | Good baseline | No unsafe, no unresolved TODO markers, no runtime deps; RustSec `cargo audit` not run locally |
@@ -77,15 +77,17 @@ Tusi 0.4.0 with the v0.1.0 through v0.3.0 changes has a solid exact-arithmetic
 and refined symbolic foundation. Real nth roots, rational-exponent evaluation, display
 precision/rounding, the parser/normalization layer, scope/validation
 diagnostics, and state-local node identity are implemented and tested.
-`v0.2.0` is complete: seven reusable algebraic identity rules apply in both
-directions, checked factorization extracts content, multivariate common
-monomials, and rational linear factors, and bounded radical extraction,
-rationalization, and products are implemented. Branch `v0.3.0` has started
-with a step data model and deterministic linear trace verified against the
-original equation. The project is not yet a complete mathematical assistant:
-sets, complete step traces with source spans and irrational nonlinear cases,
-complete type/operand validation, unexecuted fuzz targets, input
-declaration/assignment syntax, general symbolic radical simplification, full
-multivariate and higher-degree irreducible factorization, and the desktop
-workspace are still missing. The v0.0.1 exponent simplification defect is
-fixed and covered by regression tests.
+`v0.2.0` and `v0.3.0` are complete: seven reusable algebraic identity rules
+apply in both directions, checked factorization extracts content, multivariate
+common monomials, and rational linear factors, bounded radical extraction,
+rationalization, and products are implemented, and the step API emits
+linear, nonlinear, repeated-root, and verifiable irrational quadratic traces
+with source spans, serialization, cancellation, and original-equation
+verification. The project is not yet a complete mathematical assistant: sets,
+moved-node cross-step identity, irreducible quadratics with a linear term,
+no-real-solution traces, root-multiplicity reporting, complete type/operand
+validation, unexecuted fuzz targets, input declaration/assignment syntax,
+general symbolic radical simplification, full multivariate and higher-degree
+irreducible factorization, and the desktop workspace are still missing. The
+v0.0.1 exponent simplification defect is fixed and covered by regression
+tests.

@@ -2,9 +2,9 @@
 
 use tusi::MathError;
 use tusi::symbolic::{
-    ChangedRegion, Condition, Context, Equation, EquationSide, ExplanationLevel, FinalVerification,
-    IdentityId, MathState, MathematicalRule, Operation, RegionNodeId, RuleId, SolutionSet,
-    SolveRequest, SolveResult, Span, Step, StepId, Symbol, Verification,
+    CancelToken, ChangedRegion, Condition, Context, Equation, EquationSide, ExplanationLevel,
+    FinalVerification, IdentityId, MathState, MathematicalRule, Operation, RegionNodeId, RuleId,
+    SolutionSet, SolveRequest, SolveResult, Span, Step, StepId, Symbol, Verification,
 };
 
 #[test]
@@ -48,7 +48,24 @@ fn linear_trace_isolates_variable_and_verifies() {
     assert_eq!(first.verification, Verification::Equivalent);
     assert_eq!(first.conditions.len(), 0);
     assert!(!first.changed_region.node_ids.is_empty());
-    assert!(first.changed_region.spans.is_empty());
+    assert_eq!(
+        first.changed_region.spans,
+        vec![Span::new(0, 7).unwrap(), Span::new(10, 12).unwrap()]
+    );
+    assert_eq!(first.before.equation.lhs_span(), Span::new(0, 7));
+    assert_eq!(first.before.equation.rhs_span(), Span::new(10, 12));
+    assert_eq!(
+        result.steps[1].changed_region.spans,
+        vec![Span::new(10, 12).unwrap()]
+    );
+    assert_eq!(
+        result.steps[2].changed_region.spans,
+        vec![Span::new(0, 7).unwrap(), Span::new(10, 12).unwrap()]
+    );
+    assert_eq!(
+        result.steps[3].changed_region.spans,
+        vec![Span::new(10, 12).unwrap()]
+    );
     assert!(!first.mathematical_rule.id.as_str().is_empty());
     assert!(!first.mathematical_rule.statement.is_empty());
     assert!(!first.explanation.is_empty());
@@ -396,6 +413,81 @@ fn non_linear_trace_factors_and_checks_candidates() {
             .count(),
         3
     );
+
+    let repeated = ctx.parse_equation("x^2 - 2*x + 1 = 0").unwrap();
+    let result = ctx.solve_with_steps(&repeated, &x).unwrap();
+    assert_eq!(result.display_solution, "x = 1");
+    assert_eq!(
+        result.exact_solution,
+        SolutionSet::Finite(vec![ctx.integer(1)])
+    );
+    assert_eq!(
+        result.verification,
+        FinalVerification::VerifiedAgainstOriginal
+    );
+    assert_eq!(
+        result
+            .steps
+            .iter()
+            .filter(|step| matches!(step.operation, Operation::CandidateSolution { .. }))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn irrational_quadratic_trace_uses_formula_and_checks_candidates() {
+    let ctx = Context::new();
+    let x = Symbol::new("x").unwrap();
+    let equation = ctx.parse_equation("x^2 = 2").unwrap();
+    let result = ctx.solve_with_steps(&equation, &x).unwrap();
+
+    assert_eq!(result.display_solution, "x = -sqrt(2) or x = sqrt(2)");
+    assert_eq!(
+        result.verification,
+        FinalVerification::VerifiedAgainstOriginal
+    );
+    assert_eq!(result.steps.len(), 3);
+    assert_eq!(result.steps[0].after.serialized, "-2 + x^2 = 0");
+    assert_eq!(result.steps[1].before, result.steps[0].after);
+    assert_eq!(result.steps[2].before, result.steps[0].after);
+    for step in [&result.steps[1], &result.steps[2]] {
+        assert!(matches!(
+            step.operation,
+            Operation::CandidateSolution { .. }
+        ));
+        assert!(matches!(
+            step.verification,
+            Verification::CandidateNeedsCheck { .. }
+        ));
+        assert_eq!(step.mathematical_rule.id.as_str(), "quadratic-formula");
+    }
+    let restored = ctx.deserialize_solve_result(&result.serialize()).unwrap();
+    assert_eq!(restored, result);
+
+    let scaled = ctx.parse_equation("x^2 = 8").unwrap();
+    let result = ctx.solve_with_steps(&scaled, &x).unwrap();
+    assert_eq!(result.display_solution, "x = -2*sqrt(2) or x = 2*sqrt(2)");
+    assert_eq!(
+        result.verification,
+        FinalVerification::VerifiedAgainstOriginal
+    );
+    assert_eq!(
+        ctx.simplify(&ctx.parse("(2*sqrt(2))^2").unwrap()),
+        ctx.integer(8)
+    );
+}
+
+#[test]
+fn parsed_equation_spans_use_original_bytes() {
+    let ctx = Context::new();
+    let equation = ctx.parse_equation("  x + 1 = ۵  ").unwrap();
+    assert_eq!(equation.lhs_span(), Span::new(2, 7));
+    assert_eq!(equation.rhs_span(), Span::new(10, 12));
+
+    let unspanned = Equation::new(ctx.parse("x").unwrap(), ctx.integer(1));
+    assert_eq!(unspanned.lhs_span(), None);
+    assert_eq!(unspanned.rhs_span(), None);
 }
 
 #[test]
@@ -562,7 +654,24 @@ fn solve_request_supports_explanation_levels_and_errors() {
         assert_eq!(long.changed_region, short.changed_region);
     }
 
-    let failed_equation = ctx.parse_equation("x^2 = 2").unwrap();
+    let token = CancelToken::new();
+    let cancellation_request = SolveRequest::new(MathState::new(equation.clone()), x.clone())
+        .with_cancellation(token.clone());
+    let cancelled_before = ctx.solve_request(&cancellation_request);
+    assert_eq!(cancelled_before.error, None);
+    assert_eq!(cancelled_before.display_solution, "x = 5");
+    token.cancel();
+    let cancelled = ctx.solve_request(&cancellation_request);
+    assert_eq!(cancelled.error, Some(MathError::Cancelled));
+    assert!(cancelled.steps.is_empty());
+    assert_eq!(
+        cancelled.verification,
+        FinalVerification::Unavailable {
+            reason: "operation cancelled".to_string()
+        }
+    );
+
+    let failed_equation = ctx.parse_equation("x^3 = 8").unwrap();
     let failed = ctx.solve_request(&SolveRequest::new(MathState::new(failed_equation), x));
     assert!(matches!(
         failed.error,
@@ -585,7 +694,13 @@ fn step_trace_rejects_unsupported_equations() {
     let ctx = Context::new();
     let x = Symbol::new("x").unwrap();
 
-    for text in ["x^2 = 2", "x^3 = 8", "x + y = 5", "2*x = 2*x"] {
+    for text in [
+        "x^2 + x - 1 = 0",
+        "x^2 + 1 = 0",
+        "x^3 = 8",
+        "x + y = 5",
+        "2*x = 2*x",
+    ] {
         let equation = ctx.parse_equation(text).unwrap();
         assert!(
             matches!(

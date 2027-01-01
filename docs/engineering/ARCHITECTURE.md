@@ -187,8 +187,8 @@ Planned:
 See `FEATURE_MATRIX.md` and `REPOSITORY_AUDIT.md` for details. The main
 architectural gaps are:
 
-- no step/trace model or cross-step node reconciliation; `NodeIdMap` is
-  state-local and does not yet preserve IDs across transformations;
+- step traces and unchanged-subtree cross-step links exist, but moved-node
+  reconciliation is missing; `NodeIdMap` remains state-local;
 - validation is conservative and returned diagnostics have no AST spans;
   `ParseError` still uses its own syntax/limit model instead of
   `Diagnostic`;

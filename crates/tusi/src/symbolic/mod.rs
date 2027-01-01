@@ -80,9 +80,9 @@ pub use poly::{Factorization, Polynomial};
 pub use scope::{Scope, VariableDeclaration};
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
 pub use step::{
-    ChangedRegion, Condition, EquationSide, ExplanationLevel, FinalVerification, MathState,
-    MathematicalRule, Operation, RegionNodeId, RuleId, SharedNode, SolveRequest, SolveResult, Step,
-    StepId, Verification,
+    CancelToken, ChangedRegion, Condition, EquationSide, ExplanationLevel, FinalVerification,
+    MathState, MathematicalRule, Operation, RegionNodeId, RuleId, SharedNode, SolveRequest,
+    SolveResult, Step, StepId, Verification,
 };
 pub use step_codec::STEP_SERIALIZATION_PREFIX;
 
@@ -497,16 +497,19 @@ impl Context {
 
     /// Solves an equation and returns a deterministic step trace.
     ///
-    /// The trace supports rational linear equations and nonlinear polynomial
-    /// equations that factor into rational linear factors. Nonlinear traces
-    /// record factorization and candidate-solution steps, mark candidates
-    /// with [`Verification::CandidateNeedsCheck`], and verify candidates by
+    /// The trace supports rational linear equations, nonlinear polynomial
+    /// equations that factor into rational linear factors, repeated roots,
+    /// and quadratic equations whose simplified irrational roots verify by
+    /// substitution. Nonlinear traces record factorization or
+    /// `quadratic-formula` candidate steps, mark candidates with
+    /// [`Verification::CandidateNeedsCheck`], and verify candidates by
     /// substitution into the original equation. Each step records its before
     /// and after states, state-local node identifiers for changed sides,
-    /// operation, rule, explanation, conditions, and verification. Display
-    /// states keep deferred arithmetic such as `15 - 5` before an evaluation
-    /// step. The exact solution and display text are separate. Other
-    /// nonlinear and degenerate equations return [`MathError::Unsupported`].
+    /// parsed source spans, operation, rule, explanation, conditions, and
+    /// verification. Display states keep deferred arithmetic such as
+    /// `15 - 5` before an evaluation step. The exact solution and display
+    /// text are separate. Other nonlinear and degenerate equations return
+    /// [`MathError::Unsupported`].
     ///
     /// # Examples
     ///
@@ -532,11 +535,13 @@ impl Context {
     /// Solves a [`SolveRequest`] and returns a deterministic step trace.
     ///
     /// The request carries the initial equation state, target symbol,
-    /// explanation level, and resource limits. [`ExplanationLevel::Compact`]
-    /// keeps the operation sentence for each step;
-    /// [`ExplanationLevel::Detailed`] appends the rule statement. A failed
-    /// solve returns an empty step list, an [`FinalVerification::Unavailable`]
-    /// status, and the error in [`SolveResult::error`].
+    /// explanation level, resource limits, and an optional cancellation
+    /// token. [`ExplanationLevel::Compact`] keeps the operation sentence for
+    /// each step; [`ExplanationLevel::Detailed`] appends the rule statement.
+    /// A cancelled solve returns [`MathError::Cancelled`] with no steps. A
+    /// failed solve returns an empty step list, an
+    /// [`FinalVerification::Unavailable`] status, and the error in
+    /// [`SolveResult::error`].
     ///
     /// # Examples
     ///
@@ -557,21 +562,25 @@ impl Context {
             assumptions: self.assumptions.clone(),
             limits: request.limits,
         };
-        let mut result =
-            match context.solve_with_steps(&request.problem.equation, &request.target_variable) {
-                Ok(result) => result,
-                Err(error) => {
-                    return SolveResult {
-                        exact_solution: SolutionSet::Empty,
-                        display_solution: String::new(),
-                        steps: Vec::new(),
-                        verification: FinalVerification::Unavailable {
-                            reason: error.to_string(),
-                        },
-                        error: Some(error),
-                    };
-                }
-            };
+        let mut result = match step::solve_with_steps_cancellable(
+            &request.problem.equation,
+            &request.target_variable,
+            &context,
+            request.cancel.as_ref(),
+        ) {
+            Ok(result) => result,
+            Err(error) => {
+                return SolveResult {
+                    exact_solution: SolutionSet::Empty,
+                    display_solution: String::new(),
+                    steps: Vec::new(),
+                    verification: FinalVerification::Unavailable {
+                        reason: error.to_string(),
+                    },
+                    error: Some(error),
+                };
+            }
+        };
         if request.explanation_level == ExplanationLevel::Detailed {
             for step in &mut result.steps {
                 let statement = &step.mathematical_rule.statement;

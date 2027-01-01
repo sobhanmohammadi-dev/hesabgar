@@ -56,8 +56,8 @@ testing uses `Zero::is_zero`, which `Field` inherits through `Ring`. `Div`
 is not required by `Field`, because operator division cannot return an
 error.
 
-`MathError` has four variants: `DivisionByZero`, `Domain { operation,
-detail }`, `Overflow`, and `Unsupported { operation }`. It implements
+`MathError` has five variants: `DivisionByZero`, `Domain { operation,
+detail }`, `Overflow`, `Unsupported { operation }`, and `Cancelled`. It implements
 `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq`, `Hash`, `Display`, and
 `std::error::Error`.
 

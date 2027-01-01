@@ -81,11 +81,12 @@ pub use numeric::{
     DisplayPolicy, ErrorBound, Float, FormattedNumber, Interval, PrecisionPolicy, RoundingMode,
 };
 pub use symbolic::{
-    Assignment, ChangedRegion, Condition, Context, Diagnostic, DiagnosticCode, DiagnosticSeverity,
-    DisplayEquation, DisplayExpr, DisplayOp, Equation, EquationSide, ExplanationLevel, Expr,
-    Factorization, FinalVerification, Function, IdentityDirection, IdentityId, IdentityMatch,
-    IdentityRule, LimitPoint, LimitResult, LinearSystemSolution, MathState, MathematicalRule,
-    NodeId, NodeIdMap, Operation, ParseError, Polynomial, RegionNodeId, Relation, RelationOperator,
-    RuleId, Scope, SharedNode, SolutionSet, SolveRequest, SolveResult, Span, Step, StepId, Symbol,
-    SymbolAssumptions, Value, VariableDeclaration, Verification,
+    Assignment, CancelToken, ChangedRegion, Condition, Context, Diagnostic, DiagnosticCode,
+    DiagnosticSeverity, DisplayEquation, DisplayExpr, DisplayOp, Equation, EquationSide,
+    ExplanationLevel, Expr, Factorization, FinalVerification, Function, IdentityDirection,
+    IdentityId, IdentityMatch, IdentityRule, LimitPoint, LimitResult, LinearSystemSolution,
+    MathState, MathematicalRule, NodeId, NodeIdMap, Operation, ParseError, Polynomial,
+    RegionNodeId, Relation, RelationOperator, RuleId, Scope, SharedNode, SolutionSet, SolveRequest,
+    SolveResult, Span, Step, StepId, Symbol, SymbolAssumptions, Value, VariableDeclaration,
+    Verification,
 };

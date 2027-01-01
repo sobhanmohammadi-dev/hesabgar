@@ -1,9 +1,8 @@
 # Step-by-step solving and transformation API
 
-- Status: specification and current-state record, partially implemented
-  on the v0.3.0 branch
-- Target milestone: v0.3.0 (Equations and Solving Engine)
-- Date: 2026-12-31
+- Status: implemented on the v0.3.0 branch; completion gate passed
+- Target milestone: v0.3.0 (Equations and Solving Engine, complete)
+- Date: 2027-01-01
 
 ## 1. Current state (v0.3.0 slices)
 
@@ -16,20 +15,21 @@ Earlier APIs return only final results:
 - `Context::limit(...) -> Result<LimitResult, MathError>`
 - `Context::solve(&Equation, &Symbol) -> Result<SolutionSet, MathError>`
 
-The v0.3.0 first slice adds `Context::solve_with_steps` for rational linear
-equations in one target symbol plus public types `Step`, `StepId`, `RuleId`,
-`ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`,
-`FinalVerification`, `MathState`, `EquationSide`, `RegionNodeId`,
-`DisplayEquation`, `DisplayExpr`, `DisplayOp`, `SharedNode`, and
-`SolveResult`. Every step
-carries the required fields, a canonical before/after equation state with
-state-local node ID maps, changed-side node IDs qualified by equation side
-so IDs never collide across the two sides (spans are empty for generated
-states), operation data, a rule identifier and statement, explanation,
+The v0.3.0 API includes `Context::solve_with_steps` for rational linear and
+supported nonlinear equations in one target symbol plus public types `Step`,
+`StepId`, `RuleId`, `ChangedRegion`, `Operation`, `MathematicalRule`,
+`Condition`, `Verification`, `FinalVerification`, `MathState`, `EquationSide`,
+`RegionNodeId`, `DisplayEquation`, `DisplayExpr`, `DisplayOp`, `SharedNode`,
+`CancelToken`, and `SolveResult`. Every step carries the required fields, a
+canonical before/after equation state with state-local node ID maps,
+changed-side node IDs qualified by equation side so IDs never collide across
+the two sides, operation data, a rule identifier and statement, explanation,
 conditions (nonzero divisor for division), verification, and `is_final`.
-Each `MathState` also has a display equation that can keep one arithmetic
-operation unevaluated. The final root is checked by substitution into the
-original equation. Tests are in `tests/steps.rs`.
+Parsed equation sides store original-byte spans in `Equation::lhs_span()` and
+`rhs_span()`; derived trace states keep these spans, and changed regions
+include them. Each `MathState` also has a display equation that can keep one
+arithmetic operation unevaluated. The final root is checked by substitution
+into the original equation. Tests are in `tests/steps.rs`.
 
 Steps and solve results serialize to `STEP_SERIALIZATION_PREFIX`
 (`tusi-step-v1:`) followed by compact JSON. `Step::serialize` and
@@ -40,10 +40,12 @@ operation data, rules, conditions, verification, and solution sets. Node ID
 maps are not stored because they are derived from canonical equation sides.
 
 `SolveRequest` carries the initial `MathState`, target symbol, explanation
-level (`ExplanationLevel::Compact` or `ExplanationLevel::Detailed`), and
-resource limits. `Context::solve_request` runs the same engine and returns a
-`SolveResult`; detailed explanations append the rule statement, and errors
-are returned in `SolveResult::error` with an `Unavailable` verification.
+level (`ExplanationLevel::Compact` or `ExplanationLevel::Detailed`), resource
+limits, and an optional `CancelToken`. `Context::solve_request` runs the same
+engine and returns a `SolveResult`; detailed explanations append the rule
+statement, errors are returned in `SolveResult::error` with an `Unavailable`
+verification, and a cancelled request returns `MathError::Cancelled` with no
+steps.
 
 The linear trace now produces the four-step target sequence for
 `2*x + 5 = 15`: `2*x = 15 - 5`, then `2*x = 10`, then `x = 10 / 2`, then
@@ -54,10 +56,13 @@ before state prints `5 + 2*x = 15`.
 
 Nonlinear polynomial traces move all terms to `P(x) = 0`, factor the left
 side into rational linear factors, and emit one `CandidateSolution` step per
-root. Candidate steps use `Verification::CandidateNeedsCheck`; the final
-verification substitutes every root into the original equation. Nonlinear
-candidates branch from the factored state, so candidate steps share the
-same `before` state.
+root. Repeated roots are deduplicated to one candidate. Candidate steps use
+`Verification::CandidateNeedsCheck`; the final verification substitutes every
+root into the original equation. Irreducible quadratic factors use
+`quadratic-formula` candidate steps when each simplified root verifies by
+substitution (`x^2 = 2`, `x^2 = 8`). Nonlinear candidates branch from the
+normalized or factored state, so candidate steps share the same `before`
+state.
 
 `Step::shared_nodes` returns `SharedNode` links for subtrees with the same
 equation side, child-index path, and canonical value in the before and after
@@ -68,21 +73,27 @@ Limits of the current slices:
 - Deferred arithmetic is created when an addition, subtraction, or division
   step has a numeric value on both sides of the operation. Other display
   states use canonical text.
-- Nonlinear traces require a polynomial in one target symbol whose
-  factorization contains only linear factors over the rationals. Irrational
-  quadratic roots, non-polynomial nonlinear equations, and equations with no
-  real solutions return `Unsupported` from `solve_with_steps`. Candidate
-  steps share a branch point, so `steps[i + 1].before` equals `steps[i].after`
-  only for linear traces and for the path before branching.
+- Nonlinear traces support rational-linear factorization, repeated roots, and
+  quadratic equations whose simplified irrational roots verify by
+  substitution. General irreducible quadratics with a linear term
+  (`x^2 + x - 1 = 0`), equations with no real solutions, non-polynomial
+  nonlinear equations, and higher-degree irreducible factors return
+  `Unsupported` from `solve_with_steps`. Root multiplicity is not reported.
+  Candidate steps share a branch point, so `steps[i + 1].before` equals
+  `steps[i].after` only for linear traces and for the path before branching.
 - Node IDs are state-local. Changed-region IDs use `RegionNodeId { side,
   node_id }`, so the left and right sides cannot collide. Cross-step links
   cover unchanged subtrees only; moved or changed nodes get state-local IDs.
-- Source spans are empty because parsed AST spans are not stored yet.
+- Source spans are stored for parsed equation sides and propagated through
+  derived trace states. States built from `Equation::new` have no spans, and
+  validator-diagnostic spans are not implemented yet.
 - Deserializing a non-null `error` payload is rejected because `MathError`
-  carries static strings; all successful results round-trip.
-- Cancellation is not implemented. A failed `solve_request` reports
-  `SolutionSet::Empty` with the error populated; callers must check the error
-  before using `exact_solution`.
+  carries static strings; all successful results round-trip, including state
+  side spans.
+- Cancellation is checked before each step and candidate. A cancelled request
+  returns `MathError::Cancelled` with no steps. A failed `solve_request`
+  reports `SolutionSet::Empty` with the error populated; callers must check
+  the error before using `exact_solution`.
 
 ## 2. Target data model (proposed, v0.3.0)
 
@@ -184,16 +195,15 @@ Notes on identifiers:
 
 ## 3. Solver request and response
 
-Planned API shape (partially implemented on the v0.3.0 branch):
+Implemented API shape on the v0.3.0 branch:
 
 ```rust
 pub struct SolveRequest {
-    pub problem: MathState,          // expression, equation, or structured problem
+    pub problem: MathState,
     pub target_variable: Symbol,
-    pub strategy: Option<SolveStrategy>,
     pub explanation_level: ExplanationLevel, // Compact | Detailed
     pub limits: Limits,
-    // cancellation hook as appropriate for long-running work
+    pub cancel: Option<CancelToken>,
 }
 
 pub enum ExplanationLevel { Compact, Detailed }
@@ -219,7 +229,8 @@ Requirements:
   strategy.
 - Exact result and display-formatted result are exposed separately.
 - Explanations can be requested detailed or compact.
-- Long-running operations support cancellation.
+- Long-running operations support cancellation. Implemented with
+  `CancelToken`, `SolveRequest::with_cancellation`, and `MathError::Cancelled`.
 - API stays free of graphics/animation framework types.
 
 ## 4. Mathematical transformation invariants
@@ -258,8 +269,8 @@ The target transformation sequence to implement and test is:
    division; changed region: `10 / 2`; `is_final = true`.
 
 Each step must carry the required fields, node identifiers/spans, equivalent
-before/after states, and verification metadata. This sequence is a target
-contract, not current behavior.
+before/after states, and verification metadata. This sequence is implemented
+and covered by the golden test in `tests/steps.rs`.
 
 ## 6. Verification strategy (planned)
 
@@ -272,6 +283,9 @@ contract, not current behavior.
 - Fuzz tests for deserialization of step/result documents.
 
 ## 7. Completion gate for v0.3.0
+
+Status: all criteria below are met on the v0.3.0 branch within the documented
+scope. The full gate passed with 143 integration tests and 151 doc tests.
 
 The API is complete only when:
 

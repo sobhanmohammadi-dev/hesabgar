@@ -66,11 +66,11 @@ Integration tests (`crates/tusi/tests/`):
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
 | `properties.rs` | 21 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation) |
-| `steps.rs` | 11 | deterministic linear step traces, golden four-step deferred-arithmetic trace, nonlinear factorization and candidate-check traces (`x^2 = 4`, `x^3 = x`), cross-step shared-node links, before/after states, operations, conditions, side-qualified changed-region node IDs when both sides change, final verification, repeated-call stability, step/result serialization round-trips, malformed serialization rejection, solve requests and explanation levels, unsupported equations |
+| `steps.rs` | 13 | deterministic linear step traces, golden four-step deferred-arithmetic trace, nonlinear factorization and candidate-check traces (`x^2 = 4`, `x^3 = x`), repeated-root trace, irrational quadratic formula traces (`x^2 = 2`, `x^2 = 8`), parsed source spans, cross-step shared-node links, before/after states, operations, conditions, side-qualified changed-region node IDs when both sides change, final verification, repeated-call stability, step/result serialization round-trips, malformed serialization rejection, solve requests, explanation levels, cancellation, unsupported equations |
 | `symbolic.rs` | 21 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products/conjugates, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 141 integration tests and 151 doc tests.
+Total: 143 integration tests and 151 doc tests.
 
 Other:
 
@@ -82,17 +82,17 @@ Other:
 - Fuzz targets exist under `fuzz/` for expression parsing, relation parsing,
   and deserialization, but they are excluded from the workspace and were not
   executed because `cargo-fuzz` and nightly were unavailable. No differential
-  test harness, no golden step tests, and no desktop tests.
+  test harness and no desktop tests.
 
 ## 4. Coverage against verification methods
 
 | Method | Current state |
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; linear and nonlinear step traces, candidate checks, shared-node links, and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; linear and nonlinear step traces, irrational quadratic formula traces, source spans, cancellation, candidate checks, shared-node links, and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
 | Property-based testing | 21 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, and checked factorization preservation; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
-| Golden tests | Linear trace, four-step deferred-arithmetic golden sequence for `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, and serialization round-trip tests exist in `tests/steps.rs`; irrational nonlinear golden cases are missing |
+| Golden tests | Linear trace, four-step deferred-arithmetic golden sequence for `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, irrational `x^2 = 2` and `x^2 = 8` traces, source-span checks, and serialization round-trip tests exist in `tests/steps.rs`; broader nonlinear golden cases are missing |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
 | Fuzz testing | Targets added under `fuzz/` using `cargo-fuzz`; not executed because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 
@@ -168,16 +168,19 @@ be added when those features are implemented.
   scopes are a Rust API only.
 - `NodeIdMap` is state-local; step changed regions use side-qualified IDs.
   `Step::shared_nodes` links unchanged subtrees by side, path, and value,
-  but moved-node reconciliation and parsed source spans are not implemented
-  yet. Step/result serialization round-trips successful results; non-null
-  `MathError` payloads cannot be deserialized.
-- Step traces cover rational linear equations and nonlinear polynomial
-  equations that factor into rational linear factors. Degenerate/identity
-  equations, irrational or repeated-root nonlinear traces, cancellation, and
-  generalized deferred arithmetic beyond numeric binary operations are not
-  implemented or tested yet. Linear traces, nonlinear candidate traces, the
-  four-step golden sequence, serialization, solve requests, and explanation
-  levels are covered in `tests/steps.rs`.
+  and parsed equation sides carry original-byte spans through derived states,
+  but moved-node reconciliation and validator-diagnostic spans are not
+  implemented yet. Step/result serialization round-trips successful results
+  including state spans; non-null `MathError` payloads cannot be deserialized.
+- Step traces cover rational linear equations, nonlinear polynomials that
+  factor into rational linear factors, repeated roots, and quadratic
+  equations with verifiable irrational roots. General irreducible quadratics
+  with a linear term (`x^2 + x - 1 = 0`), no-real-solution traces,
+  degenerate/identity equations, root-multiplicity reporting, and generalized
+  deferred arithmetic beyond numeric binary operations are not implemented or
+  tested yet. Cancellation is covered by a pre-cancelled token test; mid-trace
+  cancellation is only checked at step boundaries and is not tested with a
+  concurrent canceller.
 - Identity rules are built-in and support whole-expression and recursive
   rewriting; no custom rule builder or general algebraic search is
   implemented.

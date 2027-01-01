@@ -47,6 +47,8 @@ pub enum MathError {
         /// Name of the operation that is not supported.
         operation: &'static str,
     },
+    /// The operation stopped because the caller requested cancellation.
+    Cancelled,
 }
 
 impl fmt::Display for MathError {
@@ -60,6 +62,7 @@ impl fmt::Display for MathError {
             Self::Unsupported { operation } => {
                 write!(f, "unsupported operation: {operation}")
             }
+            Self::Cancelled => f.write_str("operation cancelled"),
         }
     }
 }
