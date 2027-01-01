@@ -2,9 +2,9 @@
 
 use tusi::MathError;
 use tusi::symbolic::{
-    ChangedRegion, Condition, Context, Equation, EquationSide, FinalVerification, IdentityId,
-    MathState, MathematicalRule, Operation, RegionNodeId, RuleId, SolutionSet, SolveResult, Span,
-    Step, StepId, Symbol, Verification,
+    ChangedRegion, Condition, Context, Equation, EquationSide, ExplanationLevel, FinalVerification,
+    IdentityId, MathState, MathematicalRule, Operation, RegionNodeId, RuleId, SolutionSet,
+    SolveRequest, SolveResult, Span, Step, StepId, Symbol, Verification,
 };
 
 #[test]
@@ -281,6 +281,50 @@ fn step_serialization_rejects_bad_documents() {
     assert!(ctx.deserialize_solve_result(&unknown).is_err());
     let bad_prefix = text.replace("tusi-step-v1:", "tusi-step-v9:");
     assert!(ctx.deserialize_solve_result(&bad_prefix).is_err());
+}
+
+#[test]
+fn solve_request_supports_explanation_levels_and_errors() {
+    let ctx = Context::new();
+    let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    let x = Symbol::new("x").unwrap();
+    let problem = MathState::new(equation.clone());
+
+    let compact_request = SolveRequest::new(problem, x.clone());
+    let compact = ctx.solve_request(&compact_request);
+    assert_eq!(compact, ctx.solve_with_steps(&equation, &x).unwrap());
+
+    let detailed = ctx.solve_request(
+        &compact_request
+            .clone()
+            .with_explanation_level(ExplanationLevel::Detailed),
+    );
+    assert_eq!(detailed.steps.len(), compact.steps.len());
+    assert_eq!(detailed.display_solution, compact.display_solution);
+    assert_eq!(detailed.exact_solution, compact.exact_solution);
+    for (short, long) in compact.steps.iter().zip(&detailed.steps) {
+        assert!(long.explanation.starts_with(&short.explanation));
+        assert!(long.explanation.contains(&long.mathematical_rule.statement));
+        assert_ne!(long.explanation, short.explanation);
+        assert_eq!(long.changed_region, short.changed_region);
+    }
+
+    let failed_equation = ctx.parse_equation("x^2 = 4").unwrap();
+    let failed = ctx.solve_request(&SolveRequest::new(MathState::new(failed_equation), x));
+    assert!(matches!(
+        failed.error,
+        Some(MathError::Unsupported {
+            operation: "Context::solve_with_steps"
+        })
+    ));
+    assert!(failed.steps.is_empty());
+    assert_eq!(failed.display_solution, "");
+    assert_eq!(
+        failed.verification,
+        FinalVerification::Unavailable {
+            reason: "unsupported operation: Context::solve_with_steps".to_string()
+        }
+    );
 }
 
 #[test]

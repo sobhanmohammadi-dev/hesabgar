@@ -86,7 +86,9 @@ version at or above `1.0.0` is permitted during development.
   `Step::serialize` and `SolveResult::serialize` write compact JSON under
   `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`), and
   `Context::deserialize_step` / `Context::deserialize_solve_result` parse it
-  back; tests in `tests/steps.rs`.
+  back; `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) drive
+  `Context::solve_request` with request limits and error reporting in
+  `SolveResult::error`; tests in `tests/steps.rs`.
 
 ### Changed
 

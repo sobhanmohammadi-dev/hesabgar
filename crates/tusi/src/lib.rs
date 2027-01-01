@@ -82,9 +82,10 @@ pub use numeric::{
 };
 pub use symbolic::{
     Assignment, ChangedRegion, Condition, Context, Diagnostic, DiagnosticCode, DiagnosticSeverity,
-    Equation, EquationSide, Expr, Factorization, FinalVerification, Function, IdentityDirection,
-    IdentityId, IdentityMatch, IdentityRule, LimitPoint, LimitResult, LinearSystemSolution,
-    MathState, MathematicalRule, NodeId, NodeIdMap, Operation, ParseError, Polynomial,
-    RegionNodeId, Relation, RelationOperator, RuleId, Scope, SolutionSet, SolveResult, Span, Step,
-    StepId, Symbol, SymbolAssumptions, Value, VariableDeclaration, Verification,
+    Equation, EquationSide, ExplanationLevel, Expr, Factorization, FinalVerification, Function,
+    IdentityDirection, IdentityId, IdentityMatch, IdentityRule, LimitPoint, LimitResult,
+    LinearSystemSolution, MathState, MathematicalRule, NodeId, NodeIdMap, Operation, ParseError,
+    Polynomial, RegionNodeId, Relation, RelationOperator, RuleId, Scope, SolutionSet, SolveRequest,
+    SolveResult, Span, Step, StepId, Symbol, SymbolAssumptions, Value, VariableDeclaration,
+    Verification,
 };

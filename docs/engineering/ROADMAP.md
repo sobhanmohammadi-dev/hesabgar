@@ -270,12 +270,15 @@ Status: branch `v0.3.0` starts from completed `v0.2.0`. Landed slices:
   `Step::serialize`, `SolveResult::serialize`,
   `Context::deserialize_step`, `Context::deserialize_solve_result`) with
   compact JSON documents and round-trip tests.
+- `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) with
+  `Context::solve_request`, request limits, rule-statement detail for
+  detailed explanations, and error reporting in `SolveResult::error`.
 
 Because canonical `Expr` folds numeric arithmetic, `2*x + 5 = 15` currently
 produces a two-step trace (`2*x = 10`, then `x = 5`); the four-step
 unevaluated arithmetic golden sequence still needs a deferred display state.
 Source spans, cross-step node reconciliation, non-linear traces, candidate
-checks, solve requests, and explanation levels remain open.
+checks, and cancellation remain open.
 
 - Equation parsing and representation; solving over declared domains.
 - Linear and quadratic solving; supported higher-degree reduction;
@@ -363,5 +366,6 @@ future stabilization without claiming 1.0 readiness.
 Continue branch `v0.3.0`: add non-linear solving traces and candidate
 checks, resolve the deferred-arithmetic display state needed for the
 four-step `2x + 5 = 15` golden sequence, and add cross-step node identity or
-source spans. `v0.1.0` and `v0.2.0` are complete; v0.1.0 optional hardening,
-fuzz execution, and pushing branch `v0.3.0` remain open.
+source spans. `v0.1.0` and `v0.2.0` are complete on their pushed branches;
+remote `v0.2.0` needs a reset to `fa8ff1a`. v0.1.0 optional hardening and
+fuzz execution remain open.

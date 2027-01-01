@@ -4,6 +4,7 @@ use core::fmt;
 
 use crate::symbolic::Context;
 use crate::symbolic::IdentityId;
+use crate::symbolic::Limits;
 use crate::symbolic::calculus::substitute;
 use crate::symbolic::diagnostics::Span;
 use crate::symbolic::expr::{Expr, Symbol, make_add, make_mul, negate_expr};
@@ -299,6 +300,53 @@ pub enum FinalVerification {
         /// Why verification was not available.
         reason: String,
     },
+}
+
+/// Level of detail for step explanations.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ExplanationLevel {
+    /// Keep only the operation sentence for each step.
+    #[default]
+    Compact,
+    /// Append the mathematical rule statement to each step explanation.
+    Detailed,
+}
+
+/// Request for solving an equation with a transformation trace.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SolveRequest {
+    /// Initial equation state.
+    pub problem: MathState,
+    /// Target variable to solve for.
+    pub target_variable: Symbol,
+    /// Requested explanation detail.
+    pub explanation_level: ExplanationLevel,
+    /// Resource limits used for the solve.
+    pub limits: Limits,
+}
+
+impl SolveRequest {
+    /// Creates a request with compact explanations and default limits.
+    pub fn new(problem: MathState, target_variable: Symbol) -> Self {
+        Self {
+            problem,
+            target_variable,
+            explanation_level: ExplanationLevel::Compact,
+            limits: Limits::default(),
+        }
+    }
+
+    /// Sets the explanation level and returns the request.
+    pub fn with_explanation_level(mut self, level: ExplanationLevel) -> Self {
+        self.explanation_level = level;
+        self
+    }
+
+    /// Sets the resource limits and returns the request.
+    pub fn with_limits(mut self, limits: Limits) -> Self {
+        self.limits = limits;
+        self
+    }
 }
 
 /// Result of solving an equation with a transformation trace.

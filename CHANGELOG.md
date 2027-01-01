@@ -96,8 +96,9 @@ at or above `1.0.0` are not permitted during this roadmap.
   division conditions, rule statements, and original-equation verification;
   changed-region IDs are side-qualified (`EquationSide`, `RegionNodeId`) so
   the two sides cannot collide; steps and results serialize to the versioned
-  `tusi-step-v1:` JSON format and parse back through `Context`; tests are in
-  `tests/steps.rs`.
+  `tusi-step-v1:` JSON format and parse back through `Context`;
+  `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) drive
+  `Context::solve_request`; tests are in `tests/steps.rs`.
 
 ### Fixed
 

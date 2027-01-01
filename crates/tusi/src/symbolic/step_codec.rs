@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use crate::symbolic::Context;
 use crate::symbolic::diagnostics::Span;
+use crate::symbolic::expr::{Expr, Symbol};
 use crate::symbolic::identities::IdentityId;
 use crate::symbolic::node_id::NodeId;
 use crate::symbolic::parse::ParseError;
@@ -94,6 +95,7 @@ fn write_json_string(value: &str, out: &mut String) {
 }
 
 struct JsonParser<'a> {
+    text: &'a str,
     bytes: &'a [u8],
     pos: usize,
     base: usize,
@@ -102,6 +104,7 @@ struct JsonParser<'a> {
 impl<'a> JsonParser<'a> {
     fn new(text: &'a str, base: usize) -> Self {
         Self {
+            text,
             bytes: text.as_bytes(),
             pos: 0,
             base,
@@ -158,16 +161,15 @@ impl<'a> JsonParser<'a> {
     }
 
     fn parse_integer(&mut self) -> Result<Json, ParseError> {
-        let start = self.pos;
-        while matches!(self.peek(), Some(byte) if byte.is_ascii_digit()) {
+        let mut value = 0_u64;
+        while let Some(byte) = self.peek().filter(u8::is_ascii_digit) {
+            value = value
+                .checked_mul(10)
+                .and_then(|current| current.checked_add(u64::from(byte - b'0')))
+                .ok_or_else(|| self.error("integer out of range"))?;
             self.pos += 1;
         }
-        let digits = std::str::from_utf8(&self.bytes[start..self.pos])
-            .map_err(|_| self.error("invalid integer"))?;
-        digits
-            .parse::<u64>()
-            .map(Json::Integer)
-            .map_err(|_| self.error("integer out of range"))
+        Ok(Json::Integer(value))
     }
 
     fn parse_array(&mut self) -> Result<Json, ParseError> {
@@ -259,28 +261,29 @@ impl<'a> JsonParser<'a> {
                 }
                 byte if byte < 0x20 => return Err(self.error("control character in string")),
                 _ => {
-                    let start = self.pos;
-                    self.pos += 1;
-                    while self.pos < self.bytes.len() && self.bytes[self.pos] & 0xc0 == 0x80 {
-                        self.pos += 1;
-                    }
-                    let text = std::str::from_utf8(&self.bytes[start..self.pos])
-                        .map_err(|_| self.error("invalid UTF-8 in string"))?;
-                    out.push_str(text);
+                    let ch = self.text[self.pos..]
+                        .chars()
+                        .next()
+                        .ok_or_else(|| self.error("unterminated string"))?;
+                    self.pos += ch.len_utf8();
+                    out.push(ch);
                 }
             }
         }
     }
 
     fn parse_hex4(&mut self) -> Result<u32, ParseError> {
-        if self.pos + 4 > self.bytes.len() {
-            return Err(self.error("short unicode escape"));
+        let mut code = 0_u32;
+        for _ in 0..4 {
+            let byte = self
+                .peek()
+                .ok_or_else(|| self.error("short unicode escape"))?;
+            let digit = char::from(byte)
+                .to_digit(16)
+                .ok_or_else(|| self.error("invalid unicode escape"))?;
+            code = code * 16 + digit;
+            self.pos += 1;
         }
-        let text = std::str::from_utf8(&self.bytes[self.pos..self.pos + 4])
-            .map_err(|_| self.error("invalid unicode escape"))?;
-        let code =
-            u32::from_str_radix(text, 16).map_err(|_| self.error("invalid unicode escape"))?;
-        self.pos += 4;
         Ok(code)
     }
 
@@ -390,16 +393,12 @@ fn no_extra_fields(
     Ok(())
 }
 
-fn parse_expr(
-    ctx: &Context,
-    value: &Json,
-    context: &str,
-) -> Result<crate::symbolic::Expr, ParseError> {
+fn parse_expr(ctx: &Context, value: &Json, context: &str) -> Result<Expr, ParseError> {
     let text = expect_string(value, context)?;
     ctx.parse(&text)
 }
 
-fn expr_json(expr: &crate::symbolic::Expr) -> Json {
+fn expr_json(expr: &Expr) -> Json {
     string(expr.to_string())
 }
 
@@ -594,22 +593,13 @@ fn operation_from_json(
     let entries = expect_object(value, context)?;
     let kind = expect_string(required(entries, "kind", context)?, "Operation.kind")?;
     let operation = match kind.as_str() {
-        "subtract_both_sides" => {
+        "subtract_both_sides" | "add_both_sides" | "multiply_both_sides" => {
             no_extra_fields(entries, &["kind", "value"], context)?;
-            Operation::SubtractBothSides {
-                value: parse_expr(ctx, required(entries, "value", context)?, "Operation.value")?,
-            }
-        }
-        "add_both_sides" => {
-            no_extra_fields(entries, &["kind", "value"], context)?;
-            Operation::AddBothSides {
-                value: parse_expr(ctx, required(entries, "value", context)?, "Operation.value")?,
-            }
-        }
-        "multiply_both_sides" => {
-            no_extra_fields(entries, &["kind", "value"], context)?;
-            Operation::MultiplyBothSides {
-                value: parse_expr(ctx, required(entries, "value", context)?, "Operation.value")?,
+            let value = parse_expr(ctx, required(entries, "value", context)?, "Operation.value")?;
+            match kind.as_str() {
+                "subtract_both_sides" => Operation::SubtractBothSides { value },
+                "add_both_sides" => Operation::AddBothSides { value },
+                _ => Operation::MultiplyBothSides { value },
             }
         }
         "divide_both_sides" => {
@@ -622,46 +612,22 @@ fn operation_from_json(
                 )?,
             }
         }
-        "evaluate_arithmetic" => {
+        "evaluate_arithmetic" | "collect_like_terms" | "factor" | "expand" | "rewrite" => {
             no_extra_fields(entries, &["kind", "target"], context)?;
-            Operation::EvaluateArithmetic {
-                target: region_from_json(
-                    required(entries, "target", context)?,
-                    "Operation.target",
-                )?,
-            }
-        }
-        "collect_like_terms" => {
-            no_extra_fields(entries, &["kind", "target"], context)?;
-            Operation::CollectLikeTerms {
-                target: region_from_json(
-                    required(entries, "target", context)?,
-                    "Operation.target",
-                )?,
-            }
-        }
-        "factor" => {
-            no_extra_fields(entries, &["kind", "target"], context)?;
-            Operation::Factor {
-                target: region_from_json(
-                    required(entries, "target", context)?,
-                    "Operation.target",
-                )?,
-            }
-        }
-        "expand" => {
-            no_extra_fields(entries, &["kind", "target"], context)?;
-            Operation::Expand {
-                target: region_from_json(
-                    required(entries, "target", context)?,
-                    "Operation.target",
-                )?,
+            let target =
+                region_from_json(required(entries, "target", context)?, "Operation.target")?;
+            match kind.as_str() {
+                "evaluate_arithmetic" => Operation::EvaluateArithmetic { target },
+                "collect_like_terms" => Operation::CollectLikeTerms { target },
+                "factor" => Operation::Factor { target },
+                "expand" => Operation::Expand { target },
+                _ => Operation::Rewrite { target },
             }
         }
         "substitute" => {
             no_extra_fields(entries, &["kind", "symbol", "replacement"], context)?;
             let name = expect_string(required(entries, "symbol", context)?, "Operation.symbol")?;
-            let symbol = crate::symbolic::Symbol::new(&name)
+            let symbol = Symbol::new(&name)
                 .map_err(|err| schema_error(format!("invalid symbol '{name}': {err}")))?;
             Operation::Substitute {
                 symbol,
@@ -683,15 +649,6 @@ fn operation_from_json(
             })?;
             Operation::ApplyIdentity {
                 identity,
-                target: region_from_json(
-                    required(entries, "target", context)?,
-                    "Operation.target",
-                )?,
-            }
-        }
-        "rewrite" => {
-            no_extra_fields(entries, &["kind", "target"], context)?;
-            Operation::Rewrite {
                 target: region_from_json(
                     required(entries, "target", context)?,
                     "Operation.target",
@@ -888,11 +845,7 @@ fn solution_set_json(solution: &SolutionSet) -> Json {
     }
 }
 
-fn expression_list(
-    ctx: &Context,
-    value: &Json,
-    context: &str,
-) -> Result<Vec<crate::symbolic::Expr>, ParseError> {
+fn expression_list(ctx: &Context, value: &Json, context: &str) -> Result<Vec<Expr>, ParseError> {
     let mut values = Vec::new();
     for (index, entry) in expect_array(value, context)?.iter().enumerate() {
         values.push(parse_expr(ctx, entry, &format!("{context}[{index}]"))?);
@@ -963,26 +916,25 @@ fn step_json(step: &Step) -> Json {
     ])
 }
 
-fn step_fields() -> [&'static str; 11] {
-    [
-        "step_id",
-        "sequence_number",
-        "before",
-        "changed_region",
-        "operation",
-        "mathematical_rule",
-        "after",
-        "explanation",
-        "conditions",
-        "verification",
-        "is_final",
-    ]
-}
-
 fn step_from_json(ctx: &Context, value: &Json, context: &str) -> Result<Step, ParseError> {
     let entries = expect_object(value, context)?;
-    let allowed = step_fields();
-    no_extra_fields(entries, &allowed, context)?;
+    no_extra_fields(
+        entries,
+        &[
+            "step_id",
+            "sequence_number",
+            "before",
+            "changed_region",
+            "operation",
+            "mathematical_rule",
+            "after",
+            "explanation",
+            "conditions",
+            "verification",
+            "is_final",
+        ],
+        context,
+    )?;
     let step_id = StepId::new(expect_string(
         required(entries, "step_id", context)?,
         "Step.step_id",
@@ -1045,10 +997,7 @@ fn step_from_json(ctx: &Context, value: &Json, context: &str) -> Result<Step, Pa
 fn result_json(result: &SolveResult) -> Json {
     let error = match &result.error {
         None => Json::Null,
-        Some(error) => object([
-            ("kind", string("error")),
-            ("message", string(error.to_string())),
-        ]),
+        Some(error) => string(error.to_string()),
     };
     object([
         ("exact_solution", solution_set_json(&result.exact_solution)),

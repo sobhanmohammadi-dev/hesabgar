@@ -91,8 +91,9 @@ Implemented and tested:
   rationalization (`1/(1 + sqrt(2)) -> -1 + sqrt(2)`) for rational
   radicands up to `  1_000_000_000`; the `v0.3.0` slices add the step data
   model, a deterministic linear solving trace through
-  `Context::solve_with_steps`, side-qualified changed-region node IDs, and
-  versioned step/result serialization.
+  `Context::solve_with_steps`, side-qualified changed-region node IDs,
+  versioned step/result serialization, and solve requests with explanation
+  levels.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 

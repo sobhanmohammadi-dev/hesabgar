@@ -78,8 +78,9 @@ pub use poly::{Factorization, Polynomial};
 pub use scope::{Scope, VariableDeclaration};
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
 pub use step::{
-    ChangedRegion, Condition, EquationSide, FinalVerification, MathState, MathematicalRule,
-    Operation, RegionNodeId, RuleId, SolveResult, Step, StepId, Verification,
+    ChangedRegion, Condition, EquationSide, ExplanationLevel, FinalVerification, MathState,
+    MathematicalRule, Operation, RegionNodeId, RuleId, SolveRequest, SolveResult, Step, StepId,
+    Verification,
 };
 pub use step_codec::STEP_SERIALIZATION_PREFIX;
 
@@ -519,6 +520,60 @@ impl Context {
         symbol: &Symbol,
     ) -> Result<SolveResult, MathError> {
         step::solve_with_steps(equation, symbol, self)
+    }
+
+    /// Solves a [`SolveRequest`] and returns a deterministic step trace.
+    ///
+    /// The request carries the initial equation state, target symbol,
+    /// explanation level, and resource limits. [`ExplanationLevel::Compact`]
+    /// keeps the operation sentence for each step;
+    /// [`ExplanationLevel::Detailed`] appends the rule statement. A failed
+    /// solve returns an empty step list, an [`FinalVerification::Unavailable`]
+    /// status, and the error in [`SolveResult::error`].
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tusi::symbolic::{Context, ExplanationLevel, MathState, SolveRequest, Symbol};
+    ///
+    /// let ctx = Context::new();
+    /// let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    /// let x = Symbol::new("x").unwrap();
+    /// let request = SolveRequest::new(MathState::new(equation), x)
+    ///     .with_explanation_level(ExplanationLevel::Detailed);
+    /// let result = ctx.solve_request(&request);
+    /// assert_eq!(result.display_solution, "x = 5");
+    /// assert!(result.steps[0].explanation.contains(&result.steps[0].mathematical_rule.statement));
+    /// ```
+    pub fn solve_request(&self, request: &SolveRequest) -> SolveResult {
+        let context = Context {
+            assumptions: self.assumptions.clone(),
+            limits: request.limits,
+        };
+        let mut result =
+            match context.solve_with_steps(&request.problem.equation, &request.target_variable) {
+                Ok(result) => result,
+                Err(error) => {
+                    return SolveResult {
+                        exact_solution: SolutionSet::Empty,
+                        display_solution: String::new(),
+                        steps: Vec::new(),
+                        verification: FinalVerification::Unavailable {
+                            reason: error.to_string(),
+                        },
+                        error: Some(error),
+                    };
+                }
+            };
+        if request.explanation_level == ExplanationLevel::Detailed {
+            for step in &mut result.steps {
+                let statement = &step.mathematical_rule.statement;
+                if !statement.is_empty() && !step.explanation.contains(statement) {
+                    step.explanation = format!("{} {statement}", step.explanation);
+                }
+            }
+        }
+        result
     }
 
     /// Solves a linear system over the rationals.

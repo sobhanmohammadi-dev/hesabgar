@@ -36,6 +36,12 @@ canonical expression text, changed-region IDs with side and span data,
 operation data, rules, conditions, verification, and solution sets. Node ID
 maps are not stored because they are derived from canonical equation sides.
 
+`SolveRequest` carries the initial `MathState`, target symbol, explanation
+level (`ExplanationLevel::Compact` or `ExplanationLevel::Detailed`), and
+resource limits. `Context::solve_request` runs the same engine and returns a
+`SolveResult`; detailed explanations append the rule statement, and errors
+are returned in `SolveResult::error` with an `Unavailable` verification.
+
 Limits of the current slices:
 
 - Canonical `Expr` folds numeric arithmetic. For `2*x + 5 = 15`, step 1
@@ -48,9 +54,10 @@ Limits of the current slices:
 - Source spans are empty because parsed AST spans are not stored yet.
 - Deserializing a non-null `error` payload is rejected because `MathError`
   carries static strings; all successful results round-trip.
-- Explanation levels, solve requests, cancellation, cross-step node
-  reconciliation, non-linear traces, and candidate-solution traces are not
-  implemented.
+- Cancellation, cross-step node reconciliation, non-linear traces, and
+  candidate-solution traces are not implemented. A failed `solve_request`
+  reports `SolutionSet::Empty` with the error populated; callers must check
+  the error before using `exact_solution`.
 
 ## 2. Target data model (proposed, v0.3.0)
 
