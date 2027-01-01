@@ -2,7 +2,7 @@
 # Check the version policy for the workspace crates.
 #
 # Rules:
-#   1. Tusi and hesabgar-core versions must be 0.MINOR.PATCH.
+#   1. Workspace crate versions must be 0.MINOR.PATCH.
 #   2. No version at or above 1.0.0 is allowed.
 #   3. The workspace Cargo.lock must contain the same version for each crate.
 #   4. If a release ref is given (branch name or tag), it must be v0.x.y and
@@ -18,6 +18,8 @@ crate_dir=$(cd "${script_dir}/.." && pwd)
 repo_root=$(cd "${crate_dir}/../.." && pwd)
 manifest="${crate_dir}/Cargo.toml"
 core_manifest="${repo_root}/crates/hesabgar-core/Cargo.toml"
+workspace_manifest="${repo_root}/crates/hesabgar-workspace/Cargo.toml"
+desktop_manifest="${repo_root}/apps/hesabgar-desktop/Cargo.toml"
 lockfile="${repo_root}/Cargo.lock"
 
 read_version() {
@@ -78,7 +80,11 @@ check_crate() {
 tusi_version=$(read_version "${manifest}")
 check_crate "tusi" "${manifest}"
 check_crate "hesabgar-core" "${core_manifest}"
+check_crate "hesabgar-workspace" "${workspace_manifest}"
+check_crate "hesabgar-desktop" "${desktop_manifest}"
 core_version=$(read_version "${core_manifest}")
+workspace_version=$(read_version "${workspace_manifest}")
+desktop_version=$(read_version "${desktop_manifest}")
 
 if [[ $# -ge 1 ]]; then
     ref="$1"
@@ -88,4 +94,4 @@ if [[ $# -ge 1 ]]; then
     fi
 fi
 
-echo "version check passed: tusi ${tusi_version}, hesabgar-core ${core_version} (< 1.0.0)"
+echo "version check passed: tusi ${tusi_version}, hesabgar-core ${core_version}, hesabgar-workspace ${workspace_version}, hesabgar-desktop ${desktop_version} (< 1.0.0)"

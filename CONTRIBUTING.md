@@ -17,7 +17,16 @@ cargo build --workspace --examples --benches
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 bash crates/tusi/scripts/check-version.sh
 cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify
+cargo package --manifest-path crates/hesabgar-core/Cargo.toml --allow-dirty --no-verify
+cargo package --manifest-path crates/hesabgar-workspace/Cargo.toml --allow-dirty --no-verify --list
+cargo +1.85.0 check --workspace --all-targets --locked
 ```
+
+The `.cargo/config.toml` file sets the resolver to prefer Rust 1.85
+compatible dependency versions. Keep `Cargo.lock` compatible with Rust 1.85
+when adding desktop dependencies. Full packaging of `hesabgar-workspace` waits
+until its internal `hesabgar-core` dependency is published, so CI checks its
+package file list instead.
 
 Do not use `cargo test --all-targets` for timing: it runs the custom
 `harness = false` benchmark binaries in debug mode. Use
@@ -30,7 +39,8 @@ Do not use `cargo test --all-targets` for timing: it runs the custom
 - Every operation must have documented domains, restrictions, and error
   behavior. Never claim unsupported capability.
 - Keep the mathematical core independent of desktop, mobile, web, graphics,
-  and OS APIs.
+  and OS APIs. `tusi`, `hesabgar-core`, and `hesabgar-workspace` must not
+  depend on GUI crates; only `apps/hesabgar-desktop` may use `egui`/`eframe`.
 - Prefer no new runtime dependency. Justify any new dependency.
 - Do not silence warnings with blanket allowances.
 - Do not add `unsafe` code.

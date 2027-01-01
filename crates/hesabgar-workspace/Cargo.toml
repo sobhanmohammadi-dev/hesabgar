@@ -1,0 +1,18 @@
+[package]
+name = "hesabgar-workspace"
+version = "0.6.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Visual workspace document model, layout helpers, and versioned serialization for hesabgar."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/sobhanmohammadi-dev/hesabgar"
+documentation = "https://docs.rs/hesabgar-workspace"
+readme = "README.md"
+keywords = ["workspace", "desktop", "model", "serialization"]
+categories = ["gui"]
+
+[dependencies]
+hesabgar-core = { version = "=0.5.0", path = "../hesabgar-core" }
+
+[dev-dependencies]
+proptest = "=1.6.0"

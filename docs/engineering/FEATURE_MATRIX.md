@@ -1,6 +1,6 @@
 # Feature implementation matrix
 
-- Status: updated for hesabgar v0.5.0 branch / Tusi 0.4.0 / hesabgar-core 0.5.0
+- Status: updated for hesabgar v0.6.0 branch / Tusi 0.4.0 / hesabgar-core 0.5.0 / hesabgar-workspace 0.6.0 / hesabgar-desktop 0.6.0
 - Date: 2027-01-01
 
 Legend:
@@ -61,16 +61,16 @@ A capability is not marked complete merely because a function exists.
 | Finite set operations | Implemented within documented scope | `Set` at `tusi::Set` / `tusi::set` with canonical `Expr` elements, equality, cardinality, membership, union, intersection, difference, subset/superset methods, `Context::parse_set`, `Context::evaluate_set_relation`, and `tusi-set-v1:` serialization; no infinite sets, sets of sets, complement, symmetric difference, or set-builder notation |
 | Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests; `tusi-set-v1:` set serialization round-trips through `Context::deserialize_set` |
 | Step/result serialization | Partial | `Step::serialize`, `SolveResult::serialize`, `Context::deserialize_step`, `Context::deserialize_solve_result`, and `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`) use compact JSON with round-trip tests including state side spans; `hesabgar-core` solve responses expose per-step and full-result `tusi-step-v1:` documents; non-null `MathError` payloads cannot be deserialized |
-| Application services | Implemented within documented scope | `hesabgar-core` 0.5.0 provides typed `ServiceRequest`/`ServiceResponse`/`ServiceResult`, `Service` execution for evaluate/expression/solve/set/set-relation requests, Tusi public-API-only integration, diagnostics mapping, stable error kinds, `hesabgar-service-v1:` strict JSON contracts, `execute_serialized`, and embedded Tusi serialization; tests in `crates/hesabgar-core/tests/service.rs` (8) and `contract_properties.rs` (1 property test, 64 cases); validator diagnostics currently have `null` spans; no desktop frontend consumes the service yet |
-| Workspace document serialization | Missing | No desktop workspace |
-| Desktop application | Missing | No UI code or framework choice yet |
-| Cross-platform core | Implemented | Pure Rust std, no OS/UI deps, no unsafe; only Linux x86_64 run locally |
+| Application services | Implemented within documented scope | `hesabgar-core` 0.5.0 provides typed `ServiceRequest`/`ServiceResponse`/`ServiceResult`, `Service` execution for evaluate/expression/solve/set/set-relation requests, Tusi public-API-only integration, diagnostics mapping, stable error kinds, `hesabgar-service-v1:` strict JSON contracts, `execute_serialized`, and embedded Tusi serialization; tests in `crates/hesabgar-core/tests/service.rs` (8) and `contract_properties.rs` (1 property test, 64 cases); validator diagnostics currently have `null` spans; desktop workspace previews consume the service through the workspace crate |
+| Workspace document serialization | Implemented within documented scope | `hesabgar-workspace` 0.6.0 provides `Workspace`, `WorkspaceObject`, stable monotonic `ObjectId`, kinds expression/equation/set/note, position/size/z-order, bounds and limits, structural `validate`, and strict versioned `hesabgar-workspace-v1:` JSON serialization with schema and invariant validation on load; tests in `crates/hesabgar-workspace/tests/workspace.rs` and 2 property tests in `workspace_properties.rs` |
+| Desktop application | Partial: implemented foundation, GUI not visually run | `apps/hesabgar-desktop` 0.6.0 uses `egui`/`eframe` 0.32.3 (ADR-0011) with toolbar, toolbox/palette, grid canvas, inspector, and status bar; object add/select/drag/snap/front/delete, pan, wheel zoom, expression composition, title/content editing, validation previews, and fixed-file Save/Load exist; app compiles, 2 unit tests and portable workspace tests pass, but visual rendering and pointer/keyboard/wheel interaction were not exercised in the headless cloud environment; no wires, undo/redo, animations, accessibility, or native file dialog yet |
+| Cross-platform core | Implemented | `tusi`, `hesabgar-core`, and `hesabgar-workspace` use only portable Rust/std with no UI/OS deps and no `unsafe`; desktop GUI dependencies are confined to `apps/hesabgar-desktop`; local Linux x86_64 checks passed with Rust 1.101.0 and `cargo +1.85.0 check`; GUI not launched
 | Fuzz testing | Partial | `fuzz/` has `cargo-fuzz` targets for expression parsing, relation parsing, and deserialization; excluded from workspace and not executed yet because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 | Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
 | Golden transformation tests | Partial | Linear trace, four-step unevaluated arithmetic `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, irrational `x^2 = 2` and `x^2 = 8` formula traces, source spans, cancellation, cross-step shared-node, and serialization tests exist in `tests/steps.rs`; broader polynomial golden cases are still missing |
 | Benchmarks | Partial | 4 custom benchmark binaries; archived v0.4.0 data, local v0.0.1, v0.0.2, and v0.2.0 symbolic runs; v0.4.0 adds `sets` benchmark cases (parse, union, intersection, difference, membership, subset, serialize round-trip); no step/result benchmarks |
 | CI | Configuration complete in v0.0.1 | Workflows at root for main/v0.* and MSRV 1.85; not executed by Actions in this session |
-| Security | Good baseline | No unsafe, no unresolved TODO markers, no runtime deps; RustSec `cargo audit` not run locally |
+| Security | Good baseline | No `unsafe` in workspace crate sources; `tusi`, `hesabgar-core`, and `hesabgar-workspace` have no external runtime deps beyond path crates; desktop app pins eframe 0.32.3 with an MSRV-compatible lockfile; RustSec `cargo audit` not run locally |
 
 ## Summary
 
@@ -78,24 +78,30 @@ Tusi 0.4.0 with the v0.1.0 through v0.3.0 changes has a solid exact-arithmetic
 and refined symbolic foundation. Real nth roots, rational-exponent evaluation, display
 precision/rounding, the parser/normalization layer, scope/validation
 diagnostics, and state-local node identity are implemented and tested.
-`v0.2.0`, `v0.3.0`, `v0.4.0`, and `v0.5.0` are complete: seven reusable
-algebraic identity rules apply in both directions, checked factorization
-extracts content, multivariate common monomials, and rational linear factors,
-bounded radical extraction, rationalization, and products are implemented,
-the step API emits linear, nonlinear, repeated-root, and verifiable
-irrational quadratic traces with source spans, serialization, cancellation,
-and original-equation verification, finite sets support canonical literals,
-membership, equality, cardinality, union, intersection, difference,
-subset/superset relations, and versioned serialization, and
+`v0.2.0`, `v0.3.0`, `v0.4.0`, `v0.5.0`, and `v0.6.0` are complete: seven
+reusable algebraic identity rules apply in both directions, checked
+factorization extracts content, multivariate common monomials, and rational
+linear factors, bounded radical extraction, rationalization, and products are
+implemented, the step API emits linear, nonlinear, repeated-root, and
+verifiable irrational quadratic traces with source spans, serialization,
+cancellation, and original-equation verification, finite sets support
+canonical literals, membership, equality, cardinality, union, intersection,
+difference, subset/superset relations, and versioned serialization,
 `hesabgar-core` provides the public-API-only application service boundary
-with typed requests/responses, diagnostics integration, embedded
-Tusi transformation serialization, and versioned `hesabgar-service-v1:`
-contracts. The project is not yet a complete mathematical assistant:
+with typed requests/responses, diagnostics integration, embedded Tusi
+transformation serialization, and versioned `hesabgar-service-v1:` contracts,
+and `hesabgar-workspace` plus `apps/hesabgar-desktop` provide the visual
+workspace foundation with stable object IDs, a separate versioned
+`hesabgar-workspace-v1:` document, viewport/grid layout, toolbox and
+expression composition, canvas drag/pan/zoom, inspector previews, and
+Save/Load. The project is not yet a complete mathematical assistant:
 infinite sets, sets of sets, universal and complement operations,
 moved-node cross-step identity, irreducible quadratics with a linear term,
 no-real-solution traces, root-multiplicity reporting, complete
 type/operand validation, unexecuted fuzz targets, input declaration/assignment
 syntax, general symbolic radical simplification, full multivariate and
-higher-degree irreducible factorization, validator diagnostic spans, and the
-desktop workspace are still missing. The v0.0.1 exponent simplification
-defect is fixed and covered by regression tests.
+higher-degree irreducible factorization, validator diagnostic spans, visual
+connection wires, automatic graph layout, undo/redo, animations,
+accessibility, native file dialogs, and visual desktop GUI verification are
+still missing. The v0.0.1 exponent simplification defect is fixed and
+covered by regression tests.

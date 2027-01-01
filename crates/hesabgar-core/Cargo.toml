@@ -12,7 +12,7 @@ keywords = ["math", "services", "symbolic", "contracts"]
 categories = ["science", "mathematics"]
 
 [dependencies]
-tusi = { path = "../tusi" }
+tusi = { version = "=0.4.0", path = "../tusi" }
 
 [dev-dependencies]
 proptest = "=1.6.0"

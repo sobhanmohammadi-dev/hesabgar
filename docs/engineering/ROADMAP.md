@@ -1,8 +1,8 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.5.0 (complete on branch `v0.5.0`; v0.6.0 not started)
-- Current crate baselines: `tusi` 0.4.0 and `hesabgar-core` 0.5.0
+- Current milestone: v0.6.0 (complete on branch `v0.6.0`; v0.7.0 not started)
+- Current crate baselines: `tusi` 0.4.0, `hesabgar-core` 0.5.0, `hesabgar-workspace` 0.6.0, `hesabgar-desktop` 0.6.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
 - Branch policy: version branch per milestone (`v0.0.1`, `v0.0.2`,
@@ -431,8 +431,9 @@ Documented limits carried forward (not gate failures):
   errors remain failures.
 - Validator diagnostics have `span_start`/`span_end` as `null` because the
   public Tusi validation API does not attach source spans yet.
-- No desktop or frontend consumes the service yet. Application integration,
-  workspace persistence, and UI remain in later milestones.
+- At v0.5.0 no desktop or frontend consumed the service yet. v0.6.0 adds
+  the workspace preview consumer; broader application integration and UI
+  remain in later milestones.
 
 Exit criteria status (all met for the documented service scope):
 
@@ -445,17 +446,72 @@ Exit criteria status (all met for the documented service scope):
 | Diagnostics integration | Tusi diagnostics are mapped into `ServiceDiagnostic` and serialized; tests cover a successful response with `E003` and a failing domain request |
 | Transformation serialization | Solve responses expose `step_documents` and `result_document`; expression/set responses expose Tusi serialization prefixes |
 
-## v0.6.0 — Desktop workspace foundation
+## v0.6.0 — Desktop workspace foundation (complete on branch `v0.6.0`)
 
-- Framework selection decision record.
-- Main window/layout, mathematical workspace, object toolbox,
-  drag-and-drop, visual object model, expression composition.
-- Versioned workspace document model separate from AST, with stable object
-  IDs and validation on load.
+- Framework decision record: `docs/adr/0011-desktop-framework-egui-eframe.md`
+  selects `egui`/`eframe` 0.32.3 with the glow renderer for
+  `apps/hesabgar-desktop`. GUI dependencies stay in that app crate only.
+  `.cargo/config.toml` sets the resolver to prefer Rust 1.85 compatible
+  dependency versions, and the lockfile passes `cargo +1.85.0 check`.
+- New portable crate `crates/hesabgar-workspace` 0.6.0 (runtime dependency
+  only on `hesabgar-core`, no UI/OS dependency, no `unsafe`):
+  - visual document model with `Workspace`, `WorkspaceObject`, stable
+    monotonic `ObjectId` values, `ObjectKind` (`Expression`, `Equation`,
+    `Set`, `Note`), position, size, z-order, add/remove/move/resize/title/
+    content/front/hit-test operations, bounds and limits, and structural
+    validation;
+  - layout helpers: `Viewport` world/screen transforms, pan, clamped zoom,
+    zoom around a screen anchor, reset, grid snapping (`snap_to_grid`,
+    `snap_point`);
+  - strict versioned workspace document format `hesabgar-workspace-v1:`
+    with schema checks and validation on load;
+  - service-backed `ObjectPreview` validation for expressions, equations,
+    sets, and notes.
+- New desktop shell `apps/hesabgar-desktop` 0.6.0:
+  - main window 1280 x 800 with toolbar, left object toolbox and expression
+    palette, center grid canvas, right inspector, and bottom status bar;
+  - add expression/equation/set/note objects, select, drag with grid
+    snapping, bring to front, delete, pan by empty-space or middle-button
+    drag, wheel zoom around the pointer, zoom buttons, and reset view;
+  - expression composition palette inserts variables, operators, brackets,
+    set symbols, and relation symbols into the selected math object;
+  - inspector edits title/content and shows position, size, validation
+    preview, and diagnostics;
+  - Save/Load uses `hesabgar-workspace.hesab` and keeps the current
+    workspace when loading fails.
+- Tests: `crates/hesabgar-workspace/tests/workspace.rs` (7 tests),
+  `crates/hesabgar-workspace/tests/workspace_properties.rs` (2 property
+  tests), one `hesabgar-workspace` doc test, and two `hesabgar-desktop`
+  unit tests for palette token append and card text truncation.
+- Documentation: `docs/adr/0011-desktop-framework-egui-eframe.md` and
+  `docs/engineering/DESKTOP_WORKSPACE.md`, plus updated architecture,
+  feature matrix, testing, README, changelogs, version check, CI, and
+  contributing guide.
 
-Exit criteria: users can create and arrange basic mathematical objects;
-workspace model is separate from engine AST; basic expressions can be
-constructed and validated.
+Documented limits carried forward (not gate failures):
+
+- The cloud environment is headless. The desktop app compiles and its pure
+  helpers and workspace layer are tested, but the GUI was not launched or
+  visually inspected. Pointer, keyboard, wheel, panel, and rendering checks
+  need a desktop session.
+- No connection wires, automatic graph layout, undo/redo, animations,
+  reduced-motion mode, accessibility support (`accesskit` is disabled in the
+  foundation feature set), or native file dialog exist yet.
+- Save/Load uses a fixed file in the current working directory rather than a
+  user-selected path.
+- Workspace load validates structure only; mathematical content is checked
+  through service previews. Equation previews use target symbol `x` and are
+  validation previews, not the v0.7.0 interactive step interface.
+
+Exit criteria status (met for the documented v0.6.0 scope):
+
+| Criterion | Evidence |
+| --- | --- |
+| Users can create and arrange basic mathematical objects | Toolbox adds four object kinds; canvas hit testing, selection, drag-to-move with grid snapping, bring-to-front, delete, inspector editing, pan, and zoom are implemented; `tests/workspace.rs` verifies IDs, z-order, movement, resizing, limits, and snapping. GUI interaction was not visually run in the headless environment. |
+| Workspace model is separate from engine AST | `hesabgar-workspace` stores IDs, kind, text, position, and size only; it depends only on `hesabgar-core` 0.5.0 public service API and has no UI/OS dependency; `hesabgar-desktop` stores no AST. |
+| Basic expressions can be constructed and validated | Palette token append and content editing are implemented; `preview_object` validates expressions, equations, sets, and notes through the service; `tests/workspace.rs::previews_validate_objects_through_the_service` covers valid, invalid, diagnostic, empty, equation, set, and note cases. |
+| Framework selection decision record | `docs/adr/0011-desktop-framework-egui-eframe.md` records options, decision, and consequences. |
+| Versioned workspace document model with stable IDs and validation on load | `hesabgar-workspace-v1:` strict JSON codec; `tests/workspace.rs::document_loading_rejects_bad_schema_and_invalid_workspaces` covers schema, duplicate/zero/out-of-range IDs, next_id errors, bounds, sizes, and text limits; property test covers valid round-trips. |
 
 ## v0.7.0 — Interactive solving and animation
 
@@ -491,7 +547,8 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-v0.5.0 is complete on branch `v0.5.0`; push it and start branch `v0.6.0`
-for the desktop workspace foundation. `v0.1.0`, `v0.2.0`, `v0.3.0`, and
-`v0.4.0` are complete. v0.1.0 optional hardening and fuzz execution remain
-open maintenance items.
+v0.6.0 is complete on branch `v0.6.0`; push it and start branch `v0.7.0`
+for interactive solving and animation. `v0.1.0`, `v0.2.0`, `v0.3.0`,
+`v0.4.0`, and `v0.5.0` are complete. A desktop visual check of the v0.6.0
+shell, v0.1.0 optional hardening, and fuzz execution remain open maintenance
+items.

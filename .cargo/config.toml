@@ -1,0 +1,3 @@
+[resolver]
+# Prefer dependency versions compatible with the workspace rust-version.
+incompatible-rust-versions = "fallback"

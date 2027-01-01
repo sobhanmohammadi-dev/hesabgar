@@ -1,9 +1,9 @@
 # Testing strategy and current results
 
-- Status: local verification on hesabgar v0.5.0 branch / Tusi 0.4.0 / hesabgar-core 0.5.0
+- Status: local verification on hesabgar v0.6.0 branch / Tusi 0.4.0 / hesabgar-core 0.5.0 / hesabgar-workspace 0.6.0 / hesabgar-desktop 0.6.0
 - Date: 2027-01-01
 - Environment: Linux 4.19.0-gvisor x86_64, 2 vCPU, 4 GiB RAM,
-  rustc 1.101.0, cargo 1.101.0
+  rustc 1.101.0, cargo 1.101.0, and rustc 1.85.0 for the MSRV check
 
 ## 1. Quality workflow
 
@@ -18,7 +18,13 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 bash crates/tusi/scripts/check-version.sh
 cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify
 cargo package --manifest-path crates/hesabgar-core/Cargo.toml --allow-dirty --no-verify
+cargo package --manifest-path crates/hesabgar-workspace/Cargo.toml --allow-dirty --no-verify --list
+cargo +1.85.0 check --workspace --all-targets --locked
 ```
+
+`.cargo/config.toml` sets `resolver.incompatible-rust-versions = "fallback"`
+so the lockfile keeps desktop transitive dependencies compatible with Rust
+1.85. `hesabgar-desktop` is `publish = false` and is not packaged.
 
 `cargo test --workspace` does not execute the `harness = false` benchmarks.
 Use `cargo bench --workspace` only for performance work; do not use
@@ -37,13 +43,15 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 163 integration + 157 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 172 integration + 2 desktop unit + 158 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
-| Example runs | not re-run in this slice; examples build | build pass |
+| Example runs | not re-run in this slice; examples build and the desktop binary builds | build pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
-| Version policy | `bash crates/tusi/scripts/check-version.sh` | pass: tusi 0.4.0 and hesabgar-core 0.5.0 < 1.0.0 |
-| Package | `cargo package` check for both `crates/tusi` and `crates/hesabgar-core` | pass |
-| Benchmarks | not re-run for v0.5.0; the service crate adds no benchmark targets; v0.4.0 `sets` release output remains at `docs/engineering/benchmarks/v0.4.0-local.txt` (symbolic archive v0.2.0-local.txt retained) |
+| MSRV | `cargo +1.85.0 check --workspace --all-targets --locked` | pass with Rust 1.85.0 |
+| Version policy | `bash crates/tusi/scripts/check-version.sh` | pass: tusi 0.4.0, hesabgar-core 0.5.0, hesabgar-workspace 0.6.0, hesabgar-desktop 0.6.0 < 1.0.0 |
+| Package | full `cargo package --no-verify` for `crates/tusi` and `crates/hesabgar-core`; `cargo package --no-verify --list` for `crates/hesabgar-workspace` | pass; workspace full packaging waits until its internal `hesabgar-core` dependency is published; desktop is `publish = false` |
+| Benchmarks | not re-run for v0.6.0; no benchmark changes were added; v0.4.0 `sets` release output remains at `docs/engineering/benchmarks/v0.4.0-local.txt` (symbolic archive v0.2.0-local.txt retained) |
+| GUI launch | not run; cloud environment is headless | unverified |
 
 The initial baseline run before packaging fixes was executed inside
 `crates/tusi` because the root manifest was misnamed; after fixes the same
@@ -79,27 +87,36 @@ Integration tests (`crates/hesabgar-core/tests/`):
 | `service.rs` | 8 | exact/approximate evaluation and display metadata, all six expression operations through Tusi, diagnostic mapping/serialization, solve traces and `tusi-step-v1:` documents plus `Context::deserialize_solve_result`, set normalization/relations, parse/limit/math error mapping, versioned request/response round-trips for every request kind, safe `execute_serialized`, invalid request/response document rejection |
 | `contract_properties.rs` | 1 property test (64 cases) | arbitrary request serialization round-trip, service response serialization round-trip, prefix checks, and canonical re-serialization for all request kinds |
 
-Total: 163 integration tests and 157 doc tests (154 Tusi integration + 9 hesabgar-core integration; 156 Tusi doc + 1 hesabgar-core doc).
+Integration tests (`crates/hesabgar-workspace/tests/`):
+
+| File | Count | Covers |
+| --- | ---: | --- |
+| `workspace.rs` | 7 | stable IDs and z-order, mutation bounds/size/text/object limits, viewport transforms/pan/zoom anchor/clamping, grid snapping and invalid grids, serialization round-trip for all object kinds and special strings, schema and validation failures on load, service-backed previews (valid, invalid, diagnostics, empty, equation, set, note) |
+| `workspace_properties.rs` | 2 property tests (64 cases each) | arbitrary workspace document serialization round-trip and canonical re-serialization; viewport world/screen round-trip and zoom-anchor preservation |
+
+Desktop unit tests (`apps/hesabgar-desktop/src/app.rs`): 2 tests for palette token append and card text truncation.
+
+Total: 172 integration tests, 2 desktop unit tests, and 158 doc tests (154 Tusi + 9 hesabgar-core + 9 hesabgar-workspace integration; 156 Tusi + 1 hesabgar-core + 1 hesabgar-workspace doc).
 
 Other:
 
-- 157 doctests on public items, including all major types and APIs.
-- 0 unit tests in `src/` (all testing is integration or documentation
-  based).
-- 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
-  `stage4`.
+- 158 doctests on public items, including all major types and APIs.
+- 2 unit tests in the desktop binary for pure UI helpers; no other unit
+  tests inside `src/`.
+- 5 Tusi examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
+  `stage4`. One desktop binary: `hesabgar-desktop`.
 - Fuzz targets exist under `fuzz/` for expression parsing, relation parsing,
   and deserialization, but they are excluded from the workspace and were not
   executed because `cargo-fuzz` and nightly were unavailable. No differential
-  test harness and no desktop tests.
+  test harness and no GUI interaction tests.
 
 ## 4. Coverage against verification methods
 
 | Method | Current state |
 | --- | --- |
-| Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; finite set literals, normalization, membership, operations, relations, and serialization in `tests/sets.rs`; linear and nonlinear step traces, irrational quadratic formula traces, source spans, cancellation, candidate checks, shared-node links, and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
-| Property-based testing | 24 proptest tests: 23 in Tusi (rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation, finite set operation laws, and finite set relation agreement) and 1 in hesabgar-core for arbitrary service request/response serialization round-trips (64 cases); no solver properties yet |
+| Unit testing | 2 pure-helper unit tests in `apps/hesabgar-desktop/src/app.rs` (palette append, card text truncation); all other tests are integration or documentation based |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; finite set literals, normalization, membership, operations, relations, and serialization in `tests/sets.rs`; linear and nonlinear step traces, irrational quadratic formula traces, source spans, cancellation, candidate checks, shared-node links, and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs`; service requests/diagnostics/contracts in `hesabgar-core/tests/service.rs`; workspace IDs, layout, snapping, versioned load/save, loads rejected on bad schema/invariants, and service-backed previews in `hesabgar-workspace/tests/workspace.rs` |
+| Property-based testing | 26 proptest tests: 23 in Tusi (rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation, finite set operation laws, and finite set relation agreement), 1 in hesabgar-core for arbitrary service request/response serialization round-trips (64 cases), and 2 in hesabgar-workspace for document round-trips and viewport/zoom-anchor invariants (64 cases each); no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | Linear trace, four-step deferred-arithmetic golden sequence for `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, irrational `x^2 = 2` and `x^2 = 8` traces, source-span checks, and serialization round-trip tests exist in `tests/steps.rs`; broader nonlinear golden cases are missing |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
@@ -150,6 +167,12 @@ The property suite verifies, among others:
   `hesabgar-service-v1:`, deserialize to equal requests, and re-serialize
   identically; service responses for those requests serialize and
   deserialize to equal responses; the property runs 64 cases.
+- workspace document round-trips: arbitrary valid workspaces with 0 to 5
+  objects serialize to `hesabgar-workspace-v1:`, deserialize to equal
+  workspaces, re-serialize identically, and validate; 64 cases.
+- viewport layout invariants: world->screen->world round-trips within
+  tolerance and `zoom_at` keeps the anchored world point fixed for random
+  pan, zoom, point, anchor, and zoom factors; 64 cases.
 
 Properties are only applied under stated preconditions (for example nonzero
 denominator). Further properties for solving correctness remain to be added.
@@ -220,12 +243,23 @@ denominator). Further properties for solving correctness remain to be added.
   `MathError::Unsupported`; serialized solve documents are tested for valid
   and malformed service-level responses, while detailed cross-field
   tampering of embedded `tusi-step-v1:` documents is left to Tusi's own
-  decoder tests. No desktop/frontend integration tests exist because no
-  frontend exists yet. Goldens and package metadata were not checked by
-  external publishing.
-- Cross-platform/CI execution: only local `x86_64-unknown-linux-gnu` with
-  Rust 1.101.0 was run; MSRV 1.85 and other operating systems were not run
-  in this session. GitHub Actions workflows were not executed.
+  decoder tests. Goldens and package metadata were not checked by external
+  publishing. Full `cargo package` for `hesabgar-workspace` fails while its
+  internal `hesabgar-core` dependency is unpublished, so CI checks its
+  package file list only.
+- Desktop workspace: the GUI was not launched in the headless environment.
+  Pointer drag, middle-button pan, wheel zoom, inspector editing, Save/Load
+  through the fixed file, panel resizing, fonts/glyphs, and rendering need a
+  real desktop check. The pure workspace model, viewport, snapping, file
+  format, load validation, previews, and two text helpers are tested. No
+  visual wire interactions, undo/redo, animations, accessibility, or native
+  file dialogs exist yet. The workspace file does not store camera,
+  selection, or preview caches.
+- Cross-platform/CI execution: local `x86_64-unknown-linux-gnu` checks ran
+  with Rust 1.101.0 and `cargo +1.85.0 check --workspace --all-targets
+  --locked` passed with Rust 1.85.0. Other operating systems and a desktop
+  display session were not run. GitHub Actions workflows were not executed.
+  The desktop dependency tree was not checked with `cargo audit`.
 - `cargo audit` was not available; no RustSec advisory scan was executed
   locally.
 

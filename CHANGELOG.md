@@ -2,9 +2,13 @@
 
 All notable changes to the hesabgar workspace and application are recorded
 in this file. Tusi crate changes are recorded separately in
-[`crates/tusi/CHANGELOG.md`](crates/tusi/CHANGELOG.md), and
-`hesabgar-core` changes are recorded in
-[`crates/hesabgar-core/CHANGELOG.md`](crates/hesabgar-core/CHANGELOG.md).
+[`crates/tusi/CHANGELOG.md`](crates/tusi/CHANGELOG.md),
+`hesabgar-core` changes in
+[`crates/hesabgar-core/CHANGELOG.md`](crates/hesabgar-core/CHANGELOG.md),
+`hesabgar-workspace` changes in
+[`crates/hesabgar-workspace/CHANGELOG.md`](crates/hesabgar-workspace/CHANGELOG.md),
+and `hesabgar-desktop` changes in
+[`apps/hesabgar-desktop/CHANGELOG.md`](apps/hesabgar-desktop/CHANGELOG.md).
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The project follows Semantic Versioning within the `0.x.y` series; versions
@@ -146,8 +150,35 @@ at or above `1.0.0` are not permitted during this roadmap.
   integration tests in `crates/hesabgar-core/tests/service.rs`, one property
   test in `crates/hesabgar-core/tests/contract_properties.rs`, one doc test,
   and the contract specification in `docs/engineering/SERVICE_API.md`.
-- Version check script now validates both `tusi` 0.4.0 and `hesabgar-core`
-  0.5.0 against the `< 1.0.0` policy and `Cargo.lock`.
+- `v0.6.0` desktop workspace foundation: new workspace-level ADR
+  `docs/adr/0011-desktop-framework-egui-eframe.md` selects `egui`/`eframe`
+  0.32.3 with the glow renderer for a native Rust desktop shell. New
+  portable crate `crates/hesabgar-workspace` 0.6.0 (runtime dependency only
+  on `hesabgar-core`, no UI/OS dependency, no `unsafe`) provides `Workspace`,
+  `WorkspaceObject`, stable monotonic `ObjectId`, expression/equation/set/
+  note kinds, title/content/position/size/z-order, add/remove/move/resize/
+  front/hit-test operations, bounds and limits, structural validation,
+  `Viewport` world/screen transforms, pan, clamped zoom, zoom around a screen
+  anchor, grid snapping, strict versioned `hesabgar-workspace-v1:` document
+  serialization with validation on load, and service-backed `ObjectPreview`
+  validation. New desktop shell `apps/hesabgar-desktop` 0.6.0 provides the
+  main window layout (toolbar, object toolbox and expression composition
+  palette, grid canvas, inspector, status bar), object creation, selection,
+  drag-to-move with grid snapping, bring-to-front, delete, canvas pan, wheel
+  zoom, title/content editing, validation previews and diagnostics, and
+  fixed-file `hesabgar-workspace.hesab` Save/Load. Tests: 7 integration and
+  2 property tests plus 1 doc test in `hesabgar-workspace`, and 2 desktop
+  unit tests. `.cargo/config.toml` keeps dependencies compatible with Rust
+  1.85; `cargo +1.85.0 check --workspace --all-targets --locked` passes.
+  Documentation: `DESKTOP_WORKSPACE.md`, updated architecture, feature
+  matrix, testing, README, CONTRIBUTING, changelogs, CI, and version check.
+  Limit: the GUI was compiled and helper/model tests passed, but the headless
+  cloud environment did not launch or visually inspect the window; wires,
+  undo/redo, animations, accessibility, and native file dialogs are still
+  missing.
+- Version check script now validates `tusi` 0.4.0, `hesabgar-core` 0.5.0,
+  `hesabgar-workspace` 0.6.0, and `hesabgar-desktop` 0.6.0 against the
+  `< 1.0.0` policy and `Cargo.lock`.
 
 ### Fixed
 

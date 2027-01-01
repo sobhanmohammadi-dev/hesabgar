@@ -59,3 +59,4 @@ jobs:
         run: |
           cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify
           cargo package --manifest-path crates/hesabgar-core/Cargo.toml --allow-dirty --no-verify
+          cargo package --manifest-path crates/hesabgar-workspace/Cargo.toml --allow-dirty --no-verify --list

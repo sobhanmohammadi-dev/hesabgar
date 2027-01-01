@@ -1,8 +1,8 @@
 # Architecture
 
-- Status: current state for v0.5.0 branch, with planned boundaries marked
+- Status: current state for v0.6.0 branch, with planned boundaries marked
 - Date: 2027-01-01
-- Scope: hesabgar workspace and the Tusi mathematical crate
+- Scope: hesabgar workspace, Tusi, service and workspace crates, and desktop app
 
 ## 1. Product boundary
 
@@ -17,18 +17,22 @@ Current workspace:
 hesabgar/
 ├── Cargo.toml                  virtual workspace, resolver 2
 ├── Cargo.lock                  workspace lockfile
+├── .cargo/config.toml          MSRV-aware dependency resolver policy
 ├── .github/                    CI, security, issue and PR templates
+├── docs/adr/                   workspace-level architecture decisions
 ├── docs/engineering/           project engineering documents
 ├── fuzz/                       cargo-fuzz targets (excluded from workspace)
 ├── crates/tusi/                mathematical library (version 0.4.0)
-└── crates/hesabgar-core/       application services and contracts (0.5.0)
+├── crates/hesabgar-core/       application services and contracts (0.5.0)
+├── crates/hesabgar-workspace/  visual workspace model and layout (0.6.0)
+└── apps/hesabgar-desktop/      egui/eframe desktop shell (0.6.0)
 ```
 
-The workspace root is a virtual workspace and has no package version.
-Tusi keeps its own crate version (`0.4.0`), and `hesabgar-core` is at
-`0.5.0`. The hesabgar project milestone is `v0.5.0`. Both crates stay in
-the `0.x.y` series; versions at or above `1.0.0` are forbidden by the
-version policy.
+The workspace root is a virtual workspace and has no package version. Tusi
+keeps its own crate version (`0.4.0`), `hesabgar-core` is at `0.5.0`, and
+`hesabgar-workspace` and `hesabgar-desktop` are at `0.6.0`. The hesabgar
+project milestone is `v0.6.0`. All crates stay in the `0.x.y` series;
+versions at or above `1.0.0` are forbidden by the version policy.
 
 ## 2. Current Tusi architecture (implemented)
 
@@ -99,7 +103,11 @@ Dependency rules in the current implementation:
   `Factorization`, `Polynomial::factor_with_content`, and `Context::factor`.
 - No API in Tusi accepts a window, canvas, or UI event type.
 
-## 4. Service layer and planned architecture
+## 4. Service, workspace, and desktop layers
+
+The dependency flow is strictly one-way: `tusi` -> `hesabgar-core` ->
+`hesabgar-workspace` -> `apps/hesabgar-desktop` (the desktop app also calls
+`hesabgar-core` directly). Only the desktop app depends on GUI crates.
 
 The v0.5.0 service boundary is implemented in `crates/hesabgar-core`:
 
@@ -123,6 +131,20 @@ frontend or serialized hesabgar-service-v1: response
 validation diagnostics to serializable `ServiceDiagnostic` values, and
 encodes/decode requests and responses with a strict versioned JSON contract.
 See `SERVICE_API.md` for fields, error mapping, and guarantees.
+
+The v0.6.0 visual layer is implemented outside the engine:
+
+- `hesabgar-workspace` stores the visual document (`Workspace`,
+  `WorkspaceObject`, stable `ObjectId`, kinds, titles, text content, world
+  positions, card sizes, z-order), viewport transforms, grid snapping,
+  structural validation, `hesabgar-workspace-v1:` file format, and
+  service-backed `ObjectPreview` validation. It has no AST type and no UI/OS
+  dependency.
+- `apps/hesabgar-desktop` is an `egui`/`eframe` 0.32.3 shell (ADR-0011)
+  with toolbar, toolbox/palette, grid canvas, inspector, and status bar. It
+  handles pointer/keyboard input and calls only portable public APIs.
+- See `DESKTOP_WORKSPACE.md` for the model, layout formulas, window layout,
+  file schema, and interaction rules.
 
 The engine stays a pure Rust component. New mathematical functionality should
 be added to Tusi while it fits the existing math-core boundary, and moved to
@@ -166,11 +188,13 @@ Planned responsibility boundaries:
 | Solving and tracing | equation solving, candidate verification, step generation with stable node IDs | new `tusi::solve`/`tusi::steps` modules |
 | Sets | finite set model and operations | implemented in `tusi::set` (`Set`) |
 | Application services | request/response model, orchestration, diagnostics, versioned contracts | implemented in `crates/hesabgar-core` 0.5.0 |
-| Desktop workspace | visual document, toolbox, canvas, animation, input handling | later app, e.g. `apps/hesabgar-desktop` (v0.6.0+) |
+| Desktop workspace | visual document, toolbox, canvas, input handling | implemented in `crates/hesabgar-workspace` 0.6.0 and `apps/hesabgar-desktop` 0.6.0; animation and interactive steps remain for v0.7.0+ |
 
 Decisions recorded for this milestone:
 
-- Do not select a desktop framework in v0.0.1; no frontend exists.
+- Desktop framework selected in ADR-0011: `egui`/`eframe` 0.32.3 with the
+  glow renderer, confined to `apps/hesabgar-desktop`; portable crates keep
+  zero GUI/OS dependencies.
 - Keep the visual workspace document separate from the mathematical AST.
   The document model will reference AST nodes by stable IDs and will have
   its own versioned serialization.
@@ -190,6 +214,10 @@ Implemented:
 - `hesabgar-core` serializes service requests and responses with the strict
   `hesabgar-service-v1:` JSON contract; responses embed Tusi's
   `tusi-expr-v1:`, `tusi-set-v1:`, and `tusi-step-v1:` documents.
+- `hesabgar-workspace` serializes visual documents with the strict
+  `hesabgar-workspace-v1:` JSON contract and validates schema and structural
+  invariants on load. Math content is validated through service previews,
+  not stored as AST.
 - `Expr` and related types derive `Clone`, `Debug`, `PartialEq`, `Eq`,
   `Hash`, and `Ord` as appropriate; they are not wired to a serialization
   crate yet because Tusi has no runtime dependencies.
@@ -200,17 +228,20 @@ Implemented:
 
 Planned:
 
-- Workspace document serialization with versioned format and validation on
-  load. Never trust imported documents without validation.
-- Frontend integration over `hesabgar-core`; no desktop code exists yet.
+- Interactive solve-step UI, region highlighting, viewport focus, and
+  animation (v0.7.0).
+- Broader workspace workflows, undo/redo, native dialogs, and usability work
+  (v0.8.0+). Never trust imported documents without validation.
 
 ## 6. Cross-platform policy
 
 - Tusi uses only portable Rust and standard library operations. There are
   no OS-specific APIs, no file-system or network access, and no unsafe
-  code in the crate.
-- Future platform integrations (desktop, Android/iOS, WebAssembly) must use
-  adapter layers around the same public engine API.
+  code in the crate. `hesabgar-core` and `hesabgar-workspace` preserve the
+  no-UI/no-OS boundary.
+- The desktop app is the only crate with GUI dependencies (`egui`/`eframe`)
+  and local file I/O. Future platform integrations (Android/iOS/WebAssembly)
+  must use adapter layers around the same public APIs.
 - No global mutable state: `Context` is explicit and passed by the caller.
 - The numeric layer is deterministic; `Float` is finite IEEE 754 binary64
   with checked operations, and `Interval` widening is deterministic.
@@ -231,7 +262,10 @@ architectural gaps are:
 - `Scope` exists as a Rust API, but input text has no declaration or
   assignment statements;
 - parser fuzz targets exist under `fuzz/` but were not executed yet;
-- no application-service crate or desktop workspace yet;
+- the v0.6.0 desktop foundation exists and compiles, but GUI rendering and
+  pointer/keyboard interaction were not visually checked in the headless
+  environment; connection wires, automatic graph layout, undo/redo,
+  animations, accessibility, and native file dialogs are still missing;
 - radical simplification extracts numeric rational perfect-power factors,
   rationalizes numeric square-root denominators and numeric two-term
   square-root conjugates, and combines numeric square-root products within

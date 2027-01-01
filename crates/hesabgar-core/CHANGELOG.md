@@ -44,5 +44,5 @@ not create `1.0.0`.
   division-by-zero, overflow, and other errors are returned as failures.
 - Validator diagnostics have no source spans because Tusi's public
   validation API does not attach them yet.
-- No desktop frontend exists yet; the service crate is the application
-  boundary for later workspace milestones.
+- At v0.5.0 no desktop frontend existed yet; later workspace milestones
+  consume the service through the workspace crate.

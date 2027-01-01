@@ -6,14 +6,14 @@ and approximate arithmetic and symbolic computation.
 
 ## Current status
 
-- Project milestone: **v0.5.0 complete** on branch `v0.5.0` —
-  mathematical application services (`v0.0.2`, `v0.1.0`, `v0.2.0`,
-  `v0.3.0`, and `v0.4.0` are complete on their branches).
-- Crates: **tusi 0.4.0** mathematical library and **hesabgar-core 0.5.0**
-  application services.
-- No desktop application exists yet. The workspace contains the
-  mathematical library, the service/contract crate, tests/benchmarks, and
-  the engineering documentation that defines the next milestones.
+- Project milestone: **v0.6.0 complete** on branch `v0.6.0` — desktop
+  workspace foundation (`v0.0.2`, `v0.1.0`, `v0.2.0`, `v0.3.0`, `v0.4.0`,
+  and `v0.5.0` are complete on their branches).
+- Crates and app: **tusi 0.4.0** mathematical library, **hesabgar-core 0.5.0**
+  application services, **hesabgar-workspace 0.6.0** visual workspace model,
+  and **hesabgar-desktop 0.6.0** desktop shell.
+- The desktop shell is a compiled workspace foundation; its GUI was not
+  visually inspected in the headless cloud environment.
 - The project stays in the `0.x.y` series. Versions at or above `1.0.0` are
   not allowed by the version policy.
 - Tusi is not published to crates.io. Do not add a registry dependency for
@@ -25,10 +25,12 @@ and approximate arithmetic and symbolic computation.
 .
 ├── Cargo.toml                 virtual workspace
 ├── Cargo.lock                 workspace lockfile
+├── .cargo/config.toml         MSRV-aware dependency resolver policy
 ├── .github/                   CI, security, issue and PR templates
+├── docs/adr/                  workspace architecture decision records
 ├── docs/engineering/          audit, architecture, semantics, grammar,
-│                              step API, testing, benchmarks, roadmap,
-│                              feature matrix, benchmark raw data
+│                              service API, step API, desktop workspace,
+│                              testing, benchmarks, roadmap, feature matrix
 ├── crates/tusi/               mathematical library (version 0.4.0)
 │   ├── src/
 │   ├── tests/
@@ -36,9 +38,14 @@ and approximate arithmetic and symbolic computation.
 │   ├── examples/
 │   ├── docs/                  Tusi design docs, ADRs, release notes
 │   └── archives/              earlier benchmark and release archives
-└── crates/hesabgar-core/      application services (version 0.5.0)
-    ├── src/
-    └── tests/
+├── crates/hesabgar-core/      application services (version 0.5.0)
+│   ├── src/
+│   └── tests/
+├── crates/hesabgar-workspace/ visual document and layout (version 0.6.0)
+│   ├── src/
+│   └── tests/
+└── apps/hesabgar-desktop/     egui/eframe desktop shell (version 0.6.0)
+    └── src/
 ```
 
 ## Build and check
@@ -52,11 +59,16 @@ cargo test --workspace
 cargo build --workspace --examples --benches
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features
 bash crates/tusi/scripts/check-version.sh
+cargo +1.85.0 check --workspace --all-targets --locked
 ```
 
 Tusi has no runtime dependencies. Its dev-dependencies are pinned test and
 benchmark tools (`proptest`, `num-rational`, `nalgebra`). `hesabgar-core`
-depends only on `tusi` at runtime and has no `unsafe` code.
+depends only on `tusi` at runtime, and `hesabgar-workspace` depends only on
+`hesabgar-core` at runtime. Both forbid `unsafe`. Only
+`apps/hesabgar-desktop` uses GUI crates (`egui`/`eframe` 0.32.3).
+`.cargo/config.toml` keeps transitive dependencies compatible with Rust
+1.85.
 
 ## Current mathematical scope
 
@@ -114,7 +126,14 @@ Implemented and tested:
   finite sets, and set relations; Tusi diagnostics mapped into serializable
   `ServiceDiagnostic`; stable error kinds; strict versioned
   `hesabgar-service-v1:` JSON contracts; `Service::execute_serialized` for
-  safe serialized execution (see [SERVICE_API.md](docs/engineering/SERVICE_API.md)).
+  safe serialized execution (see [SERVICE_API.md](docs/engineering/SERVICE_API.md));
+- desktop workspace foundation in `hesabgar-workspace` 0.6.0 and
+  `apps/hesabgar-desktop` 0.6.0: stable object IDs and z-order, expression/
+  equation/set/note cards, grid snapping, viewport pan/zoom, expression
+  composition palette, inspector validation previews, and strict versioned
+  `hesabgar-workspace-v1:` save/load with validation on load (see
+  [DESKTOP_WORKSPACE.md](docs/engineering/DESKTOP_WORKSPACE.md) and
+  [ADR-0011](docs/adr/0011-desktop-framework-egui-eframe.md)).
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
@@ -138,7 +157,9 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   requests with cancellation, and unchanged-subtree shared nodes exist;
   moved-node identity, irreducible quadratics with a linear term, and
   no-real-solution traces are missing);
-- desktop workspace and frontend integration with the service layer;
+- visual connection wires, automatic graph layout, undo/redo, animations,
+  reduced-motion mode, accessibility support, and native file dialogs;
+  the desktop GUI was not visually inspected in the headless environment;
   service validator diagnostics have no source spans yet because Tusi
   validation does not attach them, and exact evaluation falls back to
   approximate evaluation only for unsupported exact operations.
@@ -156,6 +177,8 @@ with regression tests. See
 - [Input grammar](docs/engineering/INPUT_GRAMMAR.md)
 - [Step API specification](docs/engineering/STEP_API.md)
 - [Application service API](docs/engineering/SERVICE_API.md)
+- [Desktop workspace foundation](docs/engineering/DESKTOP_WORKSPACE.md)
+- [ADR-0011: Desktop framework](docs/adr/0011-desktop-framework-egui-eframe.md)
 - [Testing](docs/engineering/TESTING.md)
 - [Benchmarks](docs/engineering/BENCHMARKS.md)
 - [Roadmap](docs/engineering/ROADMAP.md)
@@ -164,6 +187,10 @@ with regression tests. See
 - [Tusi README](crates/tusi/README.md)
 - [hesabgar-core README](crates/hesabgar-core/README.md)
 - [hesabgar-core changelog](crates/hesabgar-core/CHANGELOG.md)
+- [hesabgar-workspace README](crates/hesabgar-workspace/README.md)
+- [hesabgar-workspace changelog](crates/hesabgar-workspace/CHANGELOG.md)
+- [hesabgar-desktop README](apps/hesabgar-desktop/README.md)
+- [hesabgar-desktop changelog](apps/hesabgar-desktop/CHANGELOG.md)
 
 ## Versioning and branches
 
