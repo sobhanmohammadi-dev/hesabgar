@@ -66,6 +66,7 @@ mod validate;
 use std::collections::BTreeMap;
 
 use crate::numeric::{ErrorBound, Float};
+use crate::set::{SET_SERIALIZATION_PREFIX, Set};
 use crate::{BigRational, MathError};
 
 pub use calculus::{LimitPoint, LimitResult};
@@ -113,6 +114,8 @@ pub struct Limits {
     pub max_expansion_terms: usize,
     /// Maximum number of simplification passes.
     pub max_simplify_passes: usize,
+    /// Maximum number of elements in one set literal.
+    pub max_set_elements: usize,
 }
 
 impl Default for Limits {
@@ -124,6 +127,7 @@ impl Default for Limits {
             max_nodes: 4096,
             max_expansion_terms: 4096,
             max_simplify_passes: 16,
+            max_set_elements: 1024,
         }
     }
 }
@@ -248,6 +252,73 @@ impl Context {
     /// has invalid expression syntax.
     pub fn parse_equation(&self, input: &str) -> Result<Equation, ParseError> {
         parse::parse_equation(input, &self.limits)
+    }
+
+    /// Parses a finite set literal or finite set expression.
+    ///
+    /// Set literals use braces, such as `{1, 2}`. `{}` and `∅` are the empty
+    /// set. Elements are expression values and are normalized and deduplicated.
+    /// Union (`∪`), intersection (`∩`), and difference (`\` or `-`) combine
+    /// set literals; intersection has higher precedence than union and
+    /// difference, and subtraction is left-associative.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ParseError`] for invalid set syntax, nested set literals, or
+    /// exceeded limits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tusi::Context;
+    ///
+    /// let ctx = Context::new();
+    /// let set = ctx.parse_set("{2, 1, 2} ∪ {3}").unwrap();
+    /// assert_eq!(set.to_string(), "{1, 2, 3}");
+    /// assert_eq!(ctx.parse_set("∅").unwrap().cardinality(), 0);
+    /// ```
+    pub fn parse_set(&self, input: &str) -> Result<Set, ParseError> {
+        parse::parse_set(input, &self.limits)
+    }
+
+    /// Evaluates a finite set relation.
+    ///
+    /// Membership uses `∈` or `∉` between an expression and a set. Set
+    /// relations use `=`, `!=`, `⊆`, `⊂`, `⊇`, or `⊃` between two sets.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ParseError`] for invalid syntax or exceeded limits.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use tusi::Context;
+    ///
+    /// let ctx = Context::new();
+    /// assert!(ctx.evaluate_set_relation("2 ∈ {1, 2}").unwrap());
+    /// assert!(ctx.evaluate_set_relation("{1} ⊂ {1, 2}").unwrap());
+    /// assert!(!ctx.evaluate_set_relation("{1, 2} ⊆ {2, 3}").unwrap());
+    /// ```
+    pub fn evaluate_set_relation(&self, input: &str) -> Result<bool, ParseError> {
+        parse::evaluate_set_relation(input, &self.limits)
+    }
+
+    /// Parses a versioned serialized set.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ParseError`] when the version prefix is missing or the
+    /// remaining text is not a valid set.
+    pub fn deserialize_set(&self, text: &str) -> Result<Set, ParseError> {
+        let Some(rest) = text.strip_prefix(SET_SERIALIZATION_PREFIX) else {
+            return Err(ParseError::Syntax {
+                position: 0,
+                reason: "missing serialization version prefix 'tusi-set-v1:'".to_string(),
+            });
+        };
+        parse::parse_set(rest, &self.limits)
+            .map_err(|err| err.offset(SET_SERIALIZATION_PREFIX.len()))
     }
 
     /// Validates an expression and returns structured diagnostics.

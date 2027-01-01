@@ -4,7 +4,7 @@ use proptest::prelude::*;
 
 use tusi::numeric::{ErrorBound, Interval};
 use tusi::symbolic::{Assignment, Context, Polynomial, Symbol};
-use tusi::{BigInt, BigRational, DMatrix, DVector, Rational, Zero};
+use tusi::{BigInt, BigRational, DMatrix, DVector, Rational, Set, Zero};
 
 fn rational_strategy() -> impl Strategy<Value = Rational> {
     (-1000_i128..=1000, 1_i128..=100)
@@ -503,6 +503,75 @@ proptest! {
         prop_assert_eq!(
             ctx.simplify(&sum),
             ctx.simplify(&ctx.simplify(&sum))
+        );
+    }
+
+    #[test]
+    fn finite_set_operations_are_canonical(
+        values in prop::collection::vec(-20_i32..=20, 0..16),
+        other in prop::collection::vec(-20_i32..=20, 0..16),
+    ) {
+        let ctx = Context::new();
+        let a = Set::from_elements(values.iter().map(|value| ctx.integer(*value as i128)));
+        let b = Set::from_elements(other.iter().map(|value| ctx.integer(*value as i128)));
+        prop_assert_eq!(a.union(&b), b.union(&a));
+        prop_assert_eq!(a.intersection(&b), b.intersection(&a));
+        prop_assert_eq!(a.union(&a), a.clone());
+        prop_assert_eq!(a.intersection(&a), a.clone());
+        prop_assert!(a.intersection(&b).is_subset(&a));
+        prop_assert!(a.intersection(&b).is_subset(&b));
+        prop_assert!(a.difference(&b).is_subset(&a));
+        prop_assert!(a.difference(&b).intersection(&b).is_empty());
+        prop_assert_eq!(
+            a.difference(&b).union(&a.intersection(&b)),
+            a.clone()
+        );
+        prop_assert_eq!(a.cardinality(), a.elements().len());
+        prop_assert_eq!(
+            a.elements(),
+            Set::from_elements(a.elements()).elements()
+        );
+        let text = a.to_string();
+        prop_assert_eq!(ctx.parse_set(&text).expect("set reparses"), a.clone());
+        prop_assert_eq!(ctx.deserialize_set(&a.serialize()).expect("set deserializes"), a);
+    }
+
+    #[test]
+    fn finite_set_relations_match_operations(
+        values in prop::collection::vec(-10_i32..=10, 0..12),
+        other in prop::collection::vec(-10_i32..=10, 0..12),
+    ) {
+        let ctx = Context::new();
+        let a = Set::from_elements(values.iter().map(|value| ctx.integer(*value as i128)));
+        let b = Set::from_elements(other.iter().map(|value| ctx.integer(*value as i128)));
+        prop_assert_eq!(
+            ctx.evaluate_set_relation(&format!("{a} ⊆ {b}")).expect("valid subset"),
+            a.is_subset(&b)
+        );
+        prop_assert_eq!(
+            ctx.evaluate_set_relation(&format!("{a} ⊂ {b}")).expect("valid proper subset"),
+            a.is_proper_subset(&b)
+        );
+        prop_assert_eq!(
+            ctx.evaluate_set_relation(&format!("{a} ⊇ {b}")).expect("valid superset"),
+            a.is_superset(&b)
+        );
+        prop_assert_eq!(
+            ctx.evaluate_set_relation(&format!("{a} = {b}")).expect("valid equality"),
+            a == b
+        );
+        let element = a
+            .elements()
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| ctx.integer(0));
+        prop_assert_eq!(
+            ctx.evaluate_set_relation(&format!("{element} ∈ {a}")).expect("valid membership"),
+            a.contains(&element)
+        );
+        prop_assert_eq!(
+            ctx.evaluate_set_relation(&format!("{element} ∉ {a}")).expect("valid non-membership"),
+            !a.contains(&element)
         );
     }
 }

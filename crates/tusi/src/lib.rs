@@ -24,6 +24,9 @@
 //!   exact and approximate evaluation, guarded simplification, sparse
 //!   polynomial algebra, differentiation, integration, limits, equation
 //!   solvers, and linear-system solvers.
+//! - Finite sets in [`set`]: canonical expression elements, set literals,
+//!   equality, membership, cardinality, union, intersection, difference,
+//!   subset relations, and versioned set serialization.
 //!
 //! Future releases add the mathematical domains, advanced systems, hardware
 //! backends, and ecosystem layers described in the roadmap. See
@@ -66,6 +69,7 @@ mod foundation;
 pub mod linear;
 pub mod number;
 pub mod numeric;
+pub mod set;
 pub mod symbolic;
 
 pub use backend::{CpuBackend, ScalarBackend};
@@ -80,6 +84,7 @@ pub use number::{BigInt, BigRational, Complex, ParseBigIntError, Rational};
 pub use numeric::{
     DisplayPolicy, ErrorBound, Float, FormattedNumber, Interval, PrecisionPolicy, RoundingMode,
 };
+pub use set::{SET_SERIALIZATION_PREFIX, Set};
 pub use symbolic::{
     Assignment, CancelToken, ChangedRegion, Condition, Context, Diagnostic, DiagnosticCode,
     DiagnosticSeverity, DisplayEquation, DisplayExpr, DisplayOp, Equation, EquationSide,

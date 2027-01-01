@@ -96,11 +96,18 @@ Implemented and tested:
   nonlinear candidate traces (rational factors and verifiable irrational
   quadratic roots), repeated-root candidates, parsed side source spans,
   cross-step shared-node links, versioned step/result serialization, and
-  solve requests with explanation levels and cancellation.
+  solve requests with explanation levels and cancellation;
+- finite sets in `tusi::Set` / `tusi::set`: canonical expression elements,
+  duplicate removal, set literals via `Context::parse_set`, `{}`/`∅` empty
+  set, equality, `cardinality`/`len`, membership `contains`, union,
+  intersection, difference, subset/proper subset/superset methods,
+  `Context::evaluate_set_relation` for `∈`, `∉`, `=`, `!=`, `⊆`, `⊂`, `⊇`,
+  `⊃`, and `tusi-set-v1:` serialization.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 
-- sets (set syntax, membership, union, intersection, difference, subsets);
+- infinite sets, sets of sets, universal/complement operations, symmetric
+  difference, set-builder notation, and equation solving over sets;
 - complete type/operand validation, AST spans on validator diagnostics, and
   migration of `ParseError` to the structured diagnostic model;
 - variable declarations/assignments as input-text statements (scope is a

@@ -1,15 +1,15 @@
 # Benchmarks
 
 - Status: baseline infrastructure and measured results through hesabgar
-  v0.2.0 branch (Tusi 0.4.0)
-- Date: 2026-12-30
+  v0.4.0 branch (Tusi 0.4.0)
+- Date: 2027-01-01
 - Raw local runs: `docs/engineering/benchmarks/v0.0.1-local.txt`,
-  `v0.0.2-local.txt`, `v0.2.0-local.txt`
+  `v0.0.2-local.txt`, `v0.2.0-local.txt`, `v0.4.0-local.txt`
 - Existing archive: `crates/tusi/archives/benchmarks/`
 
 ## 1. Benchmark infrastructure
 
-Three custom benchmarks exist in `crates/tusi/benches/`. They use
+Four custom benchmarks exist in `crates/tusi/benches/`. They use
 `harness = false`, `std::time::Instant`, and `std::hint::black_box`; there
 is no Criterion dependency and no statistical confidence interval.
 
@@ -18,6 +18,7 @@ is no Criterion dependency and no statistical confidence interval.
 | `baseline.rs` | rational new/add/mul/div; complex mul/div; static 4x4 and 8x8 matrix multiply; vector dot; 2x2/3x3 determinant; float add/mul/div; interval add/mul/div; dynamic 8x8 matrix multiply; BigInt add/mul/div; BigRational add/mul; dense vs skip-zero sparse 8x8 multiply |
 | `comparison.rs` | Tusi rational arithmetic vs `num-rational 0.4.2`; Tusi static matrix multiply vs `nalgebra 0.33.2` |
 | `symbolic.rs` | symbolic parse, print, simplify, identity apply, exact eval, differentiate, integrate, expand, polynomial multiply/GCD/factor, quadratic solve |
+| `sets.rs` | set parse, union, intersection, difference, membership, subset check, serialize round-trip |
 
 Run from the repository root:
 
@@ -133,6 +134,28 @@ Existing simplification and expansion cases in the refreshed run measured
 34,889.1 ns/op and 1,563,925.7 ns/op. These numbers are single-run local
 measurements, not general performance claims.
 
+## 2.3 Local v0.4.0 set run
+
+Raw release output is archived at
+`docs/engineering/benchmarks/v0.4.0-local.txt`. It ran
+`cargo bench --locked --bench sets` in the same shared 2-vCPU environment
+and is a single run, not a sample. Results:
+
+| Case | ns/op |
+| --- | ---: |
+| `set::parse` | 227,852.2 |
+| `set::union` | 5,646.2 |
+| `set::intersection` | 2,558.2 |
+| `set::difference` | 2,773.0 |
+| `set::membership` | 52.9 |
+| `set::subset` | 6,798.0 |
+| `set::serialize_roundtrip` | 238,133.0 |
+
+The set benchmark uses 64-element literals for parse/serialize/membership,
+64-element operands for union/intersection/difference, and union plus subset
+check for `set::subset`. These numbers are single-run local measurements, not
+general performance claims.
+
 ## 3. Existing archived baseline
 
 The v0.4.0 archive (`crates/tusi/archives/benchmarks/v0.4.0-benchmark-report.md`)
@@ -173,8 +196,8 @@ are cross-language comparisons only.
 | Partial radical simplification | Not implemented; not benchmarked |
 | Equation solving | Yes (`symbolic::solve_quadratic`); linear systems not benchmarked |
 | Step-generation latency | Not implemented; not benchmarked |
-| Set operations | Not implemented; not benchmarked |
-| Serialization/deserialization | Not benchmarked separately (parse/print cover part of it) |
+| Set operations | Yes (`set::parse`, `set::union`, `set::intersection`, `set::difference`, `set::membership`, `set::subset`, `set::serialize_roundtrip`) |
+| Serialization/deserialization | Set round-trip benchmarked (`set::serialize_roundtrip`); expression/step serialization only indirectly covered by parse/print |
 
 ## 5. Methodology limits
 
@@ -182,7 +205,7 @@ are cross-language comparisons only.
   large, especially for symbolic expand and BigInt division.
 - Simple timing harness with no confidence interval, no warm-up control, no
   allocation measurement, and no Criterion statistics.
-- Single-run local v0.0.1, v0.0.2, and v0.2.0 baselines; earlier
+- Single-run local v0.0.1, v0.0.2, v0.2.0, and v0.4.0 baselines; earlier
   v0.3.1/v0.4.0 archives use five-run sampling.
 - Do not compare measurements from substantially different environments or
   profiles. Record the environment with any new result.

@@ -1,7 +1,7 @@
 # Architecture
 
-- Status: current state for v0.2.0 branch, with planned boundaries marked
-- Date: 2026-12-30
+- Status: current state for v0.4.0 branch, with planned boundaries marked
+- Date: 2027-01-01
 - Scope: hesabgar workspace and the Tusi mathematical crate
 
 ## 1. Product boundary
@@ -41,10 +41,11 @@ tusi (lib.rs public façade)
 │                          DisplayPolicy, RoundingMode, FormattedNumber
 ├── linear                 Vector, Matrix, DVector, DMatrix
 ├── backend                CpuBackend<T>, ScalarBackend
+├── set                    Set (finite canonical sets of Expr), serialization
 └── symbolic
     ├── expr               Expr (including Root), Symbol, SymbolAssumptions, Function
     ├── parse              Unicode normalization, tokenizer, bounded parser,
-    │                      Relation/RelationOperator parsing
+    │                      Relation/Equation and finite Set parsing/relations
     ├── diagnostics        Diagnostic, DiagnosticCode, DiagnosticSeverity, Span
     ├── scope              Scope, VariableDeclaration, assumption checks
     ├── validate           standalone expression/relation/equation checks
@@ -63,7 +64,9 @@ Dependency rules in the current implementation:
 1. Tusi depends on the Rust standard library only. No UI, OS, or third-party
    runtime dependency is imported into any module.
 2. `error` and `foundation` are the lowest layers. `number`, `numeric`,
-   `linear`, `backend`, and `symbolic` depend downward; there are no cycles.
+   `linear`, `backend`, `set`, and `symbolic` depend downward; `set` uses
+   `symbolic::Expr` for canonical elements, and `symbolic::parse` uses `set`
+   for literal parsing; there are no runtime or module-initialization cycles.
 3. Exact and approximate arithmetic are separate concepts. `ExactScalar`
    and `ApproximateScalar` are distinct markers; `f64` does not implement
    `Field`.
@@ -135,7 +138,7 @@ Planned responsibility boundaries:
 | Validation | syntax + semantic + domain diagnostics with spans | `tusi::symbolic` validation module or `tusi::input` |
 | Algebra | simplification, identities, expansion, factorization | `tusi::symbolic::poly`, `simplify`, new rules module |
 | Solving and tracing | equation solving, candidate verification, step generation with stable node IDs | new `tusi::solve`/`tusi::steps` modules |
-| Sets | finite set model and operations | new `tusi::set` module |
+| Sets | finite set model and operations | implemented in `tusi::set` (`Set`) |
 | Application services | request/response model, orchestration, versioned contracts | later crate, e.g. `crates/hesabgar-core` (v0.5.0) |
 | Desktop workspace | visual document, toolbox, canvas, animation, input handling | later app, e.g. `apps/hesabgar-desktop` (v0.6.0+) |
 
@@ -155,6 +158,8 @@ Implemented:
 
 - `Expr::serialize()` emits `tusi-expr-v1:<canonical text>`;
   `Context::deserialize` requires and validates the prefix.
+- `Set::serialize()` emits `tusi-set-v1:<canonical set text>`;
+  `Context::deserialize_set` requires and validates the prefix.
 - `Expr` and related types derive `Clone`, `Debug`, `PartialEq`, `Eq`,
   `Hash`, and `Ord` as appropriate; they are not wired to a serialization
   crate yet because Tusi has no runtime dependencies.
@@ -188,16 +193,16 @@ See `FEATURE_MATRIX.md` and `REPOSITORY_AUDIT.md` for details. The main
 architectural gaps are:
 
 - step traces and unchanged-subtree cross-step links exist, but moved-node
-  reconciliation is missing; `NodeIdMap` remains state-local;
+  reconciliation is missing; `NodeIdMap` remains state-local; finite sets
+  exist, but infinite sets and sets of sets are missing;
 - validation is conservative and returned diagnostics have no AST spans;
   `ParseError` still uses its own syntax/limit model instead of
   `Diagnostic`;
-- relations/equations parse through dedicated APIs, but set grammar is
-  missing and `Context::parse` remains expression-only;
+- relations, equations, and finite sets parse through dedicated APIs;
+  `Context::parse` remains expression-only;
 - `Scope` exists as a Rust API, but input text has no declaration or
   assignment statements;
 - parser fuzz targets exist under `fuzz/` but were not executed yet;
-- no sets module;
 - no application-service crate or desktop workspace yet;
 - radical simplification extracts numeric rational perfect-power factors,
   rationalizes numeric square-root denominators and numeric two-term

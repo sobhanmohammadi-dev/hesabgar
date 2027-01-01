@@ -29,7 +29,7 @@ version at or above `1.0.0` is permitted during development.
 - Implicit multiplication in the parser, with adjacent-number rejection.
 - `Relation` and `RelationOperator` with `Context::parse_relation` and
   `Context::parse_equation` for single relations; set-token lexer
-  groundwork with unsupported errors until sets are implemented.
+  groundwork with unsupported errors (finite set parsing added in v0.4.0).
 - Variable scope API: `Scope` and `VariableDeclaration` for declarations,
   assumptions, validated assignments, inferred value assumptions,
   compatible merging, conflict diagnostics, and `Assignment` export.
@@ -100,6 +100,17 @@ version at or above `1.0.0` is permitted during development.
   states and round-trip through serialization; `CancelToken` on
   `SolveRequest` supports cancellation with `MathError::Cancelled`; tests in
   `tests/steps.rs`.
+- Finite set support: `Set` (`tusi::Set`, `tusi::set`) stores canonical
+  `Expr` elements with duplicate removal and canonical order; equality,
+  cardinality/`len`, `is_empty`, membership `contains`, `insert`/`extend`,
+  `iter`/`elements`, union, intersection, difference, subset/proper
+  subset/superset methods, and `tusi-set-v1:` serialization (`Set::serialize`,
+  `Context::deserialize_set`); `Context::parse_set` parses set literals,
+  `{}`/`∅`, and union/intersection/difference expressions with precedence;
+  `Context::evaluate_set_relation` evaluates `∈`, `∉`, `=`, `!=`/`≠`, `⊆`,
+  `⊂`, `⊇`, and `⊃`; `Limits::max_set_elements` bounds set literals; tests
+  in `tests/sets.rs`, set properties in `tests/properties.rs`, and the
+  `sets` benchmark with archived local output.
 
 ### Changed
 

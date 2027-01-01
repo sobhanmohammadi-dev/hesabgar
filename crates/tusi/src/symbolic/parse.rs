@@ -3,6 +3,7 @@
 use core::fmt;
 use core::str::FromStr;
 
+use crate::set::Set;
 use crate::symbolic::Limits;
 use crate::symbolic::diagnostics::Span;
 use crate::symbolic::expr::{
@@ -224,8 +225,12 @@ enum Token {
     NotIn,
     Union,
     Intersect,
+    SetMinus,
     Subset,
+    ProperSubset,
     Superset,
+    ProperSuperset,
+    EmptySet,
     End,
 }
 
@@ -351,8 +356,12 @@ fn set_token(token: &Token) -> bool {
             | Token::NotIn
             | Token::Union
             | Token::Intersect
+            | Token::SetMinus
             | Token::Subset
+            | Token::ProperSubset
             | Token::Superset
+            | Token::ProperSuperset
+            | Token::EmptySet
     )
 }
 
@@ -439,6 +448,10 @@ fn tokenize(input: &str, positions: &[usize], limits: &Limits) -> Result<Vec<Spa
                 i += 1;
                 Token::RBrace
             }
+            b'\\' => {
+                i += 1;
+                Token::SetMinus
+            }
             b'0'..=b'9' => {
                 while i < bytes.len() && bytes[i].is_ascii_digit() {
                     i += 1;
@@ -483,8 +496,11 @@ fn tokenize(input: &str, positions: &[usize], limits: &Limits) -> Result<Vec<Spa
                     '∉' => Token::NotIn,
                     '∪' => Token::Union,
                     '∩' => Token::Intersect,
-                    '⊆' | '⊂' => Token::Subset,
-                    '⊇' | '⊃' => Token::Superset,
+                    '⊆' => Token::Subset,
+                    '⊂' => Token::ProperSubset,
+                    '⊇' => Token::Superset,
+                    '⊃' => Token::ProperSuperset,
+                    '∅' => Token::EmptySet,
                     _ => {
                         return Err(syntax(
                             original(start),
@@ -566,7 +582,7 @@ impl<'a> Parser<'a> {
             let reason = if relation_operator(&self.peek().token).is_some() {
                 "relation operators require Context::parse_relation or Context::parse_equation"
             } else if set_token(&self.peek().token) {
-                "set notation is not supported yet"
+                "set notation requires Context::parse_set or Context::evaluate_set_relation"
             } else {
                 "unexpected trailing token after expression"
             };
@@ -596,13 +612,96 @@ impl<'a> Parser<'a> {
             let reason = if relation_operator(&self.peek().token).is_some() {
                 "chained relations are not supported"
             } else if set_token(&self.peek().token) {
-                "set notation is not supported yet"
+                "set notation requires Context::parse_set or Context::evaluate_set_relation"
             } else {
                 "unexpected trailing token after relation"
             };
             return Err(syntax(self.position(), reason));
         }
         Ok((Relation::new(lhs, operator, rhs), operator_position))
+    }
+
+    fn parse_set_literal(&mut self) -> Result<Set, ParseError> {
+        self.advance();
+        let mut set = Set::new();
+        if matches!(self.peek().token, Token::RBrace) {
+            self.advance();
+            return Ok(set);
+        }
+        let mut count = 0_usize;
+        loop {
+            let position = self.position();
+            let element = self.parse_expression()?;
+            count += 1;
+            if count > self.limits.max_set_elements {
+                return Err(ParseError::Limit {
+                    position,
+                    limit: "set elements",
+                });
+            }
+            set.insert(element);
+            match self.peek().token {
+                Token::Comma => {
+                    self.advance();
+                    if matches!(self.peek().token, Token::RBrace) {
+                        return Err(syntax(self.position(), "expected a set element after ','"));
+                    }
+                }
+                Token::RBrace => {
+                    self.advance();
+                    break;
+                }
+                _ => {
+                    return Err(syntax(
+                        self.position(),
+                        "expected ',' or '}' in set literal",
+                    ));
+                }
+            }
+        }
+        Ok(set)
+    }
+
+    fn parse_set_atom(&mut self) -> Result<Set, ParseError> {
+        let position = self.position();
+        match self.peek().token {
+            Token::EmptySet => {
+                self.advance();
+                Ok(Set::empty())
+            }
+            Token::LBrace => self.parse_set_literal(),
+            _ => Err(syntax(position, "expected a set literal or '∅'")),
+        }
+    }
+
+    fn parse_set_intersection(&mut self) -> Result<Set, ParseError> {
+        let mut set = self.parse_set_atom()?;
+        while matches!(self.peek().token, Token::Intersect) {
+            self.advance();
+            let right = self.parse_set_atom()?;
+            set = set.intersection(&right);
+        }
+        Ok(set)
+    }
+
+    fn parse_set_expression(&mut self) -> Result<Set, ParseError> {
+        let mut set = self.parse_set_intersection()?;
+        loop {
+            match self.peek().token {
+                Token::Union => {
+                    self.advance();
+                    let right = self.parse_set_intersection()?;
+                    set = set.union(&right);
+                }
+                Token::SetMinus | Token::Minus => {
+                    self.advance();
+                    let right = self.parse_set_intersection()?;
+                    set = set.difference(&right);
+                }
+                _ => break,
+            }
+        }
+        Ok(set)
     }
 
     fn parse_expression(&mut self) -> Result<Expr, ParseError> {
@@ -787,14 +886,23 @@ impl<'a> Parser<'a> {
                 let radicand = result?;
                 Ok(Expr::function(Function::Sqrt, vec![radicand]))
             }
-            Token::LBrace
-            | Token::RBrace
-            | Token::In
+            Token::LBrace | Token::RBrace => Err(syntax(
+                position,
+                "nested set notation requires Context::parse_set",
+            )),
+            Token::In
             | Token::NotIn
             | Token::Union
             | Token::Intersect
+            | Token::SetMinus
             | Token::Subset
-            | Token::Superset => Err(syntax(position, "set notation is not supported yet")),
+            | Token::ProperSubset
+            | Token::Superset
+            | Token::ProperSuperset
+            | Token::EmptySet => Err(syntax(
+                position,
+                "set notation requires Context::parse_set or Context::evaluate_set_relation",
+            )),
             _ => Err(syntax(
                 position,
                 "expected a number, symbol, function call, '√', or '('",
@@ -880,4 +988,98 @@ pub(crate) fn parse_equation(input: &str, limits: &Limits) -> Result<Equation, P
         lhs_span,
         rhs_span,
     ))
+}
+
+fn finish_set_input(parser: &Parser<'_>, reason: &'static str) -> Result<(), ParseError> {
+    if matches!(parser.peek().token, Token::End) {
+        Ok(())
+    } else {
+        Err(syntax(parser.position(), reason))
+    }
+}
+
+pub(crate) fn parse_set(input: &str, limits: &Limits) -> Result<Set, ParseError> {
+    let (tokens, _) = lex(input, limits)?;
+    let mut parser = Parser::new(&tokens, limits);
+    let set = parser.parse_set_expression()?;
+    finish_set_input(&parser, "unexpected trailing token after set")?;
+    Ok(set)
+}
+
+pub(crate) fn evaluate_set_relation(input: &str, limits: &Limits) -> Result<bool, ParseError> {
+    let (tokens, _) = lex(input, limits)?;
+    let mut parser = Parser::new(&tokens, limits);
+    let first = parser.peek().token.clone();
+    if matches!(first, Token::LBrace | Token::EmptySet) {
+        let left = parser.parse_set_expression()?;
+        let operator_position = parser.position();
+        let operator = parser.peek().token.clone();
+        let result = match operator {
+            Token::Subset => {
+                parser.advance();
+                let right = parser.parse_set_expression()?;
+                left.is_subset(&right)
+            }
+            Token::ProperSubset => {
+                parser.advance();
+                let right = parser.parse_set_expression()?;
+                left.is_proper_subset(&right)
+            }
+            Token::Superset => {
+                parser.advance();
+                let right = parser.parse_set_expression()?;
+                left.is_superset(&right)
+            }
+            Token::ProperSuperset => {
+                parser.advance();
+                let right = parser.parse_set_expression()?;
+                left.is_proper_superset(&right)
+            }
+            Token::Eq => {
+                parser.advance();
+                let right = parser.parse_set_expression()?;
+                left == right
+            }
+            Token::NotEq => {
+                parser.advance();
+                let right = parser.parse_set_expression()?;
+                left != right
+            }
+            Token::In | Token::NotIn => {
+                return Err(syntax(
+                    operator_position,
+                    "membership requires an expression on the left and a set on the right",
+                ));
+            }
+            _ => {
+                return Err(syntax(
+                    operator_position,
+                    "expected a set relation operator (=, !=, ⊆, ⊂, ⊇, ⊃)",
+                ));
+            }
+        };
+        finish_set_input(&parser, "unexpected trailing token after set relation")?;
+        Ok(result)
+    } else {
+        let left = parser.parse_expression()?;
+        let operator_position = parser.position();
+        let member = match parser.peek().token {
+            Token::In => true,
+            Token::NotIn => false,
+            _ => {
+                return Err(syntax(
+                    operator_position,
+                    "expected '∈' or '∉' after an expression",
+                ));
+            }
+        };
+        parser.advance();
+        let right = parser.parse_set_expression()?;
+        finish_set_input(&parser, "unexpected trailing token after set relation")?;
+        if member {
+            Ok(right.contains(&left))
+        } else {
+            Ok(!right.contains(&left))
+        }
+    }
 }

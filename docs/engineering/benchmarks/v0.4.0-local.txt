@@ -1,0 +1,61 @@
+date: 2027-01-01T10:13:32Z
+uname: Linux 4.19.0-gvisor x86_64 GNU/Linux
+cpus: 2
+rustc: rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo: cargo 1.101.0 (6b5fa4792 2026-12-16)
+scope: cargo bench --bench sets
+
+   Compiling autocfg v1.5.2
+   Compiling libc v0.2.192
+   Compiling num-traits v0.2.19
+   Compiling cfg-if v1.0.5
+   Compiling zerocopy v0.8.66
+   Compiling getrandom v0.2.17
+   Compiling rustix v1.1.7
+   Compiling getrandom v0.4.4
+   Compiling rand_core v0.6.4
+   Compiling paste v1.0.15
+   Compiling bitflags v2.13.3
+   Compiling linux-raw-sys v0.12.1
+   Compiling bytemuck v1.25.2
+   Compiling safe_arch v0.7.4
+   Compiling ppv-lite86 v0.2.21
+   Compiling matrixmultiply v0.3.11
+   Compiling fastrand v2.5.0
+   Compiling once_cell v1.21.4
+   Compiling tempfile v3.27.0
+   Compiling rand_chacha v0.3.1
+   Compiling wide v0.7.33
+   Compiling approx v0.5.1
+   Compiling num-complex v0.4.6
+   Compiling num-integer v0.1.47
+   Compiling wait-timeout v0.2.1
+   Compiling quick-error v1.2.3
+   Compiling bit-vec v0.8.0
+   Compiling rawpointer v0.2.1
+   Compiling fnv v1.0.7
+   Compiling rusty-fork v0.3.1
+   Compiling bit-set v0.8.0
+   Compiling simba v0.9.1
+   Compiling num-rational v0.4.2
+   Compiling rand v0.8.8
+   Compiling rand_xorshift v0.3.0
+   Compiling typenum v1.20.1
+   Compiling unarray v0.1.4
+   Compiling lazy_static v1.5.1
+   Compiling regex-syntax v0.8.12
+   Compiling nalgebra v0.33.2
+   Compiling proptest v1.6.0
+   Compiling tusi v0.4.0 (/workspace/chats/1528fe8d76f2777d82bbd270/crates/tusi)
+    Finished `bench` profile [optimized] target(s) in 40.42s
+     Running benches/sets.rs (target/release/build/tusi/0b0126e8313f5fbf/out/sets-0b0126e8313f5fbf)
+tusi v0.4.0 set benchmark
+profile: release
+
+set::parse                                   2000 iterations       455704376 ns total    227852.2 ns/op  checksum=0
+set::union                                  20000 iterations       112923762 ns total      5646.2 ns/op  checksum=0
+set::intersection                           20000 iterations        51163574 ns total      2558.2 ns/op  checksum=0
+set::difference                             20000 iterations        55459233 ns total      2773.0 ns/op  checksum=0
+set::membership                            100000 iterations         5293649 ns total        52.9 ns/op  checksum=100000
+set::subset                                 10000 iterations        67979531 ns total      6798.0 ns/op  checksum=0
+set::serialize_roundtrip                     5000 iterations      1190664822 ns total    238133.0 ns/op  checksum=0

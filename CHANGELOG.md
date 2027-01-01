@@ -35,7 +35,8 @@ at or above `1.0.0` are not permitted during this roadmap.
   `x(x + 1)`.
 - Relation and equation parsing: `Relation`, `RelationOperator`,
   `Context::parse_relation`, and `Context::parse_equation` for single
-  relations; set-token lexer groundwork with clear unsupported errors.
+  relations; set-token lexer groundwork with clear unsupported errors
+  (extended to finite set parsing in v0.4.0).
 - Variable scope API: `Scope` and `VariableDeclaration` with declared
   assumptions, validated assignments, inferred assumptions from values,
   compatible-assumption merging, conflict diagnostics, and export to
@@ -113,6 +114,20 @@ at or above `1.0.0` are not permitted during this roadmap.
   before a step or candidate with `MathError::Cancelled`; simplification
   distributes nonnegative integer powers over numeric and numeric square-root
   products so `(2*sqrt(2))^2 -> 8`; tests are in `tests/steps.rs`.
+- `v0.4.0` finite sets: `Set` at `tusi::Set` / `tusi::set` with canonical
+  `Expr` elements, duplicate removal, equality, `len`/`cardinality`,
+  `is_empty`, `contains`, `insert`/`extend`, `iter`/`elements`, `union`,
+  `intersection`, `difference`, `is_subset`, `is_proper_subset`,
+  `is_superset`, and `is_proper_superset`; `Context::parse_set` parses set
+  literals `{1, 2}`, `{}`/`∅`, and union/intersection/difference expressions
+  (`∪`, `∩`, `\`, `-`) with precedence and normalization;
+  `Context::evaluate_set_relation` evaluates membership/non-membership
+  (`∈`, `∉`) and set relations (`=`, `!=`/`≠`, `⊆`, `⊂`, `⊇`, `⊃`);
+  `SET_SERIALIZATION_PREFIX` (`tusi-set-v1:`), `Set::serialize`, and
+  `Context::deserialize_set` support versioned round-trips;
+  `Limits::max_set_elements` limits literal size; tests in `tests/sets.rs`,
+  set properties in `tests/properties.rs`, and the `sets` benchmark with
+  archived local output at `docs/engineering/benchmarks/v0.4.0-local.txt`.
 
 ### Fixed
 

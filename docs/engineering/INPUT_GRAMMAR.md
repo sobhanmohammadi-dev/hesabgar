@@ -1,16 +1,19 @@
 # Input grammar and validation specification
 
-- Status: parser and semantic validation implemented on hesabgar `v0.1.0` branch / Tusi 0.4.0
-- Date: 2026-12-30
+- Status: parser and semantic validation implemented through hesabgar `v0.4.0` branch / Tusi 0.4.0
+- Date: 2027-01-01
 - Expression entry point: `Context::parse(&str) -> Result<Expr, ParseError>`
 - Relation entry point: `Context::parse_relation(&str) -> Result<Relation, ParseError>`
 - Equation entry point: `Context::parse_equation(&str) -> Result<Equation, ParseError>`
+- Set entry points: `Context::parse_set(&str) -> Result<Set, ParseError>` and
+  `Context::evaluate_set_relation(&str) -> Result<bool, ParseError>`
 - Validation entry points: `Context::validate`, `validate_with_scope`,
   `validate_relation`, `validate_equation` return `Vec<Diagnostic>`
 - Scope API: `Scope` declares symbols with `SymbolAssumptions`, assigns
   values, and exports an `Assignment`
-- Deserialization entry point: `Context::deserialize(&str)` requires prefix
-  `tusi-expr-v1:`
+- Deserialization entry points: `Context::deserialize(&str)` requires prefix
+  `tusi-expr-v1:`; `Context::deserialize_set(&str)` requires
+  `tusi-set-v1:`
 
 This document describes the parser that exists. It does not claim support
 for syntax listed under "Not supported".
@@ -56,9 +59,10 @@ Normalization runs before tokenization:
   primary: `√x` is `sqrt(x)`, `√(x + 1)` is `sqrt(x + 1)`, and `√x^2` is
   `(sqrt(x))^2`. Use parentheses for a larger radicand: `√(2*x)`.
 - Unicode whitespace becomes ASCII space. A leading BOM (U+FEFF) is ignored.
-- Set characters `∈`, `∉`, `∪`, `∩`, `⊆`, `⊂`, `⊇`, and `⊃` are tokenized
-  so later set support can use them. The parser currently rejects set
-  notation with `set notation is not supported yet`.
+- Set characters `∈`, `∉`, `∪`, `∩`, `⊆`, `⊂`, `⊇`, `⊃`, and `∅` are
+  tokenized for set parsing, and `\` is the ASCII set-difference operator.
+  `Context::parse` remains expression-only and rejects set notation with a
+  message that names `Context::parse_set` or `Context::evaluate_set_relation`.
 
 Other non-ASCII characters are rejected as unexpected characters. Unicode
 letters are not accepted in identifiers.
@@ -80,8 +84,9 @@ letters are not accepted in identifiers.
   symbols.
 - Operators and punctuation: `+`, `-`, `*`, `/`, `^`, `(`, `)`, `,`,
   `=`, `!=`, `<`, `<=`, `>`, `>=`.
-- Set tokens: `{`, `}`, `∈`, `∉`, `∪`, `∩`, `⊆`, `⊂`, `⊇`, `⊃` are
-  recognized by the tokenizer, but no set parser is implemented.
+- Set tokens: `{`, `}`, `∈`, `∉`, `∪`, `∩`, `\`, `⊆`, `⊂`, `⊇`, `⊃`,
+  and `∅` are recognized by the tokenizer for `Context::parse_set` and
+  `Context::evaluate_set_relation`.
 - End of input is an explicit end token.
 
 Not recognized as tokens: `[`, `]`, `|x|` bar notation, `%`, bare `!`
@@ -115,6 +120,15 @@ root_call  ::= "root" "(" expression "," INTEGER ")" ;
 cbrt_call  ::= "cbrt" "(" expression ")" ;
 arguments  ::= expression { "," expression } ;
 REL_OP     ::= "=" | "!=" | "<" | "<=" | ">" | ">=" ;
+
+set_input     ::= set_expression EOF ;
+set_relation  ::= set_expression SET_REL_OP set_expression EOF
+                | expression ("∈" | "∉") set_expression EOF ;
+set_expression ::= set_intersection { ("∪" | "\\" | "-") set_intersection } ;
+set_intersection ::= set_atom { "∩" set_atom } ;
+set_atom      ::= "{" [ expression { "," expression } ] "}"
+                | "∅" ;
+SET_REL_OP    ::= "=" | "!=" | "≠" | "⊆" | "⊂" | "⊇" | "⊃" ;
 ```
 
 The second `unary` alternative in `term` is implicit multiplication. It is
@@ -179,8 +193,17 @@ round-trips for the covered canonical cases.
 - `Context::parse` remains the expression-only API. If a relation operator
   appears, it returns a syntax error whose reason names
   `Context::parse_relation` and `Context::parse_equation`.
-- Set membership and set relations are not implemented. `x ∈ y` is rejected
-  with `set notation is not supported yet`.
+- `Context::parse_set` parses finite set literals and finite set expressions
+  with union (`∪`), intersection (`∩`), and difference (`\` or `-`).
+  Intersection has higher precedence than union and difference, and union and
+  difference are left-associative. Elements are canonical expressions, so
+  duplicates are removed and display order is canonical.
+- `Context::evaluate_set_relation` parses membership `expr ∈ set` and
+  non-membership `expr ∉ set`, and set relations `=`, `!=`/`≠`, `⊆`, `⊂`,
+  `⊇`, and `⊃` between two sets.
+- Set notation in `Context::parse`, `Context::parse_relation`, and
+  `Context::parse_equation` is rejected with a syntax error that names
+  `Context::parse_set` or `Context::evaluate_set_relation`.
 
 ## 6. Function rules
 
@@ -255,6 +278,7 @@ Standalone validation (`Context::validate*`):
 | `max_nodes` | 4096 | maximum canonical AST node count after parsing |
 | `max_expansion_terms` | 4096 | maximum polynomial terms during `Context::expand` |
 | `max_simplify_passes` | 16 | simplification pass limit |
+| `max_set_elements` | 1024 | maximum elements parsed in one set literal before duplicate removal |
 
 Exceeding a parse limit returns `ParseError::Limit { position, limit }` with
 the limit name. Expansion term overflow returns
@@ -298,8 +322,10 @@ preserves original byte offsets for parse errors.
 
 ## 10. Not supported (do not claim otherwise)
 
-- Set literals, set relations, and set operations: `{1, 2}` and `x ∈ y`
-  fail; set tokens are lexer groundwork only. No sets module exists.
+- Nested sets, sets of sets, infinite sets, universal set and complement,
+  symmetric difference, set-builder notation, and equation solving over sets:
+  `Context::parse_set` accepts finite literals and set expressions only.
+  `Context::parse` remains expression-only.
 - Chained relations such as `1 < x < 2`.
 - Multiplication by a parenthesized expression immediately after a symbol
   without `*`: `x(x + 1)` is a function call, not multiplication.

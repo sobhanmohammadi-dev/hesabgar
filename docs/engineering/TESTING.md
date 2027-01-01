@@ -1,7 +1,7 @@
 # Testing strategy and current results
 
-- Status: local verification on hesabgar v0.3.0 branch / Tusi 0.4.0
-- Date: 2026-12-31
+- Status: local verification on hesabgar v0.4.0 branch / Tusi 0.4.0
+- Date: 2027-01-01
 - Environment: Linux 4.19.0-gvisor x86_64, 2 vCPU, 4 GiB RAM,
   rustc 1.101.0, cargo 1.101.0
 
@@ -36,13 +36,13 @@ in this session**; the commands were executed locally.
 | --- | --- | --- |
 | Format | `cargo fmt --all --check` | pass |
 | Lint | `cargo clippy --workspace --all-targets --all-features -- -D warnings` | pass, no warnings |
-| Tests | `cargo test --workspace --locked` | pass: 133 integration + 146 doc tests, 0 failed |
+| Tests | `cargo test --workspace --locked` | pass: 154 integration + 156 doc tests, 0 failed |
 | Examples | `cargo build --workspace --examples --benches` | pass |
 | Example runs | not re-run in this slice; examples build | build pass |
 | Documentation | `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --all-features` | pass |
 | Version policy | `bash crates/tusi/scripts/check-version.sh` | pass: tusi 0.4.0 < 1.0.0 |
 | Package | `cargo package --manifest-path crates/tusi/Cargo.toml --allow-dirty --no-verify --list` | pass |
-| Benchmarks | `cargo bench --locked --bench symbolic` | pass, release output archived at `docs/engineering/benchmarks/v0.2.0-local.txt` |
+| Benchmarks | `cargo bench --locked --bench sets` | pass, release output archived at `docs/engineering/benchmarks/v0.4.0-local.txt` (symbolic benchmark archive v0.2.0-local.txt retained) |
 
 The initial baseline run before packaging fixes was executed inside
 `crates/tusi` because the root manifest was misnamed; after fixes the same
@@ -65,16 +65,17 @@ Integration tests (`crates/tusi/tests/`):
 | `number.rs` | 12 | rational/complex arithmetic, overflow, errors |
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
-| `properties.rs` | 21 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation) |
+| `properties.rs` | 23 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation, finite set operation laws, finite set relation agreement) |
+| `sets.rs` | 9 | finite set literals, canonical normalization and duplicate removal, empty set/singleton, membership/non-membership, union/intersection/difference and parser precedence, subset/proper subset/superset and equality relations, mutation/iteration, `tusi-set-v1:` serialization, clear parser errors, set element limits |
 | `steps.rs` | 13 | deterministic linear step traces, golden four-step deferred-arithmetic trace, nonlinear factorization and candidate-check traces (`x^2 = 4`, `x^3 = x`), repeated-root trace, irrational quadratic formula traces (`x^2 = 2`, `x^2 = 8`), parsed source spans, cross-step shared-node links, before/after states, operations, conditions, side-qualified changed-region node IDs when both sides change, final verification, repeated-call stability, step/result serialization round-trips, malformed serialization rejection, solve requests, explanation levels, cancellation, unsupported equations |
 | `symbolic.rs` | 21 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products/conjugates, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 143 integration tests and 151 doc tests.
+Total: 154 integration tests and 156 doc tests.
 
 Other:
 
-- 151 doctests on public items, including all major types and APIs.
+- 156 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
@@ -89,8 +90,8 @@ Other:
 | Method | Current state |
 | --- | --- |
 | Unit testing | Public operations are covered through integration tests; no tests inside `src/` modules |
-| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; linear and nonlinear step traces, irrational quadratic formula traces, source spans, cancellation, candidate checks, shared-node links, and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
-| Property-based testing | 21 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, and checked factorization preservation; no solver properties yet |
+| Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; finite set literals, normalization, membership, operations, relations, and serialization in `tests/sets.rs`; linear and nonlinear step traces, irrational quadratic formula traces, source spans, cancellation, candidate checks, shared-node links, and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
+| Property-based testing | 23 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation, finite set operation laws, and finite set relation agreement; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
 | Golden tests | Linear trace, four-step deferred-arithmetic golden sequence for `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, irrational `x^2 = 2` and `x^2 = 8` traces, source-span checks, and serialization round-trip tests exist in `tests/steps.rs`; broader nonlinear golden cases are missing |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
@@ -130,10 +131,16 @@ The property suite verifies, among others:
   polynomials, content times factors equals the original polynomial, the
   factorization expands to the original expression, and `Context::factor`
   matches it.
+- finite set operation laws: union commutativity/idempotence, intersection
+  commutativity/idempotence, intersection and difference are subsets,
+  difference is disjoint from the right operand, and
+  `(a \ b) ∪ (a ∩ b) = a`; canonical display/parse round-trips and set
+  deserialization round-trip.
+- finite set relation agreement: parser-evaluated `⊆`, `⊂`, `⊇`, `=`, `∈`,
+  and `∉` match the corresponding `Set` method results.
 
 Properties are only applied under stated preconditions (for example nonzero
-denominator). Further properties for sets and solving correctness remain to
-be added when those features are implemented.
+denominator). Further properties for solving correctness remain to be added.
 
 ## 6. Known untested or unverified areas
 
@@ -158,8 +165,8 @@ be added when those features are implemented.
   tested.
 - Repeated-root multiplicity in solving.
 - Approximate symbolic error-bound soundness across compositions.
-- Chained relations, numeric constant evaluation for `pi`, and set syntax
-  (set tokens exist only as lexer groundwork) are not implemented.
+- Chained relations and numeric constant evaluation for `pi` are not
+  implemented.
 - Semantic validation is conservative (literals and exact scope-assigned
   symbols); it does not fold arbitrary constant expressions or infer
   composite domains. Validator diagnostics have no AST source spans yet,
@@ -189,7 +196,12 @@ be added when those features are implemented.
   higher-degree factorization are not implemented or tested.
 - Parser fuzz targets exist but have not been executed. Span-attached
   validator diagnostics and further regression cases remain open.
-- Sets (M14–M18) and step API: no tests because no implementation.
+- Sets are limited to finite sets of canonical symbolic expressions. Sets of
+  sets, infinite sets, universal set and complement, symmetric difference,
+  set-builder notation, and solving over sets are not implemented or tested.
+  Set operations return results directly; no set step-trace records are
+  tested. Set benchmark comparisons are local single-run timings, not
+  cross-platform guarantees.
 - Cross-platform/CI execution: only local `x86_64-unknown-linux-gnu` with
   Rust 1.101.0 was run; MSRV 1.85 and other operating systems were not run
   in this session. GitHub Actions workflows were not executed.

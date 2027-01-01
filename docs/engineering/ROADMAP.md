@@ -1,7 +1,7 @@
 # Development roadmap
 
 - Status: repository-specific roadmap derived from the 2026-12-30 audit
-- Current milestone: v0.3.0 (complete on branch `v0.3.0`; v0.4.0 not started)
+- Current milestone: v0.4.0 (complete on branch `v0.4.0`; v0.5.0 not started)
 - Current crate baseline: `tusi` 0.4.0
 - Version policy: stay below 1.0.0; patch versions `0.0.x` for fixes/small
   changes, minor versions `0.x.0` for milestones. Never create `1.0.0`.
@@ -310,8 +310,7 @@ Documented limits carried forward (not gate failures):
   as a count.
 - Cross-step links cover unchanged subtrees only; moved-node identity and
   validator-diagnostic spans remain unimplemented. Parser fuzz targets still
-  require `cargo-fuzz` and nightly. Remote `v0.2.0` still needs a reset to
-  `fa8ff1a`.
+  require `cargo-fuzz` and nightly.
 
 Exit criteria status (all met for the documented scope):
 
@@ -337,16 +336,60 @@ Exit criteria: solving API produces complete mathematical traces; every
 transformation has a defined justification; representative solutions are
 verified against original equations; golden tests pass.
 
-## v0.4.0 — Sets and mathematical collections
+## v0.4.0 — Sets and mathematical collections (completed on branch `v0.4.0`)
 
-- Finite set representation and set literals; equality, membership,
-  non-membership, cardinality, empty set.
-- Union, intersection, difference, subset/proper subset/superset.
-- Canonical normalization and duplicate handling.
-- Tests, property tests, benchmarks, step records where appropriate.
+Status: branch `v0.4.0` is complete. The completion gate passed on
+2027-01-01: formatting, clippy with `-D warnings`, 154 integration tests,
+156 doc tests, docs build, examples/benches build, version check, package
+listing, version policy (`tusi` 0.4.0 < 1.0.0), and the set benchmark run
+archived at `docs/engineering/benchmarks/v0.4.0-local.txt`.
 
-Exit criteria: M14–M18 work within documented finite-set scope; semantics
-tested; integrated with common API.
+Landed:
+
+- Finite `Set` type at the crate root (`tusi::Set`, `tusi::set`): canonical
+  storage of symbolic-expression elements, duplicate removal, canonical
+  ordering/display (`{1, 2}`), equality, `len`/`cardinality`, `is_empty`,
+  membership `contains`, `insert`/`extend`, mutation-safe canonical order,
+  and iteration/element access.
+- Set literals and expressions in `Context::parse_set`: `{1, 2}`,
+  duplicate normalization, `{}`/`∅` empty set, union `∪`, intersection `∩`,
+  difference `\` or `-`, with intersection higher precedence than union and
+  difference and left-associative difference.
+- Membership and non-membership through `Set::contains` and
+  `Context::evaluate_set_relation` (`∈`, `∉`).
+- Set relations through `Context::evaluate_set_relation`: set equality and
+  inequality (`=`, `!=`, `≠`), subset (`⊆`), proper subset (`⊂`), superset
+  (`⊇`), and proper superset (`⊃`), plus the matching `Set` methods.
+- Set operations: `union`, `intersection`, `difference`, `is_subset`,
+  `is_proper_subset`, `is_superset`, `is_proper_superset`.
+- Versioned set serialization: `SET_SERIALIZATION_PREFIX` (`tusi-set-v1:`),
+  `Set::serialize`, and `Context::deserialize_set`.
+- Resource limit `Limits::max_set_elements` with tests.
+- Tests in `tests/sets.rs` (9 tests), property tests in `tests/properties.rs`
+  (23 total, including set operation laws and relation agreement), and a
+  new `sets` benchmark with `set::parse`, `set::union`, `set::intersection`,
+  `set::difference`, `set::membership`, `set::subset`, and
+  `set::serialize_roundtrip` cases.
+
+Documented limits carried forward (not gate failures):
+
+- Elements are canonical symbolic expressions only. Sets of sets, infinite
+  sets, universal/complement operations, symmetric difference, and
+  set-builder notation are not implemented.
+- Set operations return results directly; no set step-trace record was added
+  because the operations are atomic. The equation step API from v0.3.0 is
+  unchanged.
+- Set literals are parsed by `Context::parse_set`; `Context::parse` remains
+  expression-only and rejects set notation with a message that names the set
+  entry points.
+
+Exit criteria status (all met for the documented finite-set scope):
+
+| Criterion | Evidence |
+| --- | --- |
+| M14–M18 work within documented finite-set scope | Finite sets, set literals/empty set, cardinality, membership/non-membership, union/intersection/difference, subset/proper subset/superset, equality, normalization, and serialization are implemented |
+| Semantics are tested | `tests/sets.rs` covers parsing, normalization, membership, operations, relations, errors, serialization, and limits; two proptests cover set operation laws and relation agreement |
+| Integrated with common API | `Set` and `SET_SERIALIZATION_PREFIX` are crate-root re-exports; `Context::parse_set`, `Context::evaluate_set_relation`, and `Context::deserialize_set` use `Limits` and `ParseError`; set benchmark output is archived |
 
 ## v0.5.0 — Mathematical application services
 
@@ -406,7 +449,7 @@ future stabilization without claiming 1.0 readiness.
 
 ## Immediate next task
 
-v0.3.0 is complete and pushed. Start branch `v0.4.0` from `v0.3.0` for
-finite sets and mathematical collections. `v0.1.0` and `v0.2.0` are complete
-on their local branches; remote `v0.2.0` still needs a reset to `fa8ff1a`.
-v0.1.0 optional hardening and fuzz execution remain open maintenance items.
+v0.4.0 is complete on branch `v0.4.0`. Push it and start branch `v0.5.0`
+for mathematical application services. `v0.1.0`, `v0.2.0`, and `v0.3.0` are
+complete. v0.1.0 optional hardening and fuzz execution remain open
+maintenance items.

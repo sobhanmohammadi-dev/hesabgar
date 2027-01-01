@@ -1,7 +1,7 @@
 # Feature implementation matrix
 
-- Status: updated for hesabgar v0.3.0 branch / Tusi 0.4.0
-- Date: 2026-12-31
+- Status: updated for hesabgar v0.4.0 branch / Tusi 0.4.0
+- Date: 2027-01-01
 
 Legend:
 
@@ -32,11 +32,11 @@ A capability is not marked complete merely because a function exists.
 | M11 | Multiple algebraic identities | Partial: seven named identities (square/difference of squares, cube sum/difference, sum/difference of cubes) recognized/applied in both directions on whole expressions and recursively bottom-up through `IdentityRule::rewrite`/`Context::apply_identity_recursive`; no custom rule builder | `tests/algebra.rs` and identity property | All seven rules tested in both directions; recursive rewrite and replacement expansion properties tested | `symbolic::identity_apply` | Yes | Partial |
 | M12 | Factorization | Partial: `Polynomial::factor_with_content` and `Factorization` return leading-coefficient content and factors with leading coefficient one, repeated for multiplicity, with product verification and `Context::factor`; multivariate inputs extract common monomial factors and factor a remaining univariate factor recursively; a remaining multivariate or degree-two-or-more factor stays whole; no general multivariate content or irreducible higher-degree factorization | `tests/algebra.rs`, existing polynomial tests, and factorization proptest | Content, repeated factors, negative leading coefficient, constants, multivariate common monomials, recursive univariate remainder, product verification, and Unsupported cases tested | `symbolic::poly_factor` | Yes, limitations stated | Partial |
 | M13 | Root finding | Partial: rational roots, quadratic exact rational/sqrt roots, higher degree via rational-root reduction; real roots only; repeated roots deduplicated (multiplicity not reported); trace verification by substitution for supported linear/nonlinear cases, denominator filtering in core `solve` | Solver, rational-root, and step-trace tests | Supported cases tested | Quadratic solve benchmarked | Yes | Partial |
-| M14 | Sets | Missing entirely | None | None | None | Documented missing | Missing |
-| M15 | Set difference | Missing entirely | None | None | None | Documented missing | Missing |
-| M16 | Intersection and union | Missing entirely | None | None | None | Documented missing | Missing |
-| M17 | Subset relationships | Missing entirely | None | None | None | Documented missing | Missing |
-| M18 | Membership | Missing entirely | None | None | None | Documented missing | Missing |
+| M14 | Sets | Implemented within finite-set scope: canonical `Set` of symbolic expressions, set literals `{...}`, duplicate removal and canonical order, equality, `cardinality`/`len`, `is_empty`, `{}`/`∅`, `Context::parse_set`, `tusi-set-v1:` serialization; no sets of sets, infinite sets, complement, symmetric difference, or set-builder notation | `tests/sets.rs`, set properties in `tests/properties.rs` | Normalization, duplicates, empty/singleton, serialization, errors, limits tested | `set::parse`, `set::union`, `set::intersection`, `set::difference`, `set::membership`, `set::subset`, `set::serialize_roundtrip` | Yes (`MATHEMATICAL_SEMANTICS.md`, `INPUT_GRAMMAR.md`) | Implemented within documented scope |
+| M15 | Set difference | Implemented: `Set::difference` and parser `\`/`-` with left-associative precedence and intersection binding tighter; difference is subset of the left set and disjoint from the right set in property tests | `tests/sets.rs`, `finite_set_operations_are_canonical` | API, parser precedence, laws tested | `set::difference` | Yes | Implemented within documented scope |
+| M16 | Intersection and union | Implemented: `Set::union`, `Set::intersection`, parser `∪`/`∩` with intersection higher precedence than union; commutativity and idempotence property-tested | `tests/sets.rs`, set properties | API, parser precedence, laws tested | `set::union`, `set::intersection` | Yes | Implemented within documented scope |
+| M17 | Subset relationships | Implemented: `Set::is_subset`, `is_proper_subset`, `is_superset`, `is_proper_superset`; `Context::evaluate_set_relation` supports `⊆`, `⊂`, `⊇`, `⊃`, `=`, `!=`, `≠` between sets; relation results agree with methods in property tests | `tests/sets.rs`, `finite_set_relations_match_operations` | API and parser relation forms tested | `set::subset` benchmark covers subset check with union | Yes | Implemented within documented scope |
+| M18 | Membership | Implemented: `Set::contains` and `Context::evaluate_set_relation` for `∈` and `∉` between an expression and a set; non-membership is the negation of canonical membership | `tests/sets.rs`, set relation property test | API and parser membership/non-membership tested | `set::membership` | Yes | Implemented within documented scope |
 
 ## Cross-cutting requirements
 
@@ -48,18 +48,18 @@ A capability is not marked complete merely because a function exists.
 | Input normalization / Unicode / Persian-Arabic digits | Implemented with documented rule set | Normalizes Persian/Arabic-Indic digits, `٫`, `×`/`·`/`⋅`, `÷`, `−`, `≠`/`≤`/`≥`, superscripts, `π` to `pi`, and `√`; errors keep original byte positions; tests in `tests/symbolic.rs` |
 | Implicit multiplication | Implemented with documented rule | `2x`, `2(x + 1)`, `(x + 1)(x - 1)`, `2sin(x)`, and `2root(8, 3)`; adjacent numbers rejected; `x(x + 1)` stays a function call |
 | Equation syntax in parser | Partial | `Context::parse_relation` and `parse_equation` parse single relations/equations; `Context::parse` remains expression-only; no chained relations |
-| Set syntax in parser | Missing (lexer groundwork only) | Set characters are tokenized but the parser returns `set notation is not supported yet`; no sets module |
+| Set syntax in parser | Implemented within documented scope | `Context::parse_set` parses finite set literals/expressions (`{}`, `∅`, `∪`, `∩`, `\`, `-`); `Context::evaluate_set_relation` parses `∈`, `∉`, `=`, `!=`/`≠`, `⊆`, `⊂`, `⊇`, `⊃`; `Context::parse` remains expression-only and rejects set notation with a message naming the set entry points |
 | Operator precedence | Implemented | `tests/symbolic.rs` precedence tests |
 | Function argument validation | Partial | Built-in arity enforced at parse; user functions accept any >=1 argument |
 | Semantic/domain validation stage | Partial | Standalone `Context::validate*` checks known domain errors, division by known zero, built-in arity, unsupported user functions, and undefined symbols in scope mode; validation is conservative and has no complete type/operand model or AST spans |
-| Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes, and per-step `CancelToken` cancellation; tests |
+| Resource limits | Implemented | Input length, tokens, depth, nodes, expansion terms, simplify passes, set literal elements, and per-step `CancelToken` cancellation; tests |
 | Structured diagnostics | Partial | `Diagnostic`, `DiagnosticCode` (`E001`–`E007`), `DiagnosticSeverity`, `Span`, and suggestion support for validation/scope; `ParseError` still uses position/reason without codes, end spans, or suggestions; validator diagnostics are not span-attached yet |
 | Step-by-step solving API | Implemented within documented scope | v0.3.0 adds `Step`, `StepId`, `RuleId`, `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`, `FinalVerification`, `MathState`, `SolveResult`, `SharedNode`, `CancelToken`, and `Context::solve_with_steps` for rational linear and supported nonlinear equations in one target symbol; step/result serialization using `tusi-step-v1:` JSON with span round-trips; `SolveRequest` with `ExplanationLevel`, limits, and cancellation via `Context::solve_request`; deferred-arithmetic display state gives the four-step `2*x + 5 = 15` trace; nonlinear traces factor rational-linear polynomials, emit `CandidateSolution` steps with `CandidateNeedsCheck`, verify roots against the original equation (`x^2 = 4`, `x^3 = x`), handle repeated roots, and support verifiable irrational quadratic roots via `quadratic-formula` (`x^2 = 2`, `x^2 = 8`); moved-node cross-step identity, irreducible quadratics with a linear term, and no-real-solution traces remain missing |
 | AST node IDs / changed regions | Partial | `Expr::node_ids()` returns deterministic state-local `NodeIdMap` with pre-order `NodeId`s, child paths, subtrees, and lookups; step traces include `ChangedRegion` with side-qualified `RegionNodeId` values (`lhs:1`, `rhs:1`) for changed after-state roots and parsed original-byte spans carried through derived states; `Step::shared_nodes` links unchanged subtrees across a step by side, path, and canonical value; moved nodes are not linked yet |
 | Display-state arithmetic | Partial | `DisplayEquation`, `DisplayExpr`, and `DisplayOp` keep one deferred binary arithmetic operation for numeric operands; serialization round-trips the display state; no general deferred expression simplification |
 | Equation solution verification against original | Partial | Denominator root filtering in `Context::solve` plus linear and nonlinear trace verification by substitution into the original equation in `Context::solve_with_steps`, including verifiable irrational quadratic candidates; general irrational/higher-degree trace verification is still missing |
-| Finite set operations | Missing | No set module |
-| Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests |
+| Finite set operations | Implemented within documented scope | `Set` at `tusi::Set` / `tusi::set` with canonical `Expr` elements, equality, cardinality, membership, union, intersection, difference, subset/superset methods, `Context::parse_set`, `Context::evaluate_set_relation`, and `tusi-set-v1:` serialization; no infinite sets, sets of sets, complement, symmetric difference, or set-builder notation |
+| Symbolic serialization | Implemented | `tusi-expr-v1:` prefix with round-trip tests; `tusi-set-v1:` set serialization round-trips through `Context::deserialize_set` |
 | Step/result serialization | Partial | `Step::serialize`, `SolveResult::serialize`, `Context::deserialize_step`, `Context::deserialize_solve_result`, and `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`) use compact JSON with round-trip tests including state side spans; non-null `MathError` payloads cannot be deserialized |
 | Workspace document serialization | Missing | No desktop workspace |
 | Desktop application | Missing | No UI code or framework choice yet |
@@ -67,7 +67,7 @@ A capability is not marked complete merely because a function exists.
 | Fuzz testing | Partial | `fuzz/` has `cargo-fuzz` targets for expression parsing, relation parsing, and deserialization; excluded from workspace and not executed yet because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 | Differential testing | Missing | SymPy/SymEngine script is benchmark-only |
 | Golden transformation tests | Partial | Linear trace, four-step unevaluated arithmetic `2*x + 5 = 15`, nonlinear `x^2 = 4` candidate trace, irrational `x^2 = 2` and `x^2 = 8` formula traces, source spans, cancellation, cross-step shared-node, and serialization tests exist in `tests/steps.rs`; broader polynomial golden cases are still missing |
-| Benchmarks | Partial | 3 custom benchmark binaries; archived v0.4.0 data, local v0.0.1, v0.0.2, and v0.2.0 symbolic runs; v0.2.0 adds identity-apply and polynomial-factorization cases; no set/step/serialization benchmarks |
+| Benchmarks | Partial | 4 custom benchmark binaries; archived v0.4.0 data, local v0.0.1, v0.0.2, and v0.2.0 symbolic runs; v0.4.0 adds `sets` benchmark cases (parse, union, intersection, difference, membership, subset, serialize round-trip); no step/result benchmarks |
 | CI | Configuration complete in v0.0.1 | Workflows at root for main/v0.* and MSRV 1.85; not executed by Actions in this session |
 | Security | Good baseline | No unsafe, no unresolved TODO markers, no runtime deps; RustSec `cargo audit` not run locally |
 
@@ -77,17 +77,20 @@ Tusi 0.4.0 with the v0.1.0 through v0.3.0 changes has a solid exact-arithmetic
 and refined symbolic foundation. Real nth roots, rational-exponent evaluation, display
 precision/rounding, the parser/normalization layer, scope/validation
 diagnostics, and state-local node identity are implemented and tested.
-`v0.2.0` and `v0.3.0` are complete: seven reusable algebraic identity rules
-apply in both directions, checked factorization extracts content, multivariate
-common monomials, and rational linear factors, bounded radical extraction,
-rationalization, and products are implemented, and the step API emits
-linear, nonlinear, repeated-root, and verifiable irrational quadratic traces
-with source spans, serialization, cancellation, and original-equation
-verification. The project is not yet a complete mathematical assistant: sets,
-moved-node cross-step identity, irreducible quadratics with a linear term,
-no-real-solution traces, root-multiplicity reporting, complete type/operand
-validation, unexecuted fuzz targets, input declaration/assignment syntax,
-general symbolic radical simplification, full multivariate and higher-degree
-irreducible factorization, and the desktop workspace are still missing. The
-v0.0.1 exponent simplification defect is fixed and covered by regression
-tests.
+`v0.2.0`, `v0.3.0`, and `v0.4.0` are complete: seven reusable algebraic
+identity rules apply in both directions, checked factorization extracts
+content, multivariate common monomials, and rational linear factors,
+bounded radical extraction, rationalization, and products are implemented,
+the step API emits linear, nonlinear, repeated-root, and verifiable
+irrational quadratic traces with source spans, serialization, cancellation,
+and original-equation verification, and finite sets support canonical
+literals, membership, equality, cardinality, union, intersection, difference,
+subset/superset relations, and versioned serialization. The project is not
+yet a complete mathematical assistant: infinite sets, sets of sets, universal
+and complement operations, moved-node cross-step identity, irreducible
+quadratics with a linear term, no-real-solution traces, root-multiplicity
+reporting, complete type/operand validation, unexecuted fuzz targets, input
+declaration/assignment syntax, general symbolic radical simplification, full
+multivariate and higher-degree irreducible factorization, application
+services, and the desktop workspace are still missing. The v0.0.1 exponent
+simplification defect is fixed and covered by regression tests.

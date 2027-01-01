@@ -37,6 +37,10 @@ name = "comparison"
 harness = false
 
 [[bench]]
+name = "sets"
+harness = false
+
+[[bench]]
 name = "symbolic"
 harness = false
 

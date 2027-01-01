@@ -1,7 +1,7 @@
 # Mathematical semantics
 
-- Status: actual behavior in Tusi 0.4.0 at hesabgar v0.2.0 branch
-- Date: 2026-12-30
+- Status: actual behavior in Tusi 0.4.0 at hesabgar v0.4.0 branch
+- Date: 2027-01-01
 
 This document describes what the current engine does. Capabilities listed as
 missing are not implemented. Do not treat planned behavior as present.
@@ -422,10 +422,42 @@ Implemented:
 
 ## 10. Sets
 
-Not implemented in v0.0.1. There is no set type, set literal parser, set
-membership predicate, equality, cardinality, empty-set constant, union,
-intersection, difference, subset/proper subset/superset operation, or set
-integration with equations/problems. All M14–M18 items are missing.
+Implemented in v0.4.0 within finite-set scope:
+
+- `Set` (re-exported at the crate root and in `tusi::set`) stores a finite
+  `BTreeSet` of canonical `Expr` elements. Canonical expression equality
+  removes duplicates after normalization, and elements are stored and
+  displayed in canonical expression order. Two sets are equal when their
+  canonical elements are equal. The empty set displays as `{}`.
+- Set literals `{expr, ...}` are parsed by `Context::parse_set`. `{}` and
+  `∅` both produce the empty set. A literal cannot contain a nested set
+  because elements are expressions only.
+- Set expressions combine set atoms with union `∪`, intersection `∩`, and
+  difference `\` or `-`. Intersection has higher precedence than union and
+  difference; union and difference are left-associative. Results are
+  canonical literal sets, so display prints the normalized result.
+- `Set::len` and `Set::cardinality` return the element count;
+  `Set::is_empty` tests the empty set; `Set::contains` tests membership.
+  `Context::evaluate_set_relation` parses and evaluates `expr ∈ set` and
+  `expr ∉ set`; the result is membership or its negation.
+- Set equality and inclusion: `Set::is_subset`, `is_proper_subset`,
+  `is_superset`, and `is_proper_superset` compare canonical elements.
+  `Context::evaluate_set_relation` parses and evaluates `=`, `!=`/`≠`,
+  `⊆`, `⊂`, `⊇`, and `⊃` between two sets.
+- `Set::union`, `Set::intersection`, and `Set::difference` implement M15 and
+  M16. `Set::insert` and `Set::extend` preserve canonical order and ignore
+  duplicates.
+- Set serialization uses `SET_SERIALIZATION_PREFIX` (`tusi-set-v1:`) plus
+  canonical set text. `Set::serialize` writes it and
+  `Context::deserialize_set` parses it back with the context limits.
+- `Limits::max_set_elements` limits the number of parsed literal elements
+  before duplicates are removed; exceeding it returns
+  `ParseError::Limit { limit: "set elements" }`.
+
+Documented limits: elements are symbolic expressions, not sets. Sets of sets,
+infinite sets, universal set and complement, symmetric difference,
+set-builder notation, and equation-solving over sets are not implemented.
+Set operations return results directly; they do not emit step traces.
 
 ## 11. Precision, rounding, and display
 

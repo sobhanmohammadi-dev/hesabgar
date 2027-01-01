@@ -10,7 +10,7 @@ later versions.
 | --- | --- | --- | --- |
 | 1 | Rust foundation | Traits, generics, error model, foundational interfaces | Implemented (v0.1.0) |
 | 2 | Numeric and memory infrastructure | Number representations, precision, error bounds, allocation, SIMD, serialization | Partial: `Float`, `Interval`, `PrecisionPolicy`, `ErrorBound`, `BigInt`/`BigRational` (v0.3.0–v0.3.1); symbolic text serialization (v0.4.0); memory-strategy and SIMD work planned |
-| 3 | Core mathematical types | Scalars, vectors, matrices, sets, functions, tensors | Partial: `Rational`, `Complex`, `BigInt`, `BigRational`, static and dynamic `Vector`/`Matrix` (v0.2.0–v0.3.1), symbolic `Expr` (v0.4.0); sets, functions, tensors planned |
+| 3 | Core mathematical types | Scalars, vectors, matrices, sets, functions, tensors | Partial: `Rational`, `Complex`, `BigInt`, `BigRational`, static and dynamic `Vector`/`Matrix` (v0.2.0–v0.3.1), symbolic `Expr` (v0.4.0), finite `Set` (hesabgar v0.4.0); functions and tensors planned |
 | 4 | Computational engines | Exact arithmetic, numerical computation, symbolic engine, automatic differentiation, verification | Partial: exact and arbitrary-precision arithmetic, checked float/interval arithmetic, error bounds, `CpuBackend` layer (v0.3.1), symbolic engine (v0.4.0); verification planned |
 | 5 | Mathematical structures | Groups, rings, fields, spaces, morphisms, relations | Partial: trait vocabulary in Layer 1; other structures planned |
 | 6 | Mathematical domains | Algebra, analysis, geometry, number theory, topology, logic | Planned for v0.5.0 |
@@ -47,7 +47,8 @@ tusi
 ├── numeric     (Float, Interval, PrecisionPolicy, ErrorBound; depends on error)
 ├── linear      (Vector, Matrix, DVector, DMatrix; depends on foundation)
 ├── backend     (CpuBackend<T>, ScalarBackend; depends on linear, foundation, error)
-└── symbolic    (Expr, Context, Polynomial, solvers; depends on number, numeric, error)
+├── set         (Set of canonical Expr; depends on symbolic::Expr)
+└── symbolic    (Expr, Context, Polynomial, solvers, parse_set; depends on number, numeric, error, set)
     ├── expr       expressions, symbols, assumptions, printing, serialization
     ├── parse      tokenizer and bounded parser
     ├── eval       exact and approximate evaluation with error bounds
@@ -85,7 +86,8 @@ overflow, unsupported operations) return an error value. Parsers and
 rewriting code enforce resource limits. Parsing returns `ParseError` with a
 byte position and either a syntax reason or the name of the exceeded limit.
 Symbolic operations return `MathError::Unsupported` for valid mathematics
-outside the implemented subset.
+outside the implemented subset. Set operations are infallible after a set is
+parsed or built; set parsing and relation evaluation use `ParseError`.
 
 ## Module documentation
 
@@ -104,6 +106,7 @@ outside the implemented subset.
 - `src/numeric/error_bound.rs`: `ErrorBound`.
 - `src/numeric/mod.rs`: `PrecisionPolicy`.
 - `src/backend.rs`: `CpuBackend<T>`, `ScalarBackend`.
+- `src/set.rs`: `Set`, `SET_SERIALIZATION_PREFIX`, set operations and equality.
 - `src/symbolic/mod.rs`: `Context`, `Limits`, re-exports, serialization prefix.
 - `src/symbolic/expr.rs`: `Expr`, `Symbol`, `SymbolAssumptions`, `Function`.
 - `src/symbolic/parse.rs`: tokenizer, parser, `ParseError`.
