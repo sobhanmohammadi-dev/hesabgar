@@ -19,14 +19,16 @@ Earlier APIs return only final results:
 The v0.3.0 first slice adds `Context::solve_with_steps` for rational linear
 equations in one target symbol plus public types `Step`, `StepId`, `RuleId`,
 `ChangedRegion`, `Operation`, `MathematicalRule`, `Condition`, `Verification`,
-`FinalVerification`, `MathState`, `EquationSide`, `RegionNodeId`, and
-`SolveResult`. Every step carries the required fields, a canonical
-before/after equation state with state-local node ID maps, changed-side node
-IDs qualified by equation side so IDs never collide across the two sides
-(spans are empty for generated states), operation data, a rule identifier
-and statement, explanation, conditions (nonzero divisor for division),
-verification, and `is_final`. The final root is checked by substitution into
-the original equation. Tests are in `tests/steps.rs`.
+`FinalVerification`, `MathState`, `EquationSide`, `RegionNodeId`,
+`DisplayEquation`, `DisplayExpr`, `DisplayOp`, and `SolveResult`. Every step
+carries the required fields, a canonical before/after equation state with
+state-local node ID maps, changed-side node IDs qualified by equation side
+so IDs never collide across the two sides (spans are empty for generated
+states), operation data, a rule identifier and statement, explanation,
+conditions (nonzero divisor for division), verification, and `is_final`.
+Each `MathState` also has a display equation that can keep one arithmetic
+operation unevaluated. The final root is checked by substitution into the
+original equation. Tests are in `tests/steps.rs`.
 
 Steps and solve results serialize to `STEP_SERIALIZATION_PREFIX`
 (`tusi-step-v1:`) followed by compact JSON. `Step::serialize` and
@@ -42,12 +44,18 @@ resource limits. `Context::solve_request` runs the same engine and returns a
 `SolveResult`; detailed explanations append the rule statement, and errors
 are returned in `SolveResult::error` with an `Unavailable` verification.
 
+The linear trace now produces the four-step target sequence for
+`2*x + 5 = 15`: `2*x = 15 - 5`, then `2*x = 10`, then `x = 10 / 2`, then
+`x = 5`. The canonical equation in each state stays exact while the display
+equation keeps the arithmetic unevaluated until an `EvaluateArithmetic`
+step. The initial display uses canonical expression order, so the first
+before state prints `5 + 2*x = 15`.
+
 Limits of the current slices:
 
-- Canonical `Expr` folds numeric arithmetic. For `2*x + 5 = 15`, step 1
-  subtracts 5 and canonicalizes both sides to `2*x = 10`; step 2 divides by 2
-  to give `x = 5`. The four-step target below with `15 - 5` shown before
-  evaluation needs a deferred display expression and is not implemented.
+- Deferred arithmetic is created when an addition, subtraction, or division
+  step has a numeric value on both sides of the operation. Other display
+  states use canonical text.
 - Node IDs are state-local. Changed-region IDs use `RegionNodeId { side,
   node_id }`, so the left and right sides cannot collide. Cross-step
   reconciliation is not implemented.

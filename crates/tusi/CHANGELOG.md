@@ -88,7 +88,9 @@ version at or above `1.0.0` is permitted during development.
   `Context::deserialize_step` / `Context::deserialize_solve_result` parse it
   back; `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) drive
   `Context::solve_request` with request limits and error reporting in
-  `SolveResult::error`; tests in `tests/steps.rs`.
+  `SolveResult::error`; `DisplayEquation`, `DisplayExpr`, and `DisplayOp`
+  provide deferred-arithmetic display states and the four-step golden trace
+  for `2*x + 5 = 15`; tests in `tests/steps.rs`.
 
 ### Changed
 

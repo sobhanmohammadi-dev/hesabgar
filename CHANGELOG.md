@@ -98,7 +98,9 @@ at or above `1.0.0` are not permitted during this roadmap.
   the two sides cannot collide; steps and results serialize to the versioned
   `tusi-step-v1:` JSON format and parse back through `Context`;
   `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) drive
-  `Context::solve_request`; tests are in `tests/steps.rs`.
+  `Context::solve_request`; deferred-arithmetic display state
+  (`DisplayEquation`, `DisplayExpr`, `DisplayOp`) gives the four-step
+  `2*x + 5 = 15` golden trace; tests are in `tests/steps.rs`.
 
 ### Fixed
 

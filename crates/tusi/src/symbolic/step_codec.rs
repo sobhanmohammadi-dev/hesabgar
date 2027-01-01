@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use crate::symbolic::Context;
 use crate::symbolic::diagnostics::Span;
+use crate::symbolic::display_state::{DisplayEquation, DisplayExpr, DisplayOp};
 use crate::symbolic::expr::{Expr, Symbol};
 use crate::symbolic::identities::IdentityId;
 use crate::symbolic::node_id::NodeId;
@@ -402,11 +403,93 @@ fn expr_json(expr: &Expr) -> Json {
     string(expr.to_string())
 }
 
+fn display_expr_json(expr: &DisplayExpr) -> Json {
+    match expr {
+        DisplayExpr::Canonical(value) => object([("expr", expr_json(value))]),
+        DisplayExpr::Binary { op, left, right } => object([
+            ("op", string(op.name())),
+            ("left", display_expr_json(left)),
+            ("right", display_expr_json(right)),
+        ]),
+    }
+}
+
+fn display_expr_from_json(
+    ctx: &Context,
+    value: &Json,
+    context: &str,
+) -> Result<DisplayExpr, ParseError> {
+    let entries = expect_object(value, context)?;
+    if entries.contains_key("op") {
+        no_extra_fields(entries, &["op", "left", "right"], context)?;
+        let name = expect_string(required(entries, "op", context)?, "DisplayExpr.op")?;
+        let op = match name.as_str() {
+            "add" => DisplayOp::Add,
+            "subtract" => DisplayOp::Subtract,
+            "multiply" => DisplayOp::Multiply,
+            "divide" => DisplayOp::Divide,
+            other => {
+                return Err(schema_error(format!(
+                    "{context}.op has unknown value '{other}'"
+                )));
+            }
+        };
+        return Ok(DisplayExpr::binary(
+            op,
+            display_expr_from_json(
+                ctx,
+                required(entries, "left", context)?,
+                &format!("{context}.left"),
+            )?,
+            display_expr_from_json(
+                ctx,
+                required(entries, "right", context)?,
+                &format!("{context}.right"),
+            )?,
+        ));
+    }
+    no_extra_fields(entries, &["expr"], context)?;
+    Ok(DisplayExpr::canonical(parse_expr(
+        ctx,
+        required(entries, "expr", context)?,
+        "DisplayExpr.expr",
+    )?))
+}
+
+fn display_equation_json(display: &DisplayEquation) -> Json {
+    object([
+        ("lhs", display_expr_json(&display.lhs)),
+        ("rhs", display_expr_json(&display.rhs)),
+    ])
+}
+
+fn display_equation_from_json(
+    ctx: &Context,
+    value: &Json,
+    context: &str,
+) -> Result<DisplayEquation, ParseError> {
+    let entries = expect_object(value, context)?;
+    no_extra_fields(entries, &["lhs", "rhs"], context)?;
+    Ok(DisplayEquation::new(
+        display_expr_from_json(
+            ctx,
+            required(entries, "lhs", context)?,
+            &format!("{context}.lhs"),
+        )?,
+        display_expr_from_json(
+            ctx,
+            required(entries, "rhs", context)?,
+            &format!("{context}.rhs"),
+        )?,
+    ))
+}
+
 fn state_json(state: &MathState) -> Json {
     object([
         ("lhs", expr_json(state.equation.lhs())),
         ("rhs", expr_json(state.equation.rhs())),
         ("serialized", string(state.serialized.clone())),
+        ("display", display_equation_json(&state.display)),
     ])
 }
 
@@ -418,7 +501,12 @@ fn state_from_json(ctx: &Context, value: &Json, context: &str) -> Result<MathSta
         required(entries, "serialized", context)?,
         "MathState.serialized",
     )?;
-    let state = MathState::new(Equation::new(lhs, rhs));
+    let display = display_equation_from_json(
+        ctx,
+        required(entries, "display", context)?,
+        &format!("{context}.display"),
+    )?;
+    let state = MathState::with_display(Equation::new(lhs, rhs), display);
     if state.serialized != serialized {
         return Err(schema_error(format!(
             "{context}.serialized does not match the canonical equation text"

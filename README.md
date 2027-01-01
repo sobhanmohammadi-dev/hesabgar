@@ -92,6 +92,7 @@ Implemented and tested:
   radicands up to `  1_000_000_000`; the `v0.3.0` slices add the step data
   model, a deterministic linear solving trace through
   `Context::solve_with_steps`, side-qualified changed-region node IDs,
+  deferred-arithmetic display state with the four-step golden trace,
   versioned step/result serialization, and solve requests with explanation
   levels.
 
@@ -110,9 +111,10 @@ Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
   combination (odd-root rationalization, symbolic conjugate denominators,
   and multi-term denominators are missing); full multivariate or
   higher-degree irreducible factorization; custom identity rules;
-- complete step-by-step transformation API (a linear trace slice exists;
-  deferred arithmetic display, non-linear traces, source spans, cross-step
-  node identity, and step serialization are missing);
+- complete step-by-step transformation API (linear traces, deferred
+  arithmetic display, serialization, and solve requests exist; non-linear
+  traces, source spans, cross-step node identity, and cancellation are
+  missing);
 - application services and desktop workspace.
 
 The v0.0.1 audit defect `(x^2)^(1/2) -> x` is fixed on branch `v0.0.2`

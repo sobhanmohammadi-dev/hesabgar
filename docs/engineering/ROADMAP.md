@@ -273,10 +273,11 @@ Status: branch `v0.3.0` starts from completed `v0.2.0`. Landed slices:
 - `SolveRequest` and `ExplanationLevel` (`Compact`, `Detailed`) with
   `Context::solve_request`, request limits, rule-statement detail for
   detailed explanations, and error reporting in `SolveResult::error`.
+- Deferred-arithmetic display state (`DisplayEquation`, `DisplayExpr`,
+  `DisplayOp`) on `MathState`, with `EvaluateArithmetic` steps. The golden
+  four-step trace for `2*x + 5 = 15` now shows `2*x = 15 - 5`, `2*x = 10`,
+  `x = 10 / 2`, and `x = 5` while the canonical equation stays exact.
 
-Because canonical `Expr` folds numeric arithmetic, `2*x + 5 = 15` currently
-produces a two-step trace (`2*x = 10`, then `x = 5`); the four-step
-unevaluated arithmetic golden sequence still needs a deferred display state.
 Source spans, cross-step node reconciliation, non-linear traces, candidate
 checks, and cancellation remain open.
 
@@ -364,8 +365,6 @@ future stabilization without claiming 1.0 readiness.
 ## Immediate next task
 
 Continue branch `v0.3.0`: add non-linear solving traces and candidate
-checks, resolve the deferred-arithmetic display state needed for the
-four-step `2x + 5 = 15` golden sequence, and add cross-step node identity or
-source spans. `v0.1.0` and `v0.2.0` are complete on their pushed branches;
-remote `v0.2.0` needs a reset to `fa8ff1a`. v0.1.0 optional hardening and
-fuzz execution remain open.
+checks, then add cross-step node identity or source spans. `v0.1.0` and
+`v0.2.0` are complete on their local branches; remote `v0.2.0` still needs a
+reset to `fa8ff1a`. v0.1.0 optional hardening and fuzz execution remain open.

@@ -24,7 +24,10 @@ fn linear_trace_isolates_variable_and_verifies() {
         FinalVerification::VerifiedAgainstOriginal
     );
     assert_eq!(result.error, None);
-    assert_eq!(result.steps.len(), 2);
+    assert_eq!(result.steps.len(), 4);
+    for pair in result.steps.windows(2) {
+        assert_eq!(pair[1].before, pair[0].after);
+    }
 
     let first = &result.steps[0];
     assert_eq!(first.step_id.as_str(), "step-1");
@@ -33,7 +36,9 @@ fn linear_trace_isolates_variable_and_verifies() {
         first.before.serialized,
         format!("{} = {}", equation.lhs(), equation.rhs())
     );
+    assert_eq!(first.before.display.to_string(), "5 + 2*x = 15");
     assert_eq!(first.after.serialized, "2*x = 10");
+    assert_eq!(first.after.display.to_string(), "2*x = 15 - 5");
     assert_eq!(
         first.operation,
         Operation::SubtractBothSides {
@@ -52,28 +57,130 @@ fn linear_trace_isolates_variable_and_verifies() {
     let second = &result.steps[1];
     assert_eq!(second.step_id.as_str(), "step-2");
     assert_eq!(second.sequence_number, 2);
-    assert_eq!(second.before, first.after);
-    assert_eq!(second.after.serialized, "x = 5");
+    assert_eq!(second.before.display.to_string(), "2*x = 15 - 5");
+    assert_eq!(second.after.display.to_string(), "2*x = 10");
+    assert_eq!(second.after.serialized, "2*x = 10");
+    match &second.operation {
+        Operation::EvaluateArithmetic { target } => {
+            assert_eq!(target.description, "15 - 5");
+            assert_eq!(target.node_ids, vec![second.after.right_root_id()]);
+        }
+        other => panic!("expected EvaluateArithmetic, got {other:?}"),
+    }
+    assert_eq!(second.verification, Verification::Equivalent);
+    assert!(second.conditions.is_empty());
+    assert!(!second.is_final);
+
+    let third = &result.steps[2];
+    assert_eq!(third.step_id.as_str(), "step-3");
+    assert_eq!(third.sequence_number, 3);
+    assert_eq!(third.before, second.after);
+    assert_eq!(third.after.serialized, "x = 5");
+    assert_eq!(third.after.display.to_string(), "x = 10 / 2");
     assert_eq!(
-        second.operation,
+        third.operation,
         Operation::DivideBothSides {
             value: ctx.integer(2),
             nonzero_reason: "the coefficient of the target variable is nonzero".to_string(),
         }
     );
-    assert_eq!(second.verification, Verification::SolutionPreserving);
+    assert_eq!(third.verification, Verification::SolutionPreserving);
     assert_eq!(
-        second.conditions,
+        third.conditions,
         vec![Condition {
             expression: ctx.integer(2),
             requirement: "nonzero".to_string(),
         }]
     );
-    assert!(!second.changed_region.node_ids.is_empty());
-    assert!(second.is_final);
+    assert!(!third.changed_region.node_ids.is_empty());
+    assert!(!third.is_final);
+
+    let fourth = &result.steps[3];
+    assert_eq!(fourth.step_id.as_str(), "step-4");
+    assert_eq!(fourth.sequence_number, 4);
+    assert_eq!(fourth.before, third.after);
+    assert_eq!(fourth.after.display.to_string(), "x = 5");
+    assert_eq!(fourth.after.serialized, "x = 5");
+    match &fourth.operation {
+        Operation::EvaluateArithmetic { target } => {
+            assert_eq!(target.description, "10 / 2");
+            assert_eq!(target.node_ids, vec![fourth.after.right_root_id()]);
+        }
+        other => panic!("expected EvaluateArithmetic, got {other:?}"),
+    }
+    assert_eq!(fourth.verification, Verification::Equivalent);
+    assert!(fourth.is_final);
 
     let repeated = ctx.solve_with_steps(&equation, &x).unwrap();
     assert_eq!(repeated, result);
+}
+
+#[test]
+fn golden_four_step_trace_keeps_deferred_arithmetic() {
+    let ctx = Context::new();
+    let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    let x = Symbol::new("x").unwrap();
+    let result = ctx.solve_with_steps(&equation, &x).unwrap();
+
+    let before: Vec<String> = result
+        .steps
+        .iter()
+        .map(|step| step.before.display.to_string())
+        .collect();
+    assert_eq!(
+        before,
+        vec!["5 + 2*x = 15", "2*x = 15 - 5", "2*x = 10", "x = 10 / 2"]
+    );
+    let after: Vec<String> = result
+        .steps
+        .iter()
+        .map(|step| step.after.display.to_string())
+        .collect();
+    assert_eq!(
+        after,
+        vec!["2*x = 15 - 5", "2*x = 10", "x = 10 / 2", "x = 5"]
+    );
+    let explanations: Vec<&str> = result
+        .steps
+        .iter()
+        .map(|step| step.explanation.as_str())
+        .collect();
+    assert_eq!(
+        explanations,
+        vec![
+            "Subtract 5 from both sides.",
+            "Evaluate 15 - 5 on the right side.",
+            "Divide both sides by 2.",
+            "Evaluate 10 / 2 on the right side."
+        ]
+    );
+    let rules: Vec<&str> = result
+        .steps
+        .iter()
+        .map(|step| step.mathematical_rule.id.as_str())
+        .collect();
+    assert_eq!(
+        rules,
+        vec![
+            "equality-subtract-both-sides",
+            "evaluate-arithmetic",
+            "equality-divide-both-sides",
+            "evaluate-arithmetic"
+        ]
+    );
+    assert_eq!(result.display_solution, "x = 5");
+    assert_eq!(
+        result.exact_solution,
+        SolutionSet::Finite(vec![ctx.integer(5)])
+    );
+    assert_eq!(
+        result.verification,
+        FinalVerification::VerifiedAgainstOriginal
+    );
+    assert_eq!(result.steps[3].changed_region.description, "10 / 2");
+    assert_eq!(result.steps[1].changed_region.description, "15 - 5");
+    assert!(result.steps[3].is_final);
+    assert!(result.steps[..3].iter().all(|step| !step.is_final));
 }
 
 #[test]
@@ -83,7 +190,7 @@ fn changed_region_ids_stay_unique_when_both_sides_change() {
     let x = Symbol::new("x").unwrap();
     let result = ctx.solve_with_steps(&equation, &x).unwrap();
 
-    for step in &result.steps {
+    for step in [&result.steps[0], &result.steps[2]] {
         assert_eq!(step.changed_region.node_ids.len(), 2);
         let left = step.changed_region.node_ids[0];
         let right = step.changed_region.node_ids[1];
@@ -104,6 +211,14 @@ fn changed_region_ids_stay_unique_when_both_sides_change() {
         seen.dedup();
         assert_eq!(seen.len(), step.changed_region.node_ids.len());
     }
+    for step in [&result.steps[1], &result.steps[3]] {
+        assert_eq!(step.changed_region.node_ids.len(), 1);
+        let right = step.changed_region.node_ids[0];
+        assert_eq!(right.side, EquationSide::Right);
+        assert_eq!(right, step.after.right_root_id());
+        assert_eq!(step.after.node(right), Some(step.after.equation.rhs()));
+        assert_eq!(right.to_string(), "rhs:1");
+    }
 
     let first = &result.steps[0];
     assert_eq!(
@@ -120,18 +235,18 @@ fn changed_region_ids_stay_unique_when_both_sides_change() {
             .map(ToString::to_string),
         Some("10".to_string())
     );
-    let second = &result.steps[1];
+    let third = &result.steps[2];
     assert_eq!(
-        second
+        third
             .after
-            .node(second.changed_region.node_ids[0])
+            .node(third.changed_region.node_ids[0])
             .map(ToString::to_string),
         Some("x".to_string())
     );
     assert_eq!(
-        second
+        third
             .after
-            .node(second.changed_region.node_ids[1])
+            .node(third.changed_region.node_ids[1])
             .map(ToString::to_string),
         Some("5".to_string())
     );
@@ -145,7 +260,7 @@ fn linear_trace_handles_addition_and_negative_coefficients() {
     let equation = ctx.parse_equation("3*x - 6 = 9").unwrap();
     let result = ctx.solve_with_steps(&equation, &x).unwrap();
     assert_eq!(result.display_solution, "x = 5");
-    assert_eq!(result.steps.len(), 2);
+    assert_eq!(result.steps.len(), 4);
     assert_eq!(
         result.steps[0].operation,
         Operation::AddBothSides {
@@ -153,21 +268,36 @@ fn linear_trace_handles_addition_and_negative_coefficients() {
         }
     );
     assert_eq!(result.steps[0].after.serialized, "3*x = 15");
-    assert_eq!(result.steps[1].after.serialized, "x = 5");
-    assert!(result.steps[1].is_final);
+    assert_eq!(result.steps[0].after.display.to_string(), "3*x = 9 + 6");
+    assert_eq!(result.steps[1].after.display.to_string(), "3*x = 15");
+    assert_eq!(
+        result.steps[2].operation,
+        Operation::DivideBothSides {
+            value: ctx.integer(3),
+            nonzero_reason: "the coefficient of the target variable is nonzero".to_string(),
+        }
+    );
+    assert_eq!(result.steps[2].after.display.to_string(), "x = 15 / 3");
+    assert_eq!(result.steps[3].after.serialized, "x = 5");
+    assert_eq!(result.steps[3].after.display.to_string(), "x = 5");
+    assert!(result.steps[3].is_final);
 
     let equation = ctx.parse_equation("-x + 2 = 5").unwrap();
     let result = ctx.solve_with_steps(&equation, &x).unwrap();
     assert_eq!(result.display_solution, "x = -3");
-    assert_eq!(result.steps.len(), 2);
+    assert_eq!(result.steps.len(), 4);
     assert_eq!(result.steps[0].after.serialized, "-x = 3");
+    assert_eq!(result.steps[0].after.display.to_string(), "-x = 5 - 2");
+    assert_eq!(result.steps[2].after.display.to_string(), "x = 3 / -1");
     assert_eq!(
-        result.steps[1].operation,
+        result.steps[2].operation,
         Operation::DivideBothSides {
             value: ctx.integer(-1),
             nonzero_reason: "the coefficient of the target variable is nonzero".to_string(),
         }
     );
+    assert_eq!(result.steps[3].after.display.to_string(), "x = -3");
+    assert!(result.steps[3].is_final);
 
     let already_solved = ctx.parse_equation("x = 5").unwrap();
     let result = ctx.solve_with_steps(&already_solved, &x).unwrap();
@@ -197,6 +327,8 @@ fn step_and_result_serialization_round_trip() {
     let restored = ctx.deserialize_solve_result(&text).unwrap();
     assert_eq!(restored, result);
     assert_eq!(restored.serialize(), text);
+    assert_eq!(restored.steps[0].after.display.to_string(), "2*x = 15 - 5");
+    assert_eq!(restored.steps[2].after.display.to_string(), "x = 10 / 2");
 }
 
 #[test]

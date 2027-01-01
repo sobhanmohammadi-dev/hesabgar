@@ -49,6 +49,7 @@
 
 mod calculus;
 mod diagnostics;
+mod display_state;
 mod eval;
 mod expr;
 mod identities;
@@ -69,6 +70,7 @@ use crate::{BigRational, MathError};
 
 pub use calculus::{LimitPoint, LimitResult};
 pub use diagnostics::{Diagnostic, DiagnosticCode, DiagnosticSeverity, Span};
+pub use display_state::{DisplayEquation, DisplayExpr, DisplayOp};
 pub use eval::{Assignment, Value};
 pub use expr::{Expr, Function, Symbol, SymbolAssumptions};
 pub use identities::{IdentityDirection, IdentityId, IdentityMatch, IdentityRule};
@@ -498,8 +500,9 @@ impl Context {
     /// The first trace slice supports rational linear equations in one target
     /// symbol. Each step records its before and after states, state-local
     /// node identifiers for changed sides, operation, rule, explanation,
-    /// conditions, and verification. The exact solution and display text are
-    /// separate. Non-linear and degenerate equations return
+    /// conditions, and verification. Display states keep deferred arithmetic
+    /// such as `15 - 5` before an evaluation step. The exact solution and
+    /// display text are separate. Non-linear and degenerate equations return
     /// [`MathError::Unsupported`].
     ///
     /// # Examples
@@ -511,7 +514,8 @@ impl Context {
     /// let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
     /// let x = Symbol::new("x").unwrap();
     /// let result = ctx.solve_with_steps(&equation, &x).unwrap();
-    /// assert_eq!(result.steps.len(), 2);
+    /// assert_eq!(result.steps.len(), 4);
+    /// assert_eq!(result.steps[0].after.display.to_string(), "2*x = 15 - 5");
     /// assert_eq!(result.display_solution, "x = 5");
     /// ```
     pub fn solve_with_steps(

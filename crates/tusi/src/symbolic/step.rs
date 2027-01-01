@@ -7,6 +7,7 @@ use crate::symbolic::IdentityId;
 use crate::symbolic::Limits;
 use crate::symbolic::calculus::substitute;
 use crate::symbolic::diagnostics::Span;
+use crate::symbolic::display_state::{DisplayEquation, DisplayExpr, DisplayOp};
 use crate::symbolic::expr::{Expr, Symbol, make_add, make_mul, negate_expr};
 use crate::symbolic::node_id::{NodeId, NodeIdMap};
 use crate::symbolic::poly::Polynomial;
@@ -214,11 +215,23 @@ pub struct MathState {
     pub rhs_node_ids: NodeIdMap,
     /// Canonical text representation of the equation.
     pub serialized: String,
+    /// Display form of the equation; keeps deferred arithmetic when available.
+    pub display: DisplayEquation,
 }
 
 impl MathState {
     /// Creates a state and assigns state-local node identifiers.
     pub fn new(equation: Equation) -> Self {
+        let display = DisplayEquation::canonical(&equation);
+        Self::with_display(equation, display)
+    }
+
+    /// Creates a state with explicit display expressions for its sides.
+    ///
+    /// The canonical equation determines node IDs and `serialized`; the
+    /// display expressions are presentation only and may keep arithmetic
+    /// unevaluated.
+    pub fn with_display(equation: Equation, display: DisplayEquation) -> Self {
         let lhs_node_ids = equation.lhs().node_ids();
         let rhs_node_ids = equation.rhs().node_ids();
         let serialized = format!("{} = {}", equation.lhs(), equation.rhs());
@@ -227,6 +240,7 @@ impl MathState {
             lhs_node_ids,
             rhs_node_ids,
             serialized,
+            display,
         }
     }
 
@@ -400,35 +414,105 @@ struct StepDetails {
     explanation: String,
     conditions: Vec<Condition>,
     verification: Verification,
+    changed_region: Option<ChangedRegion>,
 }
 
-fn record_step(sequence: u32, before: &Equation, after: Equation, details: StepDetails) -> Step {
-    let before_state = MathState::new(before.clone());
-    let after_state = MathState::new(after);
-    let mut node_ids = Vec::new();
-    if before.lhs() != after_state.equation.lhs() {
-        node_ids.push(after_state.left_root_id());
-    }
-    if before.rhs() != after_state.equation.rhs() {
-        node_ids.push(after_state.right_root_id());
-    }
-    let changed_region = ChangedRegion {
-        node_ids,
-        spans: Vec::new(),
-        description: details.explanation.clone(),
+fn record_step(sequence: u32, before: MathState, after: MathState, details: StepDetails) -> Step {
+    let changed_region = match details.changed_region {
+        Some(region) => region,
+        None => {
+            let mut node_ids = Vec::new();
+            if before.equation.lhs() != after.equation.lhs() {
+                node_ids.push(after.left_root_id());
+            }
+            if before.equation.rhs() != after.equation.rhs() {
+                node_ids.push(after.right_root_id());
+            }
+            ChangedRegion {
+                node_ids,
+                spans: Vec::new(),
+                description: details.explanation.clone(),
+            }
+        }
     };
     Step {
         step_id: StepId::new(format!("step-{sequence}")),
         sequence_number: sequence,
-        before: before_state,
+        before,
         changed_region,
         operation: details.operation,
         mathematical_rule: details.mathematical_rule,
-        after: after_state,
+        after,
         explanation: details.explanation,
         conditions: details.conditions,
         verification: details.verification,
         is_final: false,
+    }
+}
+
+fn evaluation_step(
+    sequence: u32,
+    equation: &Equation,
+    before_display: DisplayEquation,
+    deferred: &DisplayExpr,
+    side: EquationSide,
+) -> Step {
+    let before = MathState::with_display(equation.clone(), before_display);
+    let after_display = DisplayEquation::canonical(equation);
+    let after = MathState::with_display(equation.clone(), after_display);
+    let deferred_text = deferred.to_string();
+    let node_id = match side {
+        EquationSide::Left => after.left_root_id(),
+        EquationSide::Right => after.right_root_id(),
+    };
+    let target = ChangedRegion {
+        node_ids: vec![node_id],
+        spans: Vec::new(),
+        description: deferred_text.clone(),
+    };
+    let side_name = match side {
+        EquationSide::Left => "left",
+        EquationSide::Right => "right",
+    };
+    record_step(
+        sequence,
+        before,
+        after,
+        StepDetails {
+            operation: Operation::EvaluateArithmetic {
+                target: target.clone(),
+            },
+            mathematical_rule: evaluate_rule(),
+            explanation: format!("Evaluate {deferred_text} on the {side_name} side."),
+            conditions: Vec::new(),
+            verification: Verification::Equivalent,
+            changed_region: Some(target),
+        },
+    )
+}
+
+fn deferred_display(
+    before_side: &Expr,
+    after_side: &Expr,
+    op: DisplayOp,
+    value: &Expr,
+) -> (DisplayExpr, Option<DisplayExpr>) {
+    if before_side.is_number() && value.is_number() {
+        let deferred = DisplayExpr::binary(
+            op,
+            DisplayExpr::canonical(before_side.clone()),
+            DisplayExpr::canonical(value.clone()),
+        );
+        (deferred.clone(), Some(deferred))
+    } else {
+        (DisplayExpr::canonical(after_side.clone()), None)
+    }
+}
+
+fn evaluate_rule() -> MathematicalRule {
+    MathematicalRule {
+        id: RuleId::new("evaluate-arithmetic"),
+        statement: "Evaluating arithmetic replaces an expression with its exact value.".to_string(),
     }
 }
 
@@ -475,6 +559,7 @@ pub(crate) fn solve_with_steps(
 
     let variable = Expr::symbol(symbol.clone());
     let mut current = Equation::new(equation.lhs().clone(), equation.rhs().clone());
+    let mut current_display = DisplayEquation::canonical(&current);
     let mut steps = Vec::new();
     let mut sequence = 1_u32;
 
@@ -487,10 +572,13 @@ pub(crate) fn solve_with_steps(
             make_add(vec![current.lhs().clone(), negate_expr(value.clone())]),
             make_add(vec![current.rhs().clone(), negate_expr(value.clone())]),
         );
+        let after_display = DisplayEquation::canonical(&after);
+        let before = MathState::with_display(current.clone(), current_display.clone());
+        let after_state = MathState::with_display(after.clone(), after_display.clone());
         steps.push(record_step(
             sequence,
-            &current,
-            after.clone(),
+            before,
+            after_state,
             StepDetails {
                 operation: Operation::SubtractBothSides {
                     value: value.clone(),
@@ -499,9 +587,11 @@ pub(crate) fn solve_with_steps(
                 explanation: format!("Subtract {value} from both sides."),
                 conditions: Vec::new(),
                 verification: Verification::Equivalent,
+                changed_region: None,
             },
         ));
         current = after;
+        current_display = after_display;
         sequence += 1;
     }
 
@@ -541,20 +631,45 @@ pub(crate) fn solve_with_steps(
                 format!("Add {value} to both sides."),
             )
         };
+        let display_op = if positive {
+            DisplayOp::Subtract
+        } else {
+            DisplayOp::Add
+        };
+        let (deferred_rhs, deferred) =
+            deferred_display(current.rhs(), after.rhs(), display_op, &value);
+        let after_display =
+            DisplayEquation::new(DisplayExpr::canonical(after.lhs().clone()), deferred_rhs);
+        let before = MathState::with_display(current.clone(), current_display.clone());
+        let after_state = MathState::with_display(after.clone(), after_display.clone());
         steps.push(record_step(
             sequence,
-            &current,
-            after.clone(),
+            before,
+            after_state,
             StepDetails {
                 operation: operation_step,
                 mathematical_rule: rule,
                 explanation,
                 conditions: Vec::new(),
                 verification: Verification::Equivalent,
+                changed_region: None,
             },
         ));
         current = after;
         sequence += 1;
+        if let Some(deferred_expr) = deferred {
+            steps.push(evaluation_step(
+                sequence,
+                &current,
+                after_display,
+                &deferred_expr,
+                EquationSide::Right,
+            ));
+            current_display = DisplayEquation::canonical(&current);
+            sequence += 1;
+        } else {
+            current_display = after_display;
+        }
     }
 
     if coefficient != BigRational::ONE {
@@ -565,10 +680,16 @@ pub(crate) fn solve_with_steps(
             make_mul(vec![current.lhs().clone(), inverse_expr.clone()]),
             make_mul(vec![current.rhs().clone(), inverse_expr]),
         );
+        let (deferred_rhs, deferred) =
+            deferred_display(current.rhs(), after.rhs(), DisplayOp::Divide, &value);
+        let after_display =
+            DisplayEquation::new(DisplayExpr::canonical(after.lhs().clone()), deferred_rhs);
+        let before = MathState::with_display(current.clone(), current_display.clone());
+        let after_state = MathState::with_display(after.clone(), after_display.clone());
         steps.push(record_step(
             sequence,
-            &current,
-            after.clone(),
+            before,
+            after_state,
             StepDetails {
                 operation: Operation::DivideBothSides {
                     value: value.clone(),
@@ -581,8 +702,19 @@ pub(crate) fn solve_with_steps(
                     requirement: "nonzero".to_string(),
                 }],
                 verification: Verification::SolutionPreserving,
+                changed_region: None,
             },
         ));
+        current = after;
+        if let Some(deferred_expr) = deferred {
+            steps.push(evaluation_step(
+                sequence + 1,
+                &current,
+                after_display,
+                &deferred_expr,
+                EquationSide::Right,
+            ));
+        }
     }
 
     if let Some(last) = steps.last_mut() {

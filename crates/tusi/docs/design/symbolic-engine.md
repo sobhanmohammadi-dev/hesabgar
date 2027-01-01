@@ -193,8 +193,11 @@ public re-exports:
 - `calculus`: differentiation, basic integration, substitution, and limits.
 - `solve`: `Equation`, `SolutionSet`, `LinearSystemSolution`, polynomial,
   rational, and linear-system solving.
+- `display_state`: `DisplayEquation`, `DisplayExpr`, and `DisplayOp` for
+  display-only equations that keep one arithmetic operation unevaluated.
 - `step`: `Step`, `MathState`, `ChangedRegion`, `EquationSide`,
-  `RegionNodeId`, `Operation`, and the deterministic linear trace.
+  `RegionNodeId`, `Operation`, `SolveRequest`, `ExplanationLevel`, and the
+  deterministic linear trace.
 - `step_codec`: versioned `tusi-step-v1:` JSON serialization and
   deserialization for steps and solve results.
 - `mod`: `Context`, `Limits`, re-exports, and the serialization prefix.
