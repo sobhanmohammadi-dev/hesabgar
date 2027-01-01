@@ -5,7 +5,7 @@
 - Target milestone: v0.3.0 (Equations and Solving Engine)
 - Date: 2026-12-31
 
-## 1. Current state (v0.3.0 first slice)
+## 1. Current state (v0.3.0 slices)
 
 Earlier APIs return only final results:
 
@@ -28,7 +28,15 @@ and statement, explanation, conditions (nonzero divisor for division),
 verification, and `is_final`. The final root is checked by substitution into
 the original equation. Tests are in `tests/steps.rs`.
 
-Limits of the first slice:
+Steps and solve results serialize to `STEP_SERIALIZATION_PREFIX`
+(`tusi-step-v1:`) followed by compact JSON. `Step::serialize` and
+`SolveResult::serialize` produce the text; `Context::deserialize_step` and
+`Context::deserialize_solve_result` parse it back. The document stores
+canonical expression text, changed-region IDs with side and span data,
+operation data, rules, conditions, verification, and solution sets. Node ID
+maps are not stored because they are derived from canonical equation sides.
+
+Limits of the current slices:
 
 - Canonical `Expr` folds numeric arithmetic. For `2*x + 5 = 15`, step 1
   subtracts 5 and canonicalizes both sides to `2*x = 10`; step 2 divides by 2
@@ -38,8 +46,10 @@ Limits of the first slice:
   node_id }`, so the left and right sides cannot collide. Cross-step
   reconciliation is not implemented.
 - Source spans are empty because parsed AST spans are not stored yet.
-- Step serialization/deserialization, explanation levels, solve requests,
-  cancellation, non-linear traces, and candidate-solution traces are not
+- Deserializing a non-null `error` payload is rejected because `MathError`
+  carries static strings; all successful results round-trip.
+- Explanation levels, solve requests, cancellation, cross-step node
+  reconciliation, non-linear traces, and candidate-solution traces are not
   implemented.
 
 ## 2. Target data model (proposed, v0.3.0)

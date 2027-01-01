@@ -2,8 +2,9 @@
 
 use tusi::MathError;
 use tusi::symbolic::{
-    Condition, Context, EquationSide, FinalVerification, Operation, SolutionSet, Symbol,
-    Verification,
+    ChangedRegion, Condition, Context, Equation, EquationSide, FinalVerification, IdentityId,
+    MathState, MathematicalRule, Operation, RegionNodeId, RuleId, SolutionSet, SolveResult, Span,
+    Step, StepId, Symbol, Verification,
 };
 
 #[test]
@@ -176,6 +177,110 @@ fn linear_trace_handles_addition_and_negative_coefficients() {
         result.verification,
         FinalVerification::VerifiedAgainstOriginal
     );
+}
+
+#[test]
+fn step_and_result_serialization_round_trip() {
+    let ctx = Context::new();
+    let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    let x = Symbol::new("x").unwrap();
+    let result = ctx.solve_with_steps(&equation, &x).unwrap();
+
+    for step in &result.steps {
+        let text = step.serialize();
+        assert!(text.starts_with("tusi-step-v1:"));
+        let restored = ctx.deserialize_step(&text).unwrap();
+        assert_eq!(&restored, step);
+    }
+    let text = result.serialize();
+    assert!(text.starts_with("tusi-step-v1:"));
+    let restored = ctx.deserialize_solve_result(&text).unwrap();
+    assert_eq!(restored, result);
+    assert_eq!(restored.serialize(), text);
+}
+
+#[test]
+fn step_serialization_covers_all_operation_fields_and_spans() {
+    let ctx = Context::new();
+    let before = MathState::new(Equation::new(ctx.parse("x^2 - 1").unwrap(), ctx.integer(0)));
+    let after = MathState::new(Equation::new(
+        ctx.parse("(-1 + x)*(1 + x)").unwrap(),
+        ctx.integer(0),
+    ));
+    let span = Span::new(0, 5).unwrap();
+    let target = ChangedRegion {
+        node_ids: vec![RegionNodeId {
+            side: EquationSide::Left,
+            node_id: before.lhs_node_ids.id_at(&[0]).unwrap(),
+        }],
+        spans: vec![span],
+        description: "left side".to_string(),
+    };
+    let step = Step {
+        step_id: StepId::new("custom-step"),
+        sequence_number: 7,
+        before: before.clone(),
+        changed_region: target.clone(),
+        operation: Operation::ApplyIdentity {
+            identity: IdentityId::DifferenceOfSquares,
+            target,
+        },
+        mathematical_rule: MathematicalRule {
+            id: RuleId::new("difference-of-squares"),
+            statement: "a^2 - b^2 = (a - b)*(a + b)".to_string(),
+        },
+        after,
+        explanation: "Factor the difference of squares.".to_string(),
+        conditions: vec![Condition {
+            expression: ctx.integer(2),
+            requirement: "nonzero".to_string(),
+        }],
+        verification: Verification::CandidateNeedsCheck {
+            reason: "check candidate".to_string(),
+        },
+        is_final: true,
+    };
+    let text = step.serialize();
+    let restored = ctx.deserialize_step(&text).unwrap();
+    assert_eq!(restored, step);
+    assert_eq!(restored.changed_region.spans, vec![span]);
+    assert_eq!(restored.sequence_number, 7);
+
+    let result = SolveResult {
+        exact_solution: SolutionSet::Finite(vec![ctx.integer(-1), ctx.integer(1)]),
+        display_solution: "x = -1 or x = 1".to_string(),
+        steps: vec![step],
+        verification: FinalVerification::PartiallyVerified {
+            reason: "candidate check".to_string(),
+        },
+        error: None,
+    };
+    let restored = ctx.deserialize_solve_result(&result.serialize()).unwrap();
+    assert_eq!(restored, result);
+}
+
+#[test]
+fn step_serialization_rejects_bad_documents() {
+    let ctx = Context::new();
+    let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    let x = Symbol::new("x").unwrap();
+    let result = ctx.solve_with_steps(&equation, &x).unwrap();
+    let text = result.serialize();
+
+    assert!(ctx.deserialize_step("tusi-expr-v1:x").is_err());
+    assert!(
+        ctx.deserialize_solve_result(&text[..text.len() - 1])
+            .is_err()
+    );
+    let tampered = text.replace("\"step-1\"", "\"step-9\"");
+    assert!(
+        ctx.deserialize_step(&tampered.replace("is_final\":false", "is_final\":true"))
+            .is_err()
+    );
+    let unknown = text.replace("{\"after\"", "{\"extra\":1,\"after\"");
+    assert!(ctx.deserialize_solve_result(&unknown).is_err());
+    let bad_prefix = text.replace("tusi-step-v1:", "tusi-step-v9:");
+    assert!(ctx.deserialize_solve_result(&bad_prefix).is_err());
 }
 
 #[test]

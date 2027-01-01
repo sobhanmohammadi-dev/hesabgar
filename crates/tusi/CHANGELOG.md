@@ -83,7 +83,10 @@ version at or above `1.0.0` is permitted during development.
   target symbol with deterministic before/after states, side-qualified
   state-local changed-region node IDs (`EquationSide`, `RegionNodeId`),
   division conditions, and root verification against the original equation;
-  tests in `tests/steps.rs`.
+  `Step::serialize` and `SolveResult::serialize` write compact JSON under
+  `STEP_SERIALIZATION_PREFIX` (`tusi-step-v1:`), and
+  `Context::deserialize_step` / `Context::deserialize_solve_result` parse it
+  back; tests in `tests/steps.rs`.
 
 ### Changed
 

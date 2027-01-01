@@ -59,6 +59,7 @@ mod scope;
 mod simplify;
 mod solve;
 mod step;
+mod step_codec;
 mod validate;
 
 use std::collections::BTreeMap;
@@ -80,6 +81,7 @@ pub use step::{
     ChangedRegion, Condition, EquationSide, FinalVerification, MathState, MathematicalRule,
     Operation, RegionNodeId, RuleId, SolveResult, Step, StepId, Verification,
 };
+pub use step_codec::STEP_SERIALIZATION_PREFIX;
 
 /// Prefix of the versioned expression serialization.
 pub const SERIALIZATION_PREFIX: &str = "tusi-expr-v1:";

@@ -89,8 +89,10 @@ Implemented and tested:
   1/3*sqrt(6)`, `1/sqrt(2) -> 1/2*sqrt(2)`), square-root product
   combination (`sqrt(2)*sqrt(3) -> sqrt(6)`), and numeric conjugate
   rationalization (`1/(1 + sqrt(2)) -> -1 + sqrt(2)`) for rational
-  radicands up to `  1_000_000_000`; first `v0.3.0` slice adds the step data model and a
-  deterministic linear solving trace through `Context::solve_with_steps`.
+  radicands up to `  1_000_000_000`; the `v0.3.0` slices add the step data
+  model, a deterministic linear solving trace through
+  `Context::solve_with_steps`, side-qualified changed-region node IDs, and
+  versioned step/result serialization.
 
 Not implemented yet (see [feature matrix](docs/engineering/FEATURE_MATRIX.md)):
 

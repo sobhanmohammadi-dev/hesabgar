@@ -193,6 +193,10 @@ public re-exports:
 - `calculus`: differentiation, basic integration, substitution, and limits.
 - `solve`: `Equation`, `SolutionSet`, `LinearSystemSolution`, polynomial,
   rational, and linear-system solving.
+- `step`: `Step`, `MathState`, `ChangedRegion`, `EquationSide`,
+  `RegionNodeId`, `Operation`, and the deterministic linear trace.
+- `step_codec`: versioned `tusi-step-v1:` JSON serialization and
+  deserialization for steps and solve results.
 - `mod`: `Context`, `Limits`, re-exports, and the serialization prefix.
 
 hesabgar v0.1.0 and v0.2.0 branch extensions (recorded under `[Unreleased]`): Unicode

@@ -66,15 +66,15 @@ Integration tests (`crates/tusi/tests/`):
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
 | `properties.rs` | 21 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation) |
-| `steps.rs` | 4 | deterministic linear step traces, before/after states, operations, conditions, side-qualified changed-region node IDs when both sides change, final verification, repeated-call stability, unsupported equations |
+| `steps.rs` | 7 | deterministic linear step traces, before/after states, operations, conditions, side-qualified changed-region node IDs when both sides change, final verification, repeated-call stability, step/result serialization round-trips, malformed serialization rejection, unsupported equations |
 | `symbolic.rs` | 21 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products/conjugates, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 134 integration tests and 146 doc tests.
+Total: 137 integration tests and 148 doc tests.
 
 Other:
 
-- 146 doctests on public items, including all major types and APIs.
+- 148 doctests on public items, including all major types and APIs.
 - 0 unit tests in `src/` (all testing is integration or documentation
   based).
 - 5 examples: `about_tusi`, `stage2`, `stage3`, `stage3_complete`,
@@ -92,7 +92,7 @@ Other:
 | Integration testing | Present: parse -> AST -> transform -> evaluate/solve flows, Unicode normalization, implicit multiplication, and relations in `tests/symbolic.rs`; linear step traces and verification in `tests/steps.rs`; display rounding in `tests/display.rs`; validation, diagnostics, and scope in `tests/validation.rs`; node-ID overlay in `tests/node_ids.rs` |
 | Property-based testing | 21 proptest cases for rational/interval/BigInt/BigRational/dynamic matrix/error bound/polynomial/derivative plus symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, and checked factorization preservation; no solver properties yet |
 | Differential testing | Not implemented as tests. `scripts/benchmark_symbolic.py` is a benchmark comparison only and is not run in CI |
-| Golden tests | Linear trace tests exist in `tests/steps.rs`; the four-step unevaluated arithmetic golden sequence for `2*x + 5 = 15` is not implemented yet |
+| Golden tests | Linear trace tests and serialization round-trip tests exist in `tests/steps.rs`; the four-step unevaluated arithmetic golden sequence for `2*x + 5 = 15` is not implemented yet |
 | Regression testing | Present for fixed bugs in earlier Tusi releases; regression test `nested_power_identity_is_domain_guarded` added on v0.0.2 for the `(x^2)^(1/2) -> x` defect |
 | Fuzz testing | Targets added under `fuzz/` using `cargo-fuzz`; not executed because cargo-fuzz/nightly were unavailable; token-soup parser property test passes |
 
@@ -166,9 +166,10 @@ be added when those features are implemented.
   and `ParseError` has not migrated to `Diagnostic`.
 - Input text has no variable declaration or assignment statement syntax;
   scopes are a Rust API only.
-- `NodeIdMap` is state-local; step changed regions exist for linear traces,
-  but cross-step node-ID reconciliation and parsed source spans are not
-  implemented yet.
+- `NodeIdMap` is state-local; step changed regions use side-qualified IDs
+  for linear traces, but cross-step node-ID reconciliation and parsed source
+  spans are not implemented yet. Step/result serialization round-trips
+  successful results; non-null `MathError` payloads cannot be deserialized.
 - Step traces cover rational linear equations in one target symbol only.
   Non-linear equations, degenerate/identity equations, candidate checks,
   deferred-arithmetic display states, explanation levels, solve requests,
