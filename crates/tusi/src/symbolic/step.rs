@@ -56,11 +56,43 @@ impl fmt::Display for RuleId {
     }
 }
 
+/// Side of an equation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum EquationSide {
+    /// Left side of the equation.
+    Left,
+    /// Right side of the equation.
+    Right,
+}
+
+/// Node identifier qualified by its equation side.
+///
+/// Each side has its own state-local [`NodeIdMap`], so the same raw [`NodeId`]
+/// value can occur on both sides. The side makes identifiers in a
+/// [`ChangedRegion`] unique across the equation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct RegionNodeId {
+    /// Side of the equation that contains the node.
+    pub side: EquationSide,
+    /// State-local node identifier on that side.
+    pub node_id: NodeId,
+}
+
+impl fmt::Display for RegionNodeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.side {
+            EquationSide::Left => write!(f, "lhs:{}", self.node_id.value()),
+            EquationSide::Right => write!(f, "rhs:{}", self.node_id.value()),
+        }
+    }
+}
+
 /// Machine-readable description of the part of a state that changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangedRegion {
-    /// Node identifiers in the after state for changed subexpressions.
-    pub node_ids: Vec<NodeId>,
+    /// Side-qualified node identifiers in the after state for changed
+    /// subexpressions.
+    pub node_ids: Vec<RegionNodeId>,
     /// Source spans in the input text when available.
     pub spans: Vec<Span>,
     /// Human-readable description of the changed region.
@@ -196,6 +228,33 @@ impl MathState {
             serialized,
         }
     }
+
+    /// Returns the side-qualified identifier of the left-side root node.
+    pub fn left_root_id(&self) -> RegionNodeId {
+        RegionNodeId {
+            side: EquationSide::Left,
+            node_id: self.lhs_node_ids.root_id(),
+        }
+    }
+
+    /// Returns the side-qualified identifier of the right-side root node.
+    pub fn right_root_id(&self) -> RegionNodeId {
+        RegionNodeId {
+            side: EquationSide::Right,
+            node_id: self.rhs_node_ids.root_id(),
+        }
+    }
+
+    /// Returns the subtree addressed by a side-qualified node identifier.
+    ///
+    /// Returns `None` when the raw identifier does not belong to the node
+    /// map for that side.
+    pub fn node(&self, id: RegionNodeId) -> Option<&Expr> {
+        match id.side {
+            EquationSide::Left => self.lhs_node_ids.node(id.node_id),
+            EquationSide::Right => self.rhs_node_ids.node(id.node_id),
+        }
+    }
 }
 
 /// One complete mathematical transformation step.
@@ -300,10 +359,10 @@ fn record_step(sequence: u32, before: &Equation, after: Equation, details: StepD
     let after_state = MathState::new(after);
     let mut node_ids = Vec::new();
     if before.lhs() != after_state.equation.lhs() {
-        node_ids.push(after_state.lhs_node_ids.root_id());
+        node_ids.push(after_state.left_root_id());
     }
     if before.rhs() != after_state.equation.rhs() {
-        node_ids.push(after_state.rhs_node_ids.root_id());
+        node_ids.push(after_state.right_root_id());
     }
     let changed_region = ChangedRegion {
         node_ids,

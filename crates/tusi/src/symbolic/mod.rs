@@ -77,8 +77,8 @@ pub use poly::{Factorization, Polynomial};
 pub use scope::{Scope, VariableDeclaration};
 pub use solve::{Equation, LinearSystemSolution, SolutionSet};
 pub use step::{
-    ChangedRegion, Condition, FinalVerification, MathState, MathematicalRule, Operation, RuleId,
-    SolveResult, Step, StepId, Verification,
+    ChangedRegion, Condition, EquationSide, FinalVerification, MathState, MathematicalRule,
+    Operation, RegionNodeId, RuleId, SolveResult, Step, StepId, Verification,
 };
 
 /// Prefix of the versioned expression serialization.

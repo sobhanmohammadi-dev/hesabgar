@@ -261,9 +261,9 @@ step data model (`Step`, `StepId`, `RuleId`, `ChangedRegion`, `Operation`,
 `MathematicalRule`, `Condition`, `Verification`, `FinalVerification`,
 `MathState`, `SolveResult`) and deterministic linear trace through
 `Context::solve_with_steps`. The first trace supports rational linear
-equations in one target symbol, records required fields, state-local node
-IDs for changed sides, conditions for division, and verifies the root by
-substitution into the original equation. Because canonical `Expr` folds
+equations in one target symbol, records required fields, side-qualified
+state-local node IDs for changed sides, conditions for division, and verifies
+the root by substitution into the original equation. Because canonical `Expr` folds
 numeric arithmetic, `2*x + 5 = 15` currently produces a two-step trace
 (`2*x = 10`, then `x = 5`); the four-step unevaluated arithmetic golden
 sequence still needs a deferred display state. Step serialization,

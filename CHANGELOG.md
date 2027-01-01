@@ -94,7 +94,8 @@ at or above `1.0.0` are not permitted during this roadmap.
   `Context::solve_with_steps` for rational linear equations in one target
   symbol. Steps include required fields, state-local changed-side node IDs,
   division conditions, rule statements, and original-equation verification;
-  tests are in `tests/steps.rs`.
+  changed-region IDs are side-qualified (`EquationSide`, `RegionNodeId`) so
+  the two sides cannot collide; tests are in `tests/steps.rs`.
 
 ### Fixed
 

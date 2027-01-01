@@ -2,7 +2,8 @@
 
 use tusi::MathError;
 use tusi::symbolic::{
-    Condition, Context, FinalVerification, Operation, SolutionSet, Symbol, Verification,
+    Condition, Context, EquationSide, FinalVerification, Operation, SolutionSet, Symbol,
+    Verification,
 };
 
 #[test]
@@ -72,6 +73,67 @@ fn linear_trace_isolates_variable_and_verifies() {
 
     let repeated = ctx.solve_with_steps(&equation, &x).unwrap();
     assert_eq!(repeated, result);
+}
+
+#[test]
+fn changed_region_ids_stay_unique_when_both_sides_change() {
+    let ctx = Context::new();
+    let equation = ctx.parse_equation("2*x + 5 = 15").unwrap();
+    let x = Symbol::new("x").unwrap();
+    let result = ctx.solve_with_steps(&equation, &x).unwrap();
+
+    for step in &result.steps {
+        assert_eq!(step.changed_region.node_ids.len(), 2);
+        let left = step.changed_region.node_ids[0];
+        let right = step.changed_region.node_ids[1];
+        assert_eq!(left.side, EquationSide::Left);
+        assert_eq!(right.side, EquationSide::Right);
+        assert_ne!(left, right);
+        assert_eq!(left.node_id, step.after.lhs_node_ids.root_id());
+        assert_eq!(right.node_id, step.after.rhs_node_ids.root_id());
+        assert_eq!(left, step.after.left_root_id());
+        assert_eq!(right, step.after.right_root_id());
+        assert_eq!(step.after.node(left), Some(step.after.equation.lhs()));
+        assert_eq!(step.after.node(right), Some(step.after.equation.rhs()));
+        assert_eq!(left.to_string(), "lhs:1");
+        assert_eq!(right.to_string(), "rhs:1");
+
+        let mut seen = step.changed_region.node_ids.clone();
+        seen.sort();
+        seen.dedup();
+        assert_eq!(seen.len(), step.changed_region.node_ids.len());
+    }
+
+    let first = &result.steps[0];
+    assert_eq!(
+        first
+            .after
+            .node(first.changed_region.node_ids[0])
+            .map(ToString::to_string),
+        Some("2*x".to_string())
+    );
+    assert_eq!(
+        first
+            .after
+            .node(first.changed_region.node_ids[1])
+            .map(ToString::to_string),
+        Some("10".to_string())
+    );
+    let second = &result.steps[1];
+    assert_eq!(
+        second
+            .after
+            .node(second.changed_region.node_ids[0])
+            .map(ToString::to_string),
+        Some("x".to_string())
+    );
+    assert_eq!(
+        second
+            .after
+            .node(second.changed_region.node_ids[1])
+            .map(ToString::to_string),
+        Some("5".to_string())
+    );
 }
 
 #[test]

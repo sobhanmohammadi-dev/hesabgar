@@ -66,11 +66,11 @@ Integration tests (`crates/tusi/tests/`):
 | `numeric.rs` | 13 | float, interval, precision, error bounds |
 | `node_ids.rs` | 3 | deterministic pre-order node IDs, child paths, lookup, composite/root/function coverage |
 | `properties.rs` | 21 | proptest properties (rational, interval, bigint, bigrational, matrix, error bound, polynomial, derivative, symbolic parse/print round-trip, implicit multiplication, Persian digits, relation round-trip, token-soup parser safety, identity expansion preservation, partial-radical value preservation, rationalized-radical value preservation, checked factorization preservation) |
-| `steps.rs` | 3 | deterministic linear step traces, before/after states, operations, conditions, changed-region node IDs, final verification, repeated-call stability, unsupported equations |
+| `steps.rs` | 4 | deterministic linear step traces, before/after states, operations, conditions, side-qualified changed-region node IDs when both sides change, final verification, repeated-call stability, unsupported equations |
 | `symbolic.rs` | 21 | parser, normalization, implicit multiplication, relations/equations, canonicalization, assumptions, eval, roots, partial radicals, radical rationalization/products/conjugates, rational exponents, polynomial, calculus, limits, solving, linear systems, nested-power guard |
 | `validation.rs` | 4 | diagnostic codes/spans/display, semantic domain/function checks, undefined-symbol policy, scope declarations/assignments/conflicts |
 
-Total: 133 integration tests and 146 doc tests.
+Total: 134 integration tests and 146 doc tests.
 
 Other:
 
